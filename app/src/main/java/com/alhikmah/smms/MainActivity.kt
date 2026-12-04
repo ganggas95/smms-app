@@ -1,19 +1,31 @@
 package com.alhikmah.smms
 
 import android.os.Bundle
+import android.view.KeyEvent
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.alhikmah.smms.feature.display.DisplayScreen
+import com.alhikmah.smms.feature.display.DisplayViewModel
+import com.alhikmah.smms.feature.display.DisplayViewModelFactory
 import com.alhikmah.smms.feature.display.SmmsTheme
 import com.alhikmah.smms.server.WebServerService
 
 class MainActivity : ComponentActivity() {
+    private var overlayVisible by mutableStateOf(false)
+
+    private val displayViewModel: DisplayViewModel by viewModels {
+        DisplayViewModelFactory((application as SmmsApp).container)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -33,12 +45,30 @@ class MainActivity : ComponentActivity() {
                 val network by container.networkAddressProvider.state
                     .collectAsStateWithLifecycle()
                 val setupPin by container.setupPinManager.pin.collectAsStateWithLifecycle()
+                val frame by displayViewModel.frame.collectAsStateWithLifecycle()
                 DisplayScreen(
+                    frame = frame,
                     network = network,
-                    clock = container.clock,
                     setupPin = setupPin,
+                    overlayVisible = overlayVisible,
                 )
             }
         }
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (event.repeatCount == 0) {
+            when (keyCode) {
+                KeyEvent.KEYCODE_DPAD_CENTER,
+                KeyEvent.KEYCODE_ENTER,
+                KeyEvent.KEYCODE_INFO,
+                KeyEvent.KEYCODE_MENU,
+                -> {
+                    overlayVisible = !overlayVisible
+                    return true
+                }
+            }
+        }
+        return super.onKeyDown(keyCode, event)
     }
 }

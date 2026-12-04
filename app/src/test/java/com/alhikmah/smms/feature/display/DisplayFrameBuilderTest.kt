@@ -1,0 +1,223 @@
+package com.alhikmah.smms.feature.display
+
+import com.alhikmah.smms.domain.display.PriorityState
+import com.alhikmah.smms.domain.model.Announcement
+import com.alhikmah.smms.domain.model.DisplayConfig
+import com.alhikmah.smms.domain.model.FridayAssignment
+import com.alhikmah.smms.domain.model.FridayRole
+import com.alhikmah.smms.domain.model.FridayService
+import com.alhikmah.smms.domain.model.IqamahRule
+import com.alhikmah.smms.domain.model.MosqueProfile
+import com.alhikmah.smms.domain.model.Officer
+import com.alhikmah.smms.domain.model.OfficerAssignment
+import com.alhikmah.smms.domain.model.OfficerCategory
+import com.alhikmah.smms.domain.model.PrayerName
+import com.alhikmah.smms.domain.model.PrayerSchedule
+import com.alhikmah.smms.domain.model.PrayerSource
+import com.alhikmah.smms.domain.model.SlideType
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class DisplayFrameBuilderTest {
+    private val zone = ZoneId.of("Asia/Makassar")
+    private val date = LocalDate.of(2026, 12, 5)
+    private val now = Instant.parse("2026-12-05T00:00:00Z") // 08:00 WITA
+
+    private val profile = MosqueProfile(
+        name = "Masjid Al-Hikmah",
+        timezone = "Asia/Makassar",
+        hijriOffsetDays = 0,
+    )
+
+    private val rules = listOf(
+        IqamahRule(PrayerName.SUBUH, 20),
+        IqamahRule(PrayerName.ZUHUR, 10),
+        IqamahRule(PrayerName.ASAR, 10),
+        IqamahRule(PrayerName.MAGRIB, 5),
+        IqamahRule(PrayerName.ISYA, 10),
+    )
+
+    private val schedules = listOf(
+        schedule(PrayerName.SUBUH, "04:45"),
+        schedule(PrayerName.ZUHUR, "12:05"),
+        schedule(PrayerName.ASAR, "15:20"),
+        schedule(PrayerName.MAGRIB, "18:05"),
+        schedule(PrayerName.ISYA, "19:15"),
+        schedule(PrayerName.SUBUH, "04:45", date.plusDays(1)),
+    )
+
+    private val configs = listOf(
+        DisplayConfig(SlideType.PRAYER, 30, true, 0),
+        DisplayConfig(SlideType.OFFICERS, 15, true, 1),
+        DisplayConfig(SlideType.FRIDAY, 15, true, 2),
+        DisplayConfig(SlideType.ANNOUNCEMENTS, 20, true, 3),
+    )
+
+    @Test
+    fun `prayer slide contains rows and next prayer`() {
+        val frame = build()
+
+        assertEquals("Masjid Al-Hikmah", frame.mosqueName)
+        assertTrue(frame.hasData)
+        assertEquals(PrayerName.ZUHUR, frame.nextPrayer?.prayer)
+        assertEquals(5, frame.prayerRows.size)
+        assertEquals(LocalTime.parse("12:05"), frame.prayerRows.first { it.prayer == PrayerName.ZUHUR }.time)
+        assertEquals(14_700L, frame.countdownSeconds) // 4h5m
+        assertEquals(SlideType.PRAYER, frame.currentSlide)
+        assertFalse(frame.priority.isPriority)
+    }
+
+    @Test
+    fun `missing schedule is explicit and has no countdown`() {
+        val frame = build(schedules = emptyList())
+
+        assertFalse(frame.hasData)
+        assertEquals(5, frame.missingPrayers.size)
+        assertNull(frame.nextPrayer)
+        assertNull(frame.countdownSeconds)
+        assertTrue(frame.prayerRows.all { it.isMissing })
+    }
+
+    @Test
+    fun `priority window is reflected in the frame`() {
+        val beforeAzan = Instant.parse("2026-12-04T20:35:00Z") // 04:35 WITA
+        val frame = build(now = beforeAzan)
+
+        assertEquals(PriorityState.PRE_AZAN, frame.priority.state)
+        assertEquals(PrayerName.SUBUH, frame.priority.prayer)
+        assertEquals(SlideType.PRAYER, frame.currentSlide)
+    }
+
+    @Test
+    fun `rotation follows configured durations`() {
+        val first = build(rotationElapsed = 0, assignments = officersAndAssignments())
+        val second = build(rotationElapsed = 30_000, assignments = officersAndAssignments())
+
+        assertEquals(SlideType.PRAYER, first.currentSlide)
+        assertEquals(SlideType.OFFICERS, second.currentSlide)
+    }
+
+    @Test
+    fun `empty slides are skipped`() {
+        val frame = build(rotationElapsed = 30_000, configs = configs, assignments = emptyList())
+
+        assertEquals(SlideType.PRAYER, frame.currentSlide)
+    }
+
+    @Test
+    fun `officer names are resolved and missing assignments are blank`() {
+        val frame = build(assignments = officersAndAssignments())
+
+        val subuh = frame.officerRows.first { it.prayer == PrayerName.SUBUH }
+        assertEquals("Ustaz Ahmad", subuh.imam)
+        assertEquals("Bilal Hasan", subuh.muazin)
+        val zuhur = frame.officerRows.first { it.prayer == PrayerName.ZUHUR }
+        assertNull(zuhur.imam)
+        assertNull(zuhur.muazin)
+    }
+
+    @Test
+    fun `friday and active announcements are included`() {
+        val friday = FridayService(
+            id = "f1",
+            date = date,
+            khutbahTopic = "Sabar",
+        )
+        val assignments = listOf(
+            FridayAssignment("fa1", "f1", "officer-imam", FridayRole.KHATIB),
+        )
+        val announcements = listOf(
+            announcement("Aktif", now.toEpochMilli() - 1000, now.toEpochMilli() + 100_000),
+            announcement("Kedaluwarsa", now.toEpochMilli() - 1000, now.toEpochMilli() - 1),
+        )
+
+        val frame = build(
+            friday = friday,
+            fridayAssignments = assignments,
+            announcements = announcements,
+        )
+
+        assertEquals("Sabar", frame.friday?.topic)
+        assertEquals("Ustaz Ahmad", frame.friday?.roles?.get(FridayRole.KHATIB))
+        assertEquals(listOf("Aktif"), frame.announcements.map { it.title })
+    }
+
+    @Test
+    fun `synced schedule exposes attribution`() {
+        val frame = build(
+            schedules = schedules.map { if (it.date == date) it.copy(source = PrayerSource.SYNC) else it },
+        )
+
+        assertTrue(frame.attribution?.contains("EQuran.id") == true)
+    }
+
+    private fun build(
+        now: Instant = this.now,
+        schedules: List<PrayerSchedule> = this.schedules,
+        assignments: List<OfficerAssignment> = emptyList(),
+        friday: FridayService? = null,
+        fridayAssignments: List<FridayAssignment> = emptyList(),
+        announcements: List<Announcement> = emptyList(),
+        configs: List<DisplayConfig> = this.configs,
+        rotationElapsed: Long = 0L,
+    ): DisplayFrame = DisplayFrameBuilder.build(
+        now = now,
+        zone = zone,
+        profile = profile,
+        schedules = schedules,
+        rules = rules,
+        overrides = emptyList(),
+        assignments = assignments,
+        officers = officers,
+        fridayService = friday,
+        fridayAssignments = fridayAssignments,
+        announcements = announcements,
+        configs = configs,
+        thresholds = com.alhikmah.smms.domain.display.PriorityThresholds(),
+        rotationElapsedMillis = rotationElapsed,
+        hijriDate = "16 Jumadil Akhir 1448 H",
+    )
+
+    private fun schedule(
+        prayer: PrayerName,
+        time: String,
+        onDate: LocalDate = date,
+    ): PrayerSchedule = PrayerSchedule(
+        id = "$prayer-$onDate",
+        date = onDate,
+        prayer = prayer,
+        time = LocalTime.parse(time),
+        source = PrayerSource.MANUAL,
+    )
+
+    private val officers = listOf(
+        Officer("officer-imam", "Ustaz Ahmad", OfficerCategory.IMAM),
+        Officer("officer-muazin", "Bilal Hasan", OfficerCategory.MUAZIN),
+    )
+
+    private fun officersAndAssignments(): List<OfficerAssignment> = listOf(
+        OfficerAssignment(
+            id = "a1",
+            date = date,
+            prayer = PrayerName.SUBUH,
+            imamId = "officer-imam",
+            muazinId = "officer-muazin",
+        ),
+    )
+
+    private fun announcement(title: String, start: Long, end: Long): Announcement =
+        Announcement(
+            id = title,
+            title = title,
+            content = "Isi $title",
+            startAt = start,
+            endAt = end,
+        )
+}

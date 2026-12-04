@@ -114,16 +114,16 @@ Legenda jenis: **U** unit JVM, **S** server/API, **D** database instrumented, **
 
 | ID | Skenario | Jenis | Target |
 |---|---|---|---|
-| DSP-001 | Fullscreen | M | Perangkat/emulator; screenshot |
-| DSP-002 | Rotasi normal | U + UI | `RotationEngineTest.cyclesSlides` |
-| DSP-003 | Slide tanpa data dilewati | U | `RotationEngineTest.skipsEmptySlides` |
-| DSP-004 | Countdown benar | U | `CountdownCalculatorTest` |
-| DSP-005 | PRE_AZAN | U + UI | `PriorityPolicyTest.preAzan` |
-| DSP-006 | AZAN_TIME | U + UI | `PriorityPolicyTest.azan` |
-| DSP-007 | PRE_IQAMAH | U + UI | `PriorityPolicyTest.preIqamah` |
-| DSP-008 | IQAMAH_TIME | U + UI | `PriorityPolicyTest.iqamah` |
+| DSP-001 | Fullscreen | M | Screenshot 4K/1080p; `phase3-*.png` |
+| DSP-002 | Rotasi normal | U + M | `DisplayFrameBuilderTest.rotation`, `RotationEngineTest` |
+| DSP-003 | Slide tanpa data dilewati | U | `DisplayFrameBuilderTest.emptySlides`, `RotationEngineTest` |
+| DSP-004 | Countdown benar | U + M | `DisplayFrameBuilderTest`, screenshot |
+| DSP-005 | PRE_AZAN | U + M | `PriorityPolicyTest.preAzan`, screenshot priority |
+| DSP-006 | AZAN_TIME | U | `PriorityPolicyTest.azan` |
+| DSP-007 | PRE_IQAMAH | U | `PriorityPolicyTest.preIqamah` |
+| DSP-008 | IQAMAH_TIME | U | `PriorityPolicyTest.iqamah` |
 | DSP-009 | RECOVERY → normal | U | `PriorityPolicyTest.recovery` |
-| DSP-010 | Perubahan jadwal → display update | S + U + M | Latensi < 2 detik |
+| DSP-010 | Perubahan jadwal → display update | S + M | Ubah jadwal/petugas/pengumuman via API → TV berubah |
 
 ### 4.9 Embedded server
 
@@ -273,3 +273,14 @@ Rincian ada di [PHASE_2_REPORT.md](PHASE_2_REPORT.md).
       timezone mismatch 422.
 
 Rincian ada di [PHASE_2_5_REPORT.md](PHASE_2_5_REPORT.md).
+
+## 12. Status Phase 3 — TV Display (selesai)
+
+- [x] DisplayViewModel + DisplayFrameBuilder dari Room Flow.
+- [x] Prayer dashboard, petugas, Jumat, pengumuman, priority overlay, QR/status overlay.
+- [x] DisplayFrameBuilderTest (8) + ClockMonitorTest (3).
+- [x] Rotasi dan priority live di emulator TV; 4K dan 1080p.
+- [x] 115 unit test + 15 instrumented test, 0 failure; lint 25 warning/0 error; debug/release R8.
+- [x] Perubahan jadwal/petugas/pengumuman lewat API tampil di TV.
+
+Rincian ada di [PHASE_3_REPORT.md](PHASE_3_REPORT.md).

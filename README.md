@@ -4,11 +4,14 @@ Aplikasi Android TV local-first untuk digital signage dan pengelolaan masjid. An
 host tunggal: display Compose for TV, embedded Ktor server, database Room/SQLite, dan dashboard web
 yang disajikan langsung dari APK. Fungsi inti tetap berjalan tanpa internet.
 
-**Status saat ini:** Phase 0–2.5 selesai (foundation, data core, server/auth, sync EQuran.id).
-Lihat [docs/PHASE_2_5_REPORT.md](docs/PHASE_2_5_REPORT.md) dan
+**Status saat ini:** Phase 0–3 selesai (foundation, data core, server/auth, sync EQuran.id,
+TV display). Lihat [docs/PHASE_3_REPORT.md](docs/PHASE_3_REPORT.md) dan
 [docs/SMMS_DEVELOPMENT_PLAN.md](docs/SMMS_DEVELOPMENT_PLAN.md).
 
-![Display TV](docs/assets/phase0-tv.png)
+TV menampilkan jadwal harian, countdown, Hijriah, petugas, Jumat, pengumuman, rotasi slide,
+priority azan/iqamah, dan overlay QR/status dari remote. Semua data dibaca dari database lokal.
+
+![Display TV](docs/assets/phase3-prayer.png)
 
 ## Persyaratan
 
@@ -140,7 +143,7 @@ keystore/debug.keystore      Kunci debug bersama (bukan kunci release)
 ```
 
 Test plan lengkap dan traceability ke ID QA ada di [docs/TEST_PLAN.md](docs/TEST_PLAN.md).
-Saat ini: 104 unit test JVM (termasuk auth/CSRF/CRUD/sync) dan 15 instrumented test
+Saat ini: 115 unit test JVM (termasuk auth/CSRF/CRUD/sync/display) dan 15 instrumented test
 (migrasi + repository + sync) lulus.
 
 ## Dokumentasi
@@ -152,4 +155,5 @@ Saat ini: 104 unit test JVM (termasuk auth/CSRF/CRUD/sync) dan 15 instrumented t
 - [Laporan Phase 1](docs/PHASE_1_REPORT.md)
 - [Laporan Phase 2](docs/PHASE_2_REPORT.md)
 - [Laporan Phase 2.5 — Sync EQuran](docs/PHASE_2_5_REPORT.md)
+- [Laporan Phase 3 — TV Display](docs/PHASE_3_REPORT.md)
 - [Catatan API EQuran.id](docs/EQURAN_INTEGRATION.md)

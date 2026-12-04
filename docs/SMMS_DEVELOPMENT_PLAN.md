@@ -1,6 +1,6 @@
 # Rencana Pengembangan SMMS V1.1
 
-**Status:** Disetujui — Phase 0–2.5 selesai, menunggu review checkpoint Phase 3
+**Status:** Disetujui — Phase 0–3 selesai, menunggu review checkpoint Phase 4
 **Acuan:** [SMMS_V1_1.md](SMMS_V1_1.md) (SRS, TDD, QA Test Specification)  
 **Baseline repo:** commit `725812f` (sample Leanback Android TV)  
 **Tanggal rencana:** 2026-12-05  
@@ -344,3 +344,17 @@ Hasil lengkap ada di [PHASE_2_REPORT.md](PHASE_2_REPORT.md).
 - [x] Build debug/release/lint dan release R8.
 
 Hasil lengkap ada di [PHASE_2_5_REPORT.md](PHASE_2_5_REPORT.md).
+
+## 21. Checklist Phase 3 — TV Display
+
+- [x] DisplayViewModel menghubungkan Room Flow ke frame TV.
+- [x] Timeline lima shalat, shalat berikutnya, countdown absolut 500 ms.
+- [x] Hijriah Umm al-Qura + offset profil.
+- [x] Rotasi slide + skip data kosong + priority overlay pre-azan/azan/pre-iqamah/iqamah/recovery.
+- [x] Petugas, Jumat (setting Jumat/Kamis), pengumuman aktif, atribusi sumber sync.
+- [x] Overlay QR/URL/status jaringan dari remote OK/Info.
+- [x] Deteksi lompatan jam (`ClockMonitor`).
+- [x] Verifikasi 4K + 1080p dan rotasi live.
+- [x] `DisplayFrameBuilderTest`, `ClockMonitorTest`, seluruh test lama; build debug/release/lint.
+
+Hasil lengkap ada di [PHASE_3_REPORT.md](PHASE_3_REPORT.md).
