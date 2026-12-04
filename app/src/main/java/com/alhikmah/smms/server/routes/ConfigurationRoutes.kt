@@ -1,0 +1,610 @@
+package com.alhikmah.smms.server.routes
+
+import com.alhikmah.smms.domain.DomainError
+import com.alhikmah.smms.domain.Outcome
+import com.alhikmah.smms.domain.model.Announcement
+import com.alhikmah.smms.domain.model.DisplayConfig
+import com.alhikmah.smms.domain.model.FridayRole
+import com.alhikmah.smms.domain.model.FridayService
+import com.alhikmah.smms.domain.model.IqamahOverride
+import com.alhikmah.smms.domain.model.IqamahRule
+import com.alhikmah.smms.domain.model.Officer
+import com.alhikmah.smms.domain.model.OfficerAssignment
+import com.alhikmah.smms.domain.model.PrayerName
+import com.alhikmah.smms.domain.model.PrayerSchedule
+import com.alhikmah.smms.server.SmmsApi
+import com.alhikmah.smms.server.authPrincipal
+import com.alhikmah.smms.server.clientIp
+import com.alhikmah.smms.server.dto.AnnouncementDto
+import com.alhikmah.smms.server.dto.AnnouncementRequest
+import com.alhikmah.smms.server.dto.AssignmentDto
+import com.alhikmah.smms.server.dto.AssignmentRequest
+import com.alhikmah.smms.server.dto.DisplayConfigDto
+import com.alhikmah.smms.server.dto.DisplayConfigRequest
+import com.alhikmah.smms.server.dto.DtoParsing
+import com.alhikmah.smms.server.dto.FridayAssignmentDto
+import com.alhikmah.smms.server.dto.FridayListDto
+import com.alhikmah.smms.server.dto.FridayRequest
+import com.alhikmah.smms.server.dto.FridayServiceDto
+import com.alhikmah.smms.server.dto.IqamahOverrideDto
+import com.alhikmah.smms.server.dto.IqamahOverrideRequest
+import com.alhikmah.smms.server.dto.IqamahRuleDto
+import com.alhikmah.smms.server.dto.IqamahRulesDto
+import com.alhikmah.smms.server.dto.IqamahRulesUpdateRequest
+import com.alhikmah.smms.server.dto.MosqueUpdateRequest
+import com.alhikmah.smms.server.dto.OfficerDto
+import com.alhikmah.smms.server.dto.OfficerRequest
+import com.alhikmah.smms.server.dto.PrayerDto
+import com.alhikmah.smms.server.dto.PrayerListDto
+import com.alhikmah.smms.server.dto.PrayerUpsertRequest
+import com.alhikmah.smms.server.dto.toAssignmentMap
+import com.alhikmah.smms.server.dto.toDomain
+import com.alhikmah.smms.server.dto.toDto
+import com.alhikmah.smms.server.receiveJson
+import com.alhikmah.smms.server.respondError
+import io.ktor.http.HttpStatusCode
+import io.ktor.server.application.ApplicationCall
+import io.ktor.server.application.call
+import io.ktor.server.response.respond
+import io.ktor.server.routing.Route
+import io.ktor.server.routing.delete
+import io.ktor.server.routing.get
+import io.ktor.server.routing.patch
+import io.ktor.server.routing.post
+import io.ktor.server.routing.put
+import java.time.LocalDate
+import java.time.YearMonth
+import java.util.UUID
+import kotlinx.coroutines.flow.first
+
+private suspend fun ApplicationCall.validationFailure(field: String, message: String) {
+    respondError(DomainError.Validation(field, message))
+}
+
+private fun newId(): String = UUID.randomUUID().toString()
+
+fun Route.configurationRoutes(api: SmmsApi) {
+    mosqueRoutes(api)
+    prayerRoutes(api)
+    iqamahRoutes(api)
+    officerRoutes(api)
+    assignmentRoutes(api)
+    fridayRoutes(api)
+    announcementRoutes(api)
+    displayRoutes(api)
+}
+
+private fun Route.mosqueRoutes(api: SmmsApi) {
+    get("/mosque/profile") {
+        val profile = api.mosques.getProfile()
+        if (profile == null) {
+            call.respondError(DomainError.NotFound("Profil masjid belum tersedia"))
+        } else {
+            call.respond(profile.toDto())
+        }
+    }
+
+    patch("/mosque/profile") {
+        val body = call.receiveJson<MosqueUpdateRequest>() ?: return@patch
+        val existing = api.mosques.getProfile()
+        when (
+            val outcome = api.mosques.updateProfile(
+                body.toDomain(existing),
+                adminId = call.authPrincipal().admin.id,
+                ip = call.clientIp(),
+            )
+        ) {
+            is Outcome.Failure -> call.respondError(outcome.error)
+            is Outcome.Success -> call.respond(outcome.value.toDto())
+        }
+    }
+}
+
+private fun Route.prayerRoutes(api: SmmsApi) {
+    get("/prayers") {
+        val rawDate = call.request.queryParameters["date"]
+        val date = rawDate?.let { DtoParsing.date(it) }
+        if (rawDate != null && date == null) {
+            call.validationFailure("date", "Tanggal tidak valid")
+            return@get
+        }
+        val items = api.prayers.getDay(date ?: LocalDate.now(api.clock.zone()))
+            .map { it.toDto() }
+        call.respond(PrayerListDto(items))
+    }
+
+    get("/prayers/month") {
+        val month = runCatching { YearMonth.parse(call.request.queryParameters["month"]) }.getOrNull()
+        if (month == null) {
+            call.validationFailure("month", "Format bulan harus YYYY-MM")
+            return@get
+        }
+        val items = api.prayers.getRange(month.atDay(1), month.atEndOfMonth()).map { it.toDto() }
+        call.respond(PrayerListDto(items))
+    }
+
+    post("/prayers") {
+        val body = call.receiveJson<PrayerUpsertRequest>() ?: return@post
+        val schedule = runCatching { body.toDomain(newId()) }.getOrElse {
+            call.validationFailure("body", it.message ?: "Data jadwal tidak valid")
+            return@post
+        }
+        when (
+            val outcome = api.prayers.upsert(
+                schedule,
+                adminId = call.authPrincipal().admin.id,
+                ip = call.clientIp(),
+            )
+        ) {
+            is Outcome.Failure -> call.respondError(outcome.error)
+            is Outcome.Success -> call.respond(HttpStatusCode.Created, outcome.value.toDto())
+        }
+    }
+
+    put("/prayers/{id}") {
+        val id = call.parameters["id"] ?: run {
+            call.validationFailure("id", "ID jadwal wajib diisi")
+            return@put
+        }
+        val body = call.receiveJson<PrayerUpsertRequest>() ?: return@put
+        val schedule = runCatching { body.toDomain(id) }.getOrElse {
+            call.validationFailure("body", it.message ?: "Data jadwal tidak valid")
+            return@put
+        }
+        when (
+            val outcome = api.prayers.upsert(
+                schedule,
+                adminId = call.authPrincipal().admin.id,
+                ip = call.clientIp(),
+            )
+        ) {
+            is Outcome.Failure -> call.respondError(outcome.error)
+            is Outcome.Success -> call.respond(outcome.value.toDto())
+        }
+    }
+
+    delete("/prayers/{id}") {
+        val id = call.parameters["id"] ?: run {
+            call.validationFailure("id", "ID jadwal wajib diisi")
+            return@delete
+        }
+        when (
+            val outcome = api.prayers.delete(
+                id,
+                adminId = call.authPrincipal().admin.id,
+                ip = call.clientIp(),
+            )
+        ) {
+            is Outcome.Failure -> call.respondError(outcome.error)
+            is Outcome.Success -> call.respond(HttpStatusCode.NoContent)
+        }
+    }
+}
+
+private fun Route.iqamahRoutes(api: SmmsApi) {
+    get("/iqamah-rules") {
+        call.respond(IqamahRulesDto(api.iqamah.getRules().map { it.toDto() }))
+    }
+
+    put("/iqamah-rules") {
+        val body = call.receiveJson<IqamahRulesUpdateRequest>() ?: return@put
+        val rules = mutableListOf<IqamahRule>()
+        for (dto in body.rules) {
+            val prayer = DtoParsing.prayer(dto.prayer)
+            if (prayer == null) {
+                call.validationFailure("prayer", "Nama shalat tidak valid: ${dto.prayer}")
+                return@put
+            }
+            rules += IqamahRule(prayer, dto.intervalMinutes)
+        }
+        val updated = mutableListOf<IqamahRuleDto>()
+        for (rule in rules) {
+            when (
+                val outcome = api.iqamah.updateRule(
+                    rule,
+                    adminId = call.authPrincipal().admin.id,
+                    ip = call.clientIp(),
+                )
+            ) {
+                is Outcome.Failure -> {
+                    call.respondError(outcome.error)
+                    return@put
+                }
+                is Outcome.Success -> updated += outcome.value.toDto()
+            }
+        }
+        call.respond(IqamahRulesDto(updated))
+    }
+
+    get("/iqamah-overrides") {
+        val rawDate = call.request.queryParameters["date"]
+        val date = rawDate?.let { DtoParsing.date(it) }
+        if (date == null) {
+            call.validationFailure("date", "Parameter date wajib berformat YYYY-MM-DD")
+            return@get
+        }
+        call.respond(api.iqamah.getOverrides(date).map { it.toDto() })
+    }
+
+    post("/iqamah-overrides") {
+        val body = call.receiveJson<IqamahOverrideRequest>() ?: return@post
+        val date = DtoParsing.date(body.date)
+        val prayer = DtoParsing.prayer(body.prayer)
+        if (date == null || prayer == null) {
+            call.validationFailure("body", "Tanggal atau nama shalat tidak valid")
+            return@post
+        }
+        val override = IqamahOverride(
+            id = "",
+            date = date,
+            prayer = prayer,
+            intervalMinutes = body.intervalMinutes,
+            note = body.note,
+        )
+        when (
+            val outcome = api.iqamah.setOverride(
+                override,
+                adminId = call.authPrincipal().admin.id,
+                ip = call.clientIp(),
+            )
+        ) {
+            is Outcome.Failure -> call.respondError(outcome.error)
+            is Outcome.Success -> call.respond(HttpStatusCode.Created, outcome.value.toDto())
+        }
+    }
+
+    delete("/iqamah-overrides/{id}") {
+        val id = call.parameters["id"] ?: run {
+            call.validationFailure("id", "ID override wajib diisi")
+            return@delete
+        }
+        when (
+            val outcome = api.iqamah.deleteOverride(
+                id,
+                adminId = call.authPrincipal().admin.id,
+                ip = call.clientIp(),
+            )
+        ) {
+            is Outcome.Failure -> call.respondError(outcome.error)
+            is Outcome.Success -> call.respond(HttpStatusCode.NoContent)
+        }
+    }
+}
+
+private fun Route.officerRoutes(api: SmmsApi) {
+    get("/officers") {
+        call.respond(api.officers.observeAll().first().map { it.toDto() })
+    }
+
+    post("/officers") {
+        val body = call.receiveJson<OfficerRequest>() ?: return@post
+        val officer = runCatching { body.toDomain(id = "", existing = null) }.getOrElse {
+            call.validationFailure("body", it.message ?: "Data petugas tidak valid")
+            return@post
+        }
+        when (
+            val outcome = api.officers.create(
+                officer,
+                adminId = call.authPrincipal().admin.id,
+                ip = call.clientIp(),
+            )
+        ) {
+            is Outcome.Failure -> call.respondError(outcome.error)
+            is Outcome.Success -> call.respond(HttpStatusCode.Created, outcome.value.toDto())
+        }
+    }
+
+    patch("/officers/{id}") {
+        val id = call.parameters["id"] ?: run {
+            call.validationFailure("id", "ID petugas wajib diisi")
+            return@patch
+        }
+        val existing = api.officers.get(id)
+        if (existing == null) {
+            call.respondError(DomainError.NotFound("Petugas tidak ditemukan"))
+            return@patch
+        }
+        val body = call.receiveJson<OfficerRequest>() ?: return@patch
+        val officer = runCatching { body.toDomain(id, existing) }.getOrElse {
+            call.validationFailure("body", it.message ?: "Data petugas tidak valid")
+            return@patch
+        }
+        when (
+            val outcome = api.officers.update(
+                officer,
+                adminId = call.authPrincipal().admin.id,
+                ip = call.clientIp(),
+            )
+        ) {
+            is Outcome.Failure -> call.respondError(outcome.error)
+            is Outcome.Success -> call.respond(outcome.value.toDto())
+        }
+    }
+
+    delete("/officers/{id}") {
+        val id = call.parameters["id"] ?: run {
+            call.validationFailure("id", "ID petugas wajib diisi")
+            return@delete
+        }
+        when (
+            val outcome = api.officers.archive(
+                id,
+                adminId = call.authPrincipal().admin.id,
+                ip = call.clientIp(),
+            )
+        ) {
+            is Outcome.Failure -> call.respondError(outcome.error)
+            is Outcome.Success -> call.respond(HttpStatusCode.NoContent)
+        }
+    }
+}
+
+private fun Route.assignmentRoutes(api: SmmsApi) {
+    get("/assignments") {
+        val rawDate = call.request.queryParameters["date"]
+        val date = rawDate?.let { DtoParsing.date(it) } ?: LocalDate.now(api.clock.zone())
+        if (rawDate != null && DtoParsing.date(rawDate) == null) {
+            call.validationFailure("date", "Tanggal tidak valid")
+            return@get
+        }
+        call.respond(api.assignments.getDay(date).map { it.toDto() })
+    }
+
+    post("/assignments") {
+        val body = call.receiveJson<AssignmentRequest>() ?: return@post
+        val assignment = runCatching { body.toDomain() }.getOrElse {
+            call.validationFailure("body", it.message ?: "Data penugasan tidak valid")
+            return@post
+        }
+        when (
+            val outcome = api.assignments.save(
+                assignment,
+                adminId = call.authPrincipal().admin.id,
+                ip = call.clientIp(),
+            )
+        ) {
+            is Outcome.Failure -> call.respondError(outcome.error)
+            is Outcome.Success -> call.respond(HttpStatusCode.Created, outcome.value.toDto())
+        }
+    }
+
+    put("/assignments/{id}") {
+        val id = call.parameters["id"] ?: run {
+            call.validationFailure("id", "ID penugasan wajib diisi")
+            return@put
+        }
+        val body = call.receiveJson<AssignmentRequest>() ?: return@put
+        val assignment = runCatching { body.toDomain().copy(id = id) }.getOrElse {
+            call.validationFailure("body", it.message ?: "Data penugasan tidak valid")
+            return@put
+        }
+        when (
+            val outcome = api.assignments.save(
+                assignment,
+                adminId = call.authPrincipal().admin.id,
+                ip = call.clientIp(),
+            )
+        ) {
+            is Outcome.Failure -> call.respondError(outcome.error)
+            is Outcome.Success -> call.respond(outcome.value.toDto())
+        }
+    }
+
+    delete("/assignments/{id}") {
+        val id = call.parameters["id"] ?: run {
+            call.validationFailure("id", "ID penugasan wajib diisi")
+            return@delete
+        }
+        when (
+            val outcome = api.assignments.remove(
+                id,
+                adminId = call.authPrincipal().admin.id,
+                ip = call.clientIp(),
+            )
+        ) {
+            is Outcome.Failure -> call.respondError(outcome.error)
+            is Outcome.Success -> call.respond(HttpStatusCode.NoContent)
+        }
+    }
+}
+
+private fun Route.fridayRoutes(api: SmmsApi) {
+    get("/friday-services") {
+        val rawFrom = call.request.queryParameters["from"]
+        val from = rawFrom?.let { DtoParsing.date(it) } ?: LocalDate.now(api.clock.zone())
+        if (rawFrom != null && DtoParsing.date(rawFrom) == null) {
+            call.validationFailure("from", "Tanggal tidak valid")
+            return@get
+        }
+        val limit = (call.request.queryParameters["limit"]?.toIntOrNull() ?: 10).coerceIn(1, 50)
+        val services = api.friday.observeUpcoming(from, limit).first()
+        val items = services.map { service ->
+            service.toDto(api.friday.getAssignments(service.id))
+        }
+        call.respond(FridayListDto(items))
+    }
+
+    get("/friday-services/{id}") {
+        val id = call.parameters["id"] ?: run {
+            call.validationFailure("id", "ID Jumat wajib diisi")
+            return@get
+        }
+        val service = api.friday.getById(id)
+        if (service == null) {
+            call.respondError(DomainError.NotFound("Jadwal Jumat tidak ditemukan"))
+            return@get
+        }
+        call.respond(service.toDto(api.friday.getAssignments(id)))
+    }
+
+    post("/friday-services") {
+        val body = call.receiveJson<FridayRequest>() ?: return@post
+        val service = runCatching { body.toDomain(newId()) }.getOrElse {
+            call.validationFailure("body", it.message ?: "Data Jumat tidak valid")
+            return@post
+        }
+        val assignments = runCatching { body.toAssignmentMap() }.getOrElse {
+            call.validationFailure("assignments", it.message ?: "Peran Jumat tidak valid")
+            return@post
+        }
+        when (
+            val outcome = api.friday.save(
+                service,
+                assignments,
+                adminId = call.authPrincipal().admin.id,
+                ip = call.clientIp(),
+            )
+        ) {
+            is Outcome.Failure -> call.respondError(outcome.error)
+            is Outcome.Success -> {
+                val saved = outcome.value
+                call.respond(
+                    HttpStatusCode.Created,
+                    saved.toDto(api.friday.getAssignments(saved.id)),
+                )
+            }
+        }
+    }
+
+    put("/friday-services/{id}") {
+        val id = call.parameters["id"] ?: run {
+            call.validationFailure("id", "ID Jumat wajib diisi")
+            return@put
+        }
+        val body = call.receiveJson<FridayRequest>() ?: return@put
+        val service = runCatching { body.toDomain(id) }.getOrElse {
+            call.validationFailure("body", it.message ?: "Data Jumat tidak valid")
+            return@put
+        }
+        val assignments = runCatching { body.toAssignmentMap() }.getOrElse {
+            call.validationFailure("assignments", it.message ?: "Peran Jumat tidak valid")
+            return@put
+        }
+        when (
+            val outcome = api.friday.save(
+                service,
+                assignments,
+                adminId = call.authPrincipal().admin.id,
+                ip = call.clientIp(),
+            )
+        ) {
+            is Outcome.Failure -> call.respondError(outcome.error)
+            is Outcome.Success -> {
+                val saved = outcome.value
+                call.respond(saved.toDto(api.friday.getAssignments(saved.id)))
+            }
+        }
+    }
+
+    delete("/friday-services/{id}") {
+        val id = call.parameters["id"] ?: run {
+            call.validationFailure("id", "ID Jumat wajib diisi")
+            return@delete
+        }
+        when (
+            val outcome = api.friday.delete(
+                id,
+                adminId = call.authPrincipal().admin.id,
+                ip = call.clientIp(),
+            )
+        ) {
+            is Outcome.Failure -> call.respondError(outcome.error)
+            is Outcome.Success -> call.respond(HttpStatusCode.NoContent)
+        }
+    }
+}
+
+private fun Route.announcementRoutes(api: SmmsApi) {
+    get("/announcements") {
+        val activeOnly = call.request.queryParameters["active"]?.toBooleanStrictOrNull() ?: false
+        val items = if (activeOnly) {
+            api.announcements.activeNow(api.clock.nowMillis())
+        } else {
+            api.announcements.observeAll().first()
+        }
+        call.respond(items.map { it.toDto() })
+    }
+
+    post("/announcements") {
+        val body = call.receiveJson<AnnouncementRequest>() ?: return@post
+        val announcement = runCatching { body.toDomain(newId()) }.getOrElse {
+            call.validationFailure("body", it.message ?: "Data pengumuman tidak valid")
+            return@post
+        }
+        when (
+            val outcome = api.announcements.create(
+                announcement,
+                adminId = call.authPrincipal().admin.id,
+                ip = call.clientIp(),
+            )
+        ) {
+            is Outcome.Failure -> call.respondError(outcome.error)
+            is Outcome.Success -> call.respond(HttpStatusCode.Created, outcome.value.toDto())
+        }
+    }
+
+    put("/announcements/{id}") {
+        val id = call.parameters["id"] ?: run {
+            call.validationFailure("id", "ID pengumuman wajib diisi")
+            return@put
+        }
+        val body = call.receiveJson<AnnouncementRequest>() ?: return@put
+        val announcement = runCatching { body.toDomain(id) }.getOrElse {
+            call.validationFailure("body", it.message ?: "Data pengumuman tidak valid")
+            return@put
+        }
+        when (
+            val outcome = api.announcements.update(
+                announcement,
+                adminId = call.authPrincipal().admin.id,
+                ip = call.clientIp(),
+            )
+        ) {
+            is Outcome.Failure -> call.respondError(outcome.error)
+            is Outcome.Success -> call.respond(outcome.value.toDto())
+        }
+    }
+
+    delete("/announcements/{id}") {
+        val id = call.parameters["id"] ?: run {
+            call.validationFailure("id", "ID pengumuman wajib diisi")
+            return@delete
+        }
+        when (
+            val outcome = api.announcements.archive(
+                id,
+                adminId = call.authPrincipal().admin.id,
+                ip = call.clientIp(),
+            )
+        ) {
+            is Outcome.Failure -> call.respondError(outcome.error)
+            is Outcome.Success -> call.respond(HttpStatusCode.NoContent)
+        }
+    }
+}
+
+private fun Route.displayRoutes(api: SmmsApi) {
+    get("/display/config") {
+        call.respond(api.display.getAll().map { it.toDto() })
+    }
+
+    put("/display/config") {
+        val body = call.receiveJson<DisplayConfigRequest>() ?: return@put
+        val configs = body.configs.map { dto ->
+            runCatching { dto.toDomain() }.getOrElse {
+                call.validationFailure("configs", it.message ?: "Konfigurasi slide tidak valid")
+                return@put
+            }
+        }
+        when (
+            val outcome = api.display.updateAll(
+                configs,
+                adminId = call.authPrincipal().admin.id,
+                ip = call.clientIp(),
+            )
+        ) {
+            is Outcome.Failure -> call.respondError(outcome.error)
+            is Outcome.Success -> call.respond(outcome.value.map { it.toDto() })
+        }
+    }
+}

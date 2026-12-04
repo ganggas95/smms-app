@@ -1,0 +1,620 @@
+package com.alhikmah.smms.server
+
+import com.alhikmah.smms.domain.DomainError
+import com.alhikmah.smms.domain.Outcome
+import com.alhikmah.smms.domain.model.AdminAccount
+import com.alhikmah.smms.domain.model.AdminSession
+import com.alhikmah.smms.domain.model.Announcement
+import com.alhikmah.smms.domain.model.AuditEntry
+import com.alhikmah.smms.domain.model.DisplayConfig
+import com.alhikmah.smms.domain.model.FridayAssignment
+import com.alhikmah.smms.domain.model.FridayService
+import com.alhikmah.smms.domain.model.IqamahOverride
+import com.alhikmah.smms.domain.model.IqamahRule
+import com.alhikmah.smms.domain.model.MosqueProfile
+import com.alhikmah.smms.domain.model.Officer
+import com.alhikmah.smms.domain.model.OfficerAssignment
+import com.alhikmah.smms.domain.model.PrayerName
+import com.alhikmah.smms.domain.model.PrayerSchedule
+import com.alhikmah.smms.domain.model.SlideType
+import com.alhikmah.smms.domain.repository.AdminRepository
+import com.alhikmah.smms.domain.repository.AnnouncementRepository
+import com.alhikmah.smms.domain.repository.AssignmentRepository
+import com.alhikmah.smms.domain.repository.AuditRepository
+import com.alhikmah.smms.domain.repository.DisplayConfigRepository
+import com.alhikmah.smms.domain.repository.FridayRepository
+import com.alhikmah.smms.domain.repository.IqamahRepository
+import com.alhikmah.smms.domain.repository.MosqueRepository
+import com.alhikmah.smms.domain.repository.OfficerRepository
+import com.alhikmah.smms.domain.repository.PrayerRepository
+import com.alhikmah.smms.domain.repository.SessionRepository
+import com.alhikmah.smms.domain.repository.SettingsRepository
+import com.alhikmah.smms.domain.settings.AppSettingKeys
+import com.alhikmah.smms.domain.validation.Validators
+import com.alhikmah.smms.platform.AppClock
+import com.alhikmah.smms.security.PasswordHasher
+import com.alhikmah.smms.server.security.AuthService
+import com.alhikmah.smms.server.security.CsrfService
+import com.alhikmah.smms.server.security.IpAllowlist
+import com.alhikmah.smms.server.security.LoginRateLimiter
+import com.alhikmah.smms.server.security.SetupPinManager
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.util.UUID
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+
+class TestClock(var current: Instant) : AppClock {
+    override fun now(): Instant = current
+
+    override fun zone(): ZoneId = ZoneId.of("Asia/Makassar")
+
+    fun advanceMillis(millis: Long) {
+        current = current.plusMillis(millis)
+    }
+}
+
+class FakeStore {
+    var mosque: MosqueProfile? = MosqueProfile(
+        name = "Masjid Uji",
+        latitude = -5.1477,
+        longitude = 119.4327,
+        timezone = "Asia/Makassar",
+    )
+    val prayers = mutableListOf<PrayerSchedule>()
+    val officers = mutableListOf<Officer>()
+    val assignments = mutableListOf<OfficerAssignment>()
+    val iqamahRules = mutableListOf<IqamahRule>()
+    val iqamahOverrides = mutableListOf<IqamahOverride>()
+    val fridayServices = mutableListOf<FridayService>()
+    val fridayAssignments = mutableListOf<FridayAssignment>()
+    val announcements = mutableListOf<Announcement>()
+    val displayConfigs = mutableListOf(
+        DisplayConfig(SlideType.PRAYER, 30, true, 0),
+        DisplayConfig(SlideType.OFFICERS, 15, true, 1),
+        DisplayConfig(SlideType.FRIDAY, 15, true, 2),
+        DisplayConfig(SlideType.ANNOUNCEMENTS, 20, true, 3),
+    )
+    val admins = mutableListOf<AdminAccount>()
+    val sessions = mutableListOf<AdminSession>()
+    val audit = mutableListOf<AuditEntry>()
+    val settings = mutableMapOf<String, String>()
+
+    private var sequence = 0
+
+    fun id(prefix: String): String = "$prefix-${++sequence}"
+
+    init {
+        iqamahRules += listOf(
+            IqamahRule(PrayerName.SUBUH, 20),
+            IqamahRule(PrayerName.ZUHUR, 10),
+            IqamahRule(PrayerName.ASAR, 10),
+            IqamahRule(PrayerName.MAGRIB, 5),
+            IqamahRule(PrayerName.ISYA, 10),
+        )
+        settings[AppSettingKeys.SETUP_COMPLETED] = "false"
+        settings[AppSettingKeys.SYNC_PROVIDER] = "NONE"
+    }
+}
+
+class FakeMosqueRepository(
+    private val store: FakeStore,
+    private val clock: AppClock,
+    private val audit: AuditRepository? = null,
+) : MosqueRepository {
+    override fun observeProfile(): Flow<MosqueProfile?> = flowOf(store.mosque)
+
+    override suspend fun getProfile(): MosqueProfile? = store.mosque
+
+    override suspend fun updateProfile(
+        profile: MosqueProfile,
+        adminId: String?,
+        ip: String?,
+    ): Outcome<MosqueProfile> {
+        Validators.mosque(profile)?.let { return Outcome.Failure(it) }
+        val saved = profile.copy(updatedAt = clock.nowMillis())
+        store.mosque = saved
+        audit?.record(
+            adminId = adminId,
+            action = "MOSQUE_UPDATE",
+            entityType = "mosque",
+            entityId = saved.id,
+            summary = mapOf("name" to saved.name),
+            ip = ip,
+        )
+        return Outcome.Success(saved)
+    }
+}
+
+class FakePrayerRepository(private val store: FakeStore, private val clock: AppClock) : PrayerRepository {
+    override fun observeDay(date: LocalDate): Flow<List<PrayerSchedule>> = flowOf(getDaySync(date))
+
+    override fun observeRange(start: LocalDate, end: LocalDate): Flow<List<PrayerSchedule>> =
+        flowOf(store.prayers.filter { it.date in start..end })
+
+    override suspend fun getDay(date: LocalDate): List<PrayerSchedule> = getDaySync(date)
+
+    override suspend fun getRange(start: LocalDate, end: LocalDate): List<PrayerSchedule> =
+        store.prayers.filter { it.date in start..end }
+
+    override suspend fun upsert(
+        schedule: PrayerSchedule,
+        adminId: String?,
+        ip: String?,
+    ): Outcome<PrayerSchedule> {
+        Validators.prayerSchedule(schedule)?.let { return Outcome.Failure(it) }
+        val existing = store.prayers.firstOrNull { it.date == schedule.date && it.prayer == schedule.prayer }
+        if (existing != null && existing.id != schedule.id) {
+            return Outcome.Failure(DomainError.Duplicate("Jadwal sudah ada"))
+        }
+        val saved = schedule.copy(
+            id = schedule.id.ifBlank { store.id("prayer") },
+            createdAt = existing?.createdAt ?: clock.nowMillis(),
+            updatedAt = clock.nowMillis(),
+        )
+        store.prayers.removeAll { it.id == saved.id }
+        store.prayers += saved
+        return Outcome.Success(saved)
+    }
+
+    override suspend fun delete(id: String, adminId: String?, ip: String?): Outcome<Unit> {
+        val removed = store.prayers.removeAll { it.id == id }
+        return if (removed) Outcome.Success(Unit) else Outcome.Failure(DomainError.NotFound("Jadwal tidak ditemukan"))
+    }
+
+    private fun getDaySync(date: LocalDate): List<PrayerSchedule> =
+        store.prayers.filter { it.date == date }.sortedBy { it.time }
+}
+
+class FakeIqamahRepository(private val store: FakeStore) : IqamahRepository {
+    override fun observeRules(): Flow<List<IqamahRule>> = flowOf(store.iqamahRules)
+
+    override fun observeOverrides(date: LocalDate): Flow<List<IqamahOverride>> =
+        flowOf(store.iqamahOverrides.filter { it.date == date })
+
+    override suspend fun getRules(): List<IqamahRule> = store.iqamahRules.toList()
+
+    override suspend fun getOverrides(date: LocalDate): List<IqamahOverride> =
+        store.iqamahOverrides.filter { it.date == date }
+
+    override suspend fun updateRule(
+        rule: IqamahRule,
+        adminId: String?,
+        ip: String?,
+    ): Outcome<IqamahRule> {
+        Validators.iqamah(rule)?.let { return Outcome.Failure(it) }
+        store.iqamahRules.removeAll { it.prayer == rule.prayer }
+        store.iqamahRules += rule
+        return Outcome.Success(rule)
+    }
+
+    override suspend fun setOverride(
+        override: IqamahOverride,
+        adminId: String?,
+        ip: String?,
+    ): Outcome<IqamahOverride> {
+        val saved = override.copy(id = override.id.ifBlank { store.id("override") })
+        store.iqamahOverrides.removeAll { it.date == saved.date && it.prayer == saved.prayer }
+        store.iqamahOverrides += saved
+        return Outcome.Success(saved)
+    }
+
+    override suspend fun deleteOverride(id: String, adminId: String?, ip: String?): Outcome<Unit> {
+        val removed = store.iqamahOverrides.removeAll { it.id == id }
+        return if (removed) Outcome.Success(Unit) else Outcome.Failure(DomainError.NotFound("Override tidak ditemukan"))
+    }
+}
+
+class FakeOfficerRepository(private val store: FakeStore, private val clock: AppClock) : OfficerRepository {
+    override fun observeAll(): Flow<List<Officer>> = flowOf(store.officers.toList())
+
+    override fun observeActive(): Flow<List<Officer>> = flowOf(store.officers.filter { it.isActive })
+
+    override suspend fun get(id: String): Officer? = store.officers.firstOrNull { it.id == id }
+
+    override suspend fun create(officer: Officer, adminId: String?, ip: String?): Outcome<Officer> {
+        Validators.officer(officer)?.let { return Outcome.Failure(it) }
+        val saved = officer.copy(
+            id = officer.id.ifBlank { store.id("officer") },
+            isActive = true,
+            archivedAt = null,
+            createdAt = clock.nowMillis(),
+            updatedAt = clock.nowMillis(),
+        )
+        store.officers += saved
+        return Outcome.Success(saved)
+    }
+
+    override suspend fun update(officer: Officer, adminId: String?, ip: String?): Outcome<Officer> {
+        val index = store.officers.indexOfFirst { it.id == officer.id }
+        if (index < 0) return Outcome.Failure(DomainError.NotFound("Petugas tidak ditemukan"))
+        Validators.officer(officer)?.let { return Outcome.Failure(it) }
+        val saved = officer.copy(
+            createdAt = store.officers[index].createdAt,
+            updatedAt = clock.nowMillis(),
+            archivedAt = store.officers[index].archivedAt,
+        )
+        store.officers[index] = saved
+        return Outcome.Success(saved)
+    }
+
+    override suspend fun archive(id: String, adminId: String?, ip: String?): Outcome<Unit> {
+        val index = store.officers.indexOfFirst { it.id == id }
+        if (index < 0) return Outcome.Failure(DomainError.NotFound("Petugas tidak ditemukan"))
+        store.officers[index] = store.officers[index].copy(
+            isActive = false,
+            archivedAt = clock.nowMillis(),
+            updatedAt = clock.nowMillis(),
+        )
+        return Outcome.Success(Unit)
+    }
+}
+
+class FakeAssignmentRepository(
+    private val store: FakeStore,
+    private val clock: AppClock,
+) : AssignmentRepository {
+    override fun observeDay(date: LocalDate): Flow<List<OfficerAssignment>> =
+        flowOf(store.assignments.filter { it.date == date })
+
+    override suspend fun getDay(date: LocalDate): List<OfficerAssignment> =
+        store.assignments.filter { it.date == date }
+
+    override suspend fun find(date: LocalDate, prayer: PrayerName): OfficerAssignment? =
+        store.assignments.firstOrNull { it.date == date && it.prayer == prayer }
+
+    override suspend fun save(
+        assignment: OfficerAssignment,
+        adminId: String?,
+        ip: String?,
+    ): Outcome<OfficerAssignment> {
+        if (assignment.imamId == null && assignment.muazinId == null) {
+            return Outcome.Failure(DomainError.Validation("officer", "Pilih minimal satu petugas"))
+        }
+        val existing = find(assignment.date, assignment.prayer)
+        if (existing != null && existing.id != assignment.id) {
+            return Outcome.Failure(DomainError.Duplicate("Penugasan sudah ada"))
+        }
+        listOfNotNull(assignment.imamId, assignment.muazinId).forEach { officerId ->
+            val officer = store.officers.firstOrNull { it.id == officerId }
+                ?: return Outcome.Failure(DomainError.NotFound("Petugas tidak ditemukan"))
+            if (!officer.isActive) {
+                return Outcome.Failure(DomainError.InactiveOfficer("Petugas tidak aktif"))
+            }
+        }
+        val saved = assignment.copy(
+            id = assignment.id.ifBlank { store.id("assignment") },
+            createdAt = existing?.createdAt ?: clock.nowMillis(),
+            updatedAt = clock.nowMillis(),
+        )
+        store.assignments.removeAll { it.id == saved.id }
+        store.assignments += saved
+        return Outcome.Success(saved)
+    }
+
+    override suspend fun remove(id: String, adminId: String?, ip: String?): Outcome<Unit> {
+        val removed = store.assignments.removeAll { it.id == id }
+        return if (removed) Outcome.Success(Unit) else Outcome.Failure(DomainError.NotFound("Penugasan tidak ditemukan"))
+    }
+}
+
+class FakeFridayRepository(private val store: FakeStore, private val clock: AppClock) : FridayRepository {
+    override fun observeUpcoming(fromDate: LocalDate, limit: Int): Flow<List<FridayService>> =
+        flowOf(store.fridayServices.filter { it.date >= fromDate }.sortedBy { it.date }.take(limit))
+
+    override fun observeAssignments(serviceId: String): Flow<List<FridayAssignment>> =
+        flowOf(store.fridayAssignments.filter { it.serviceId == serviceId })
+
+    override suspend fun getByDate(date: LocalDate): FridayService? =
+        store.fridayServices.firstOrNull { it.date == date }
+
+    override suspend fun getById(id: String): FridayService? =
+        store.fridayServices.firstOrNull { it.id == id }
+
+    override suspend fun getAssignments(serviceId: String): List<FridayAssignment> =
+        store.fridayAssignments.filter { it.serviceId == serviceId }
+
+    override suspend fun save(
+        service: FridayService,
+        assignments: Map<com.alhikmah.smms.domain.model.FridayRole, String?>,
+        adminId: String?,
+        ip: String?,
+    ): Outcome<FridayService> {
+        val existing = getByDate(service.date)
+        if (existing != null && existing.id != service.id) {
+            return Outcome.Failure(DomainError.Duplicate("Jadwal Jumat sudah ada"))
+        }
+        assignments.values.filterNotNull().distinct().forEach { officerId ->
+            val officer = store.officers.firstOrNull { it.id == officerId }
+                ?: return Outcome.Failure(DomainError.NotFound("Petugas tidak ditemukan"))
+            if (!officer.isActive) {
+                return Outcome.Failure(DomainError.InactiveOfficer("Petugas tidak aktif"))
+            }
+        }
+        val saved = service.copy(
+            id = service.id.ifBlank { store.id("friday") },
+            createdAt = existing?.createdAt ?: clock.nowMillis(),
+            updatedAt = clock.nowMillis(),
+        )
+        store.fridayServices.removeAll { it.id == saved.id }
+        store.fridayServices += saved
+        assignments.forEach { (role, officerId) ->
+            store.fridayAssignments.removeAll { it.serviceId == saved.id && it.role == role }
+            if (officerId != null) {
+                store.fridayAssignments += FridayAssignment(
+                    id = store.id("friday-assignment"),
+                    serviceId = saved.id,
+                    officerId = officerId,
+                    role = role,
+                )
+            }
+        }
+        return Outcome.Success(saved)
+    }
+
+    override suspend fun delete(id: String, adminId: String?, ip: String?): Outcome<Unit> {
+        store.fridayServices.removeAll { it.id == id }
+        store.fridayAssignments.removeAll { it.serviceId == id }
+        return Outcome.Success(Unit)
+    }
+}
+
+class FakeAnnouncementRepository(private val store: FakeStore, private val clock: AppClock) :
+    AnnouncementRepository {
+    override fun observeActive(nowMillis: Long): Flow<List<Announcement>> =
+        flowOf(
+            store.announcements.filter { it.isVisibleAt(nowMillis) }
+                .sortedWith(
+                    compareByDescending<Announcement> { it.priority }
+                        .thenByDescending { it.startAt },
+                ),
+        )
+
+    override fun observeAll(): Flow<List<Announcement>> = flowOf(store.announcements.toList())
+
+    override suspend fun activeNow(nowMillis: Long): List<Announcement> =
+        store.announcements.filter { it.isVisibleAt(nowMillis) }
+            .sortedWith(compareByDescending<Announcement> { it.priority }.thenByDescending { it.startAt })
+
+    override suspend fun create(announcement: Announcement, adminId: String?, ip: String?): Outcome<Announcement> {
+        Validators.announcement(announcement)?.let { return Outcome.Failure(it) }
+        val saved = announcement.copy(
+            id = announcement.id.ifBlank { store.id("announcement") },
+            createdAt = clock.nowMillis(),
+            updatedAt = clock.nowMillis(),
+        )
+        store.announcements += saved
+        return Outcome.Success(saved)
+    }
+
+    override suspend fun update(announcement: Announcement, adminId: String?, ip: String?): Outcome<Announcement> {
+        val index = store.announcements.indexOfFirst { it.id == announcement.id }
+        if (index < 0) return Outcome.Failure(DomainError.NotFound("Pengumuman tidak ditemukan"))
+        Validators.announcement(announcement)?.let { return Outcome.Failure(it) }
+        val saved = announcement.copy(
+            createdAt = store.announcements[index].createdAt,
+            updatedAt = clock.nowMillis(),
+            archivedAt = store.announcements[index].archivedAt,
+        )
+        store.announcements[index] = saved
+        return Outcome.Success(saved)
+    }
+
+    override suspend fun archive(id: String, adminId: String?, ip: String?): Outcome<Unit> {
+        val index = store.announcements.indexOfFirst { it.id == id }
+        if (index < 0) return Outcome.Failure(DomainError.NotFound("Pengumuman tidak ditemukan"))
+        store.announcements[index] = store.announcements[index].copy(
+            isActive = false,
+            archivedAt = clock.nowMillis(),
+            updatedAt = clock.nowMillis(),
+        )
+        return Outcome.Success(Unit)
+    }
+}
+
+class FakeDisplayConfigRepository(private val store: FakeStore) : DisplayConfigRepository {
+    override fun observeAll(): Flow<List<DisplayConfig>> = flowOf(store.displayConfigs.sortedBy { it.order })
+
+    override suspend fun getAll(): List<DisplayConfig> = store.displayConfigs.sortedBy { it.order }
+
+    override suspend fun updateAll(
+        configs: List<DisplayConfig>,
+        adminId: String?,
+        ip: String?,
+    ): Outcome<List<DisplayConfig>> {
+        if (configs.isEmpty()) return Outcome.Failure(DomainError.Validation("configs", "Kosong"))
+        if (configs.map { it.slide }.distinct().size != configs.size) {
+            return Outcome.Failure(DomainError.Validation("configs", "Slide duplikat"))
+        }
+        configs.forEach { Validators.displayConfig(it)?.let { error -> return Outcome.Failure(error) } }
+        store.displayConfigs.clear()
+        store.displayConfigs += configs
+        return Outcome.Success(configs)
+    }
+}
+
+class FakeSettingsRepository(private val store: FakeStore) : SettingsRepository {
+    override suspend fun get(key: String): String? = store.settings[key]
+
+    override suspend fun put(key: String, value: String) {
+        store.settings[key] = value
+    }
+
+    override suspend fun isSetupCompleted(): Boolean =
+        store.settings[AppSettingKeys.SETUP_COMPLETED] == "true"
+}
+
+class FakeAdminRepository(private val store: FakeStore, private val clock: AppClock) : AdminRepository {
+    override suspend fun count(): Int = store.admins.size
+
+    override suspend fun findById(id: String): AdminAccount? =
+        store.admins.firstOrNull { it.id == id }
+
+    override suspend fun findByUsername(username: String): AdminAccount? =
+        store.admins.firstOrNull { it.username == username }
+
+    override suspend fun create(
+        admin: AdminAccount,
+        adminId: String?,
+        ip: String?,
+    ): Outcome<AdminAccount> {
+        if (store.admins.any { it.username == admin.username }) {
+            return Outcome.Failure(DomainError.Duplicate("Username sudah digunakan"))
+        }
+        val saved = admin.copy(
+            id = admin.id.ifBlank { store.id("admin") },
+            createdAt = clock.nowMillis(),
+            updatedAt = clock.nowMillis(),
+        )
+        store.admins += saved
+        return Outcome.Success(saved)
+    }
+
+    override suspend fun updateLastLogin(id: String, atMillis: Long) {
+        val index = store.admins.indexOfFirst { it.id == id }
+        if (index >= 0) {
+            store.admins[index] = store.admins[index].copy(lastLoginAt = atMillis, updatedAt = atMillis)
+        }
+    }
+
+    override suspend fun updatePassword(id: String, passwordHash: String, atMillis: Long) {
+        val index = store.admins.indexOfFirst { it.id == id }
+        if (index >= 0) {
+            store.admins[index] = store.admins[index].copy(passwordHash = passwordHash, updatedAt = atMillis)
+        }
+    }
+}
+
+class FakeSessionRepository(private val store: FakeStore) : SessionRepository {
+    override suspend fun insert(session: AdminSession): Outcome<AdminSession> {
+        if (store.sessions.any { it.tokenHash == session.tokenHash }) {
+            return Outcome.Failure(DomainError.Duplicate("Sesi sudah ada"))
+        }
+        store.sessions += session
+        return Outcome.Success(session)
+    }
+
+    override suspend fun findByHash(tokenHash: String): AdminSession? =
+        store.sessions.firstOrNull { it.tokenHash == tokenHash }
+
+    override suspend fun touch(tokenHash: String, atMillis: Long) {
+        val index = store.sessions.indexOfFirst { it.tokenHash == tokenHash }
+        if (index >= 0) {
+            store.sessions[index] = store.sessions[index].copy(lastSeenAt = atMillis)
+        }
+    }
+
+    override suspend fun delete(tokenHash: String) {
+        store.sessions.removeAll { it.tokenHash == tokenHash }
+    }
+
+    override suspend fun deleteForAdmin(adminId: String) {
+        store.sessions.removeAll { it.adminId == adminId }
+    }
+
+    override suspend fun deleteExpired(nowMillis: Long) {
+        store.sessions.removeAll { it.expiresAt <= nowMillis }
+    }
+}
+
+class FakeAuditRepository(private val store: FakeStore, private val clock: AppClock) : AuditRepository {
+    override suspend fun record(
+        adminId: String?,
+        action: String,
+        entityType: String,
+        entityId: String?,
+        summary: Map<String, String?>,
+        ip: String?,
+    ): Outcome<Unit> {
+        store.audit += AuditEntry(
+            id = UUID.randomUUID().toString(),
+            adminId = adminId,
+            action = action,
+            entityType = entityType,
+            entityId = entityId,
+            changeSummary = summary.toString(),
+            ip = ip,
+            createdAt = clock.nowMillis(),
+        )
+        return Outcome.Success(Unit)
+    }
+
+    override fun observePage(limit: Int, offset: Int): Flow<List<AuditEntry>> =
+        flowOf(store.audit.sortedByDescending { it.createdAt }.drop(offset).take(limit))
+
+    override suspend fun count(): Int = store.audit.size
+}
+
+class TestFixture(
+    val clock: TestClock = TestClock(Instant.parse("2026-12-05T00:00:00Z")),
+) {
+    val store = FakeStore()
+    val hasher = PasswordHasher(cost = 4)
+    val settings = FakeSettingsRepository(store)
+    val adminRepository = FakeAdminRepository(store, clock)
+    val sessionRepository = FakeSessionRepository(store)
+    val auditRepository = FakeAuditRepository(store, clock)
+    val mosqueRepository = FakeMosqueRepository(store, clock, auditRepository)
+    val prayerRepository = FakePrayerRepository(store, clock)
+    val iqamahRepository = FakeIqamahRepository(store)
+    val officerRepository = FakeOfficerRepository(store, clock)
+    val assignmentRepository = FakeAssignmentRepository(store, clock)
+    val fridayRepository = FakeFridayRepository(store, clock)
+    val announcementRepository = FakeAnnouncementRepository(store, clock)
+    val displayConfigRepository = FakeDisplayConfigRepository(store)
+    val setupPin = SetupPinManager(settings, hasher)
+    val auth = AuthService(
+        admins = adminRepository,
+        sessions = sessionRepository,
+        settings = settings,
+        setupPin = setupPin,
+        hasher = hasher,
+        audit = auditRepository,
+        clock = clock,
+        rateLimiter = LoginRateLimiter(clock),
+    )
+    val api = SmmsApi(
+        version = "1.0.0-test",
+        networkUrl = { "http://192.168.1.20:8080" },
+        networkIp = { "192.168.1.20" },
+        networkPort = { 8080 },
+        networkConnected = { true },
+        qrPng = { byteArrayOf(1, 2, 3) },
+        auth = auth,
+        setupPin = setupPin,
+        csrf = CsrfService(),
+        ipAllowlist = IpAllowlist(),
+        mosques = mosqueRepository,
+        prayers = prayerRepository,
+        iqamah = iqamahRepository,
+        officers = officerRepository,
+        assignments = assignmentRepository,
+        friday = fridayRepository,
+        announcements = announcementRepository,
+        display = displayConfigRepository,
+        settings = settings,
+        admins = adminRepository,
+        audit = auditRepository,
+        clock = clock,
+        startedAtMillis = clock.nowMillis(),
+    )
+
+    suspend fun seedAdmin(
+        username: String = "admin",
+        password: String = "password123",
+    ) {
+        adminRepository.create(
+            AdminAccount(
+                id = "",
+                username = username,
+                passwordHash = hasher.hash(password),
+                isActive = true,
+                createdAt = clock.nowMillis(),
+                updatedAt = clock.nowMillis(),
+                lastLoginAt = null,
+            ),
+        )
+        settings.put(AppSettingKeys.SETUP_COMPLETED, "true")
+    }
+}

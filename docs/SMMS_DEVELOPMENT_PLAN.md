@@ -1,6 +1,6 @@
 # Rencana Pengembangan SMMS V1.1
 
-**Status:** Disetujui — Phase 0 & Phase 1 selesai, menunggu review checkpoint Phase 2  
+**Status:** Disetujui — Phase 0–2 selesai, menunggu review checkpoint Phase 3  
 **Acuan:** [SMMS_V1_1.md](SMMS_V1_1.md) (SRS, TDD, QA Test Specification)  
 **Baseline repo:** commit `725812f` (sample Leanback Android TV)  
 **Tanggal rencana:** 2026-12-05  
@@ -308,3 +308,18 @@ Hasil lengkap, termasuk bug yang ditemukan dan penyimpangan teknis, ada di
 - [x] Verifikasi database v2 dan seed pada emulator TV.
 
 Hasil lengkap ada di [PHASE_1_REPORT.md](PHASE_1_REPORT.md).
+
+## 19. Checklist Phase 2 — Server & Auth
+
+- [x] bcrypt password hashing + password policy.
+- [x] Session opaque (SHA-256 di DB), cookie HttpOnly/SameSite, expiry absolut + idle.
+- [x] CSRF double-submit untuk seluruh mutasi terautentikasi.
+- [x] Rate limit login/setup + audit login gagal.
+- [x] Setup first-run dengan PIN TV (bcrypt hash, hilang setelah setup).
+- [x] IP allowlist LAN + error envelope DomainError.
+- [x] API v1 auth, masjid, jadwal, iqamah/override, petugas, penugasan, Jumat,
+      pengumuman, display, system, audit.
+- [x] Test Ktor auth/CSRF/rate limit/session/CRUD + security primitives.
+- [x] Build debug/release/lint + runtime debug & release R8 di emulator TV.
+
+Hasil lengkap ada di [PHASE_2_REPORT.md](PHASE_2_REPORT.md).

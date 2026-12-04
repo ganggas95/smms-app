@@ -246,3 +246,15 @@ Rincian bukti dan screenshot ada di [PHASE_0_REPORT.md](PHASE_0_REPORT.md).
 - [x] `assembleDebug`, `assembleRelease`, `lintDebug` lulus.
 
 Rincian ada di [PHASE_1_REPORT.md](PHASE_1_REPORT.md).
+
+## 10. Status Phase 2 — Server & Auth (selesai)
+
+- [x] Auth/CSRF/rate limit/setup/session expiry/idle/ganti password: 12 test Ktor.
+- [x] CRUD route: 8 test Ktor (profil, jadwal, petugas, pengumuman, display, Jumat, iqamah, 404).
+- [x] Security primitives: bcrypt, token, rate limiter, IP allowlist.
+- [x] 86 unit test total, 10 instrumented test, 0 failure.
+- [x] Runtime debug: setup PIN TV, setup, session, CSRF 403/200, CRUD, audit.
+- [x] Runtime release R8: setup, login, bcrypt, CRUD, system status.
+- [x] `assembleDebug`, `assembleRelease`, `lintDebug` lulus.
+
+Rincian ada di [PHASE_2_REPORT.md](PHASE_2_REPORT.md).

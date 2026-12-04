@@ -19,7 +19,14 @@ import com.alhikmah.smms.data.repository.RoomOfficerRepository
 import com.alhikmah.smms.data.repository.RoomPrayerRepository
 import com.alhikmah.smms.data.repository.RoomSessionRepository
 import com.alhikmah.smms.data.repository.RoomSettingsRepository
+import com.alhikmah.smms.security.PasswordHasher
+import com.alhikmah.smms.server.SmmsApi
 import com.alhikmah.smms.server.WebServer
+import com.alhikmah.smms.server.security.AuthService
+import com.alhikmah.smms.server.security.CsrfService
+import com.alhikmah.smms.server.security.IpAllowlist
+import com.alhikmah.smms.server.security.LoginRateLimiter
+import com.alhikmah.smms.server.security.SetupPinManager
 import java.time.ZoneId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -36,6 +43,8 @@ class AppContainer(context: Context) {
     val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     val clock: AppClock = SystemAppClock(ZoneId.of(BuildConfig.DEFAULT_TIMEZONE))
+
+    private val startedAtMillis: Long = clock.nowMillis()
 
     val database: AppDatabase by lazy { AppDatabase.create(appContext) }
 
@@ -84,10 +93,63 @@ class AppContainer(context: Context) {
         DatabaseSeeder(database, clock, BuildConfig.DEFAULT_TIMEZONE)
     }
 
+    val passwordHasher: PasswordHasher = PasswordHasher()
+
+    val setupPinManager: SetupPinManager by lazy {
+        SetupPinManager(settingsRepository, passwordHasher)
+    }
+
+    val authService: AuthService by lazy {
+        AuthService(
+            admins = adminRepository,
+            sessions = sessionRepository,
+            settings = settingsRepository,
+            setupPin = setupPinManager,
+            hasher = passwordHasher,
+            audit = auditRepository,
+            clock = clock,
+            rateLimiter = LoginRateLimiter(clock),
+        )
+    }
+
+    val csrfService: CsrfService = CsrfService()
+
+    val ipAllowlist: IpAllowlist = IpAllowlist()
+
+    val smmsApi: SmmsApi by lazy {
+        SmmsApi(
+            version = BuildConfig.VERSION_NAME,
+            networkUrl = { networkAddressProvider.state.value.url },
+            networkIp = { networkAddressProvider.state.value.ipAddress },
+            networkPort = { networkAddressProvider.state.value.port },
+            networkConnected = { networkAddressProvider.state.value.connected },
+            qrPng = { url -> com.alhikmah.smms.platform.QrCodeGenerator.png(url) },
+            auth = authService,
+            setupPin = setupPinManager,
+            csrf = csrfService,
+            ipAllowlist = ipAllowlist,
+            mosques = mosqueRepository,
+            prayers = prayerRepository,
+            iqamah = iqamahRepository,
+            officers = officerRepository,
+            assignments = assignmentRepository,
+            friday = fridayRepository,
+            announcements = announcementRepository,
+            display = displayConfigRepository,
+            settings = settingsRepository,
+            admins = adminRepository,
+            audit = auditRepository,
+            clock = clock,
+            startedAtMillis = startedAtMillis,
+        )
+    }
+
     val networkAddressProvider: NetworkAddressProvider =
         NetworkAddressProvider(appContext, BuildConfig.DEFAULT_SERVER_PORT)
 
-    val webServer: WebServer by lazy { WebServer(appContext, networkAddressProvider) }
+    val webServer: WebServer by lazy {
+        WebServer(appContext, networkAddressProvider, smmsApi)
+    }
 
     fun warmUp() {
         appScope.launch(Dispatchers.IO) {
@@ -96,6 +158,7 @@ class AppContainer(context: Context) {
                 // failures are visible in logcat instead of during the first dashboard request.
                 database.openHelper.writableDatabase
                 seeder.seedIfNeeded()
+                setupPinManager.initialize()
                 database.appSettingDao().get("setup.completed")
             }.onFailure {
                 Log.e(TAG, "Database warm-up failed", it)

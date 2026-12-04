@@ -16,6 +16,13 @@ sealed class DomainError(
 
     class Conflict(message: String) : DomainError("CONFLICT", message)
 
+    class Unauthorized(message: String) : DomainError("UNAUTHORIZED", message)
+
+    class Forbidden(message: String) : DomainError("FORBIDDEN", message)
+
+    class RateLimited(val retryAfterSeconds: Long) :
+        DomainError("RATE_LIMITED", "Terlalu banyak percobaan. Coba lagi nanti.")
+
     class Storage(message: String, cause: Throwable? = null) :
         DomainError("STORAGE_ERROR", message, cause)
 }

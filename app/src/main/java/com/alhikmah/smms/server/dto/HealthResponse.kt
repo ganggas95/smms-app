@@ -18,4 +18,5 @@ data class ErrorResponse(
 data class ApiError(
     val code: String,
     val message: String,
+    val fields: Map<String, String>? = null,
 )

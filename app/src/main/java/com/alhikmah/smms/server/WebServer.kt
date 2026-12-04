@@ -2,9 +2,7 @@ package com.alhikmah.smms.server
 
 import android.content.Context
 import android.util.Log
-import com.alhikmah.smms.BuildConfig
 import com.alhikmah.smms.platform.NetworkAddressProvider
-import com.alhikmah.smms.platform.QrCodeGenerator
 import io.ktor.server.cio.CIO
 import io.ktor.server.engine.ApplicationEngine
 import io.ktor.server.engine.embeddedServer
@@ -14,6 +12,7 @@ import java.net.ServerSocket
 class WebServer(
     context: Context,
     private val networkAddressProvider: NetworkAddressProvider,
+    private val api: SmmsApi,
 ) {
     private val assetManager = context.applicationContext.assets
 
@@ -38,11 +37,7 @@ class WebServer(
                 port = port,
                 host = "0.0.0.0",
             ) {
-                smmsApiModule(
-                    version = BuildConfig.VERSION_NAME,
-                    networkUrl = { networkAddressProvider.state.value.url },
-                    qrPng = { url -> QrCodeGenerator.png(url) },
-                )
+                smmsApiModule(api)
                 dashboardRoutes { assetPath -> readDashboardAsset(assetPath) }
             }
             started.start(wait = false)

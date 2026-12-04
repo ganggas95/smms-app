@@ -3,6 +3,7 @@ package com.alhikmah.smms.domain.settings
 object AppSettingKeys {
     const val SETUP_COMPLETED = "setup.completed"
     const val SCHEMA_SEEDED = "schema.seeded"
+    const val SETUP_PIN_HASH = "setup.pin_hash"
     const val SERVER_PORT = "server.port"
     const val PRIORITY_PRE_AZAN_MINUTES = "display.priority.pre_azan_minutes"
     const val PRIORITY_AZAN_MINUTES = "display.priority.azan_minutes"

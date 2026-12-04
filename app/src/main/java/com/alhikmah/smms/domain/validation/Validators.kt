@@ -96,6 +96,27 @@ object Validators {
         return null
     }
 
+    fun username(value: String): DomainError? {
+        if (!USERNAME_REGEX.matches(value.trim())) {
+            return DomainError.Validation(
+                "username",
+                "Username 3–64 karakter, hanya huruf, angka, titik, garis bawah, atau strip",
+            )
+        }
+        return null
+    }
+
+    fun password(value: String): DomainError? {
+        val bytes = value.toByteArray(Charsets.UTF_8).size
+        if (value.length < 8 || bytes > 72) {
+            return DomainError.Validation(
+                "password",
+                "Password minimal 8 karakter dan maksimal 72 byte UTF-8",
+            )
+        }
+        return null
+    }
+
     fun displayConfig(config: DisplayConfig): DomainError? {
         if (config.durationSeconds !in 5..3600) {
             return DomainError.Validation("durationSeconds", "Durasi slide harus 5–3600 detik")
@@ -105,4 +126,6 @@ object Validators {
         }
         return null
     }
+
+    private val USERNAME_REGEX = Regex("^[A-Za-z0-9._-]{3,64}$")
 }

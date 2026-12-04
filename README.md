@@ -4,9 +4,8 @@ Aplikasi Android TV local-first untuk digital signage dan pengelolaan masjid. An
 host tunggal: display Compose for TV, embedded Ktor server, database Room/SQLite, dan dashboard web
 yang disajikan langsung dari APK. Fungsi inti tetap berjalan tanpa internet.
 
-**Status saat ini:** Phase 0 (foundation) dan Phase 1 (data core) selesai. Lihat
-[docs/PHASE_0_REPORT.md](docs/PHASE_0_REPORT.md),
-[docs/PHASE_1_REPORT.md](docs/PHASE_1_REPORT.md), dan
+**Status saat ini:** Phase 0 (foundation), Phase 1 (data core), dan Phase 2 (server & auth)
+selesai. Lihat [docs/PHASE_2_REPORT.md](docs/PHASE_2_REPORT.md) dan
 [docs/SMMS_DEVELOPMENT_PLAN.md](docs/SMMS_DEVELOPMENT_PLAN.md).
 
 ![Display TV](docs/assets/phase0-tv.png)
@@ -51,8 +50,19 @@ pnpm run typecheck
 
 1. Pasang APK: `adb install -r app/build/outputs/apk/debug/app-debug.apk`
 2. Buka aplikasi **SMMS** dari launcher TV.
-3. Aplikasi menampilkan jam, tanggal, status jadwal, dan URL dashboard.
-4. Buka URL tersebut dari HP/laptop di LAN yang sama, atau pindai QR di dashboard.
+3. Aplikasi menampilkan jam, tanggal, status jadwal, URL dashboard, dan **PIN setup** saat
+   pertama kali dijalankan.
+4. Buka URL dashboard dari HP/laptop di LAN yang sama. Halaman login/setup React masih tahap
+   Phase 4; untuk saat ini setup dapat dilakukan lewat API dengan PIN yang tampil di TV:
+
+   ```bash
+   curl -c cookies.txt -H 'Content-Type: application/json' \
+     -d '{"pin":"PIN_DARI_TV","username":"takmir","password":"password123"}' \
+     http://IP_TV:8080/api/v1/setup
+   ```
+
+   Setelah setup, gunakan `POST /api/v1/auth/login` dan kirim `X-CSRF-Token` untuk setiap
+   perubahan data.
 
 Server default ada di port **8080**. Jika port sedang dipakai (misalnya versi debug dan release
 berjalan bersamaan), server memakai port berikutnya (8081–8090) dan URL/QR otomatis mengikuti.
@@ -68,7 +78,8 @@ app/                         Aplikasi Android TV (satu modul, package berlapis)
 │   ├── data/db/             Room v2 (16 tabel), DAO, migrasi 1→2, schema
 │   ├── data/repository/     Repository Room, audit, seeder
 │   ├── domain/              Model, validasi, timeline, prioritas, rotasi
-│   ├── server/              Ktor module, WebServer, WebServerService, static dashboard
+│   ├── server/              Ktor module, routes, DTO, auth/CSRF/session, static dashboard
+│   ├── security/            bcrypt, token generator
 │   └── feature/display/     Compose for TV
 ├── src/main/assets/dashboard/  Hasil build Vite (generated, git-ignored)
 ├── schemas/                 Room schema export (committed)
@@ -98,7 +109,8 @@ keystore/debug.keystore      Kunci debug bersama (bukan kunci release)
 ```
 
 Test plan lengkap dan traceability ke ID QA ada di [docs/TEST_PLAN.md](docs/TEST_PLAN.md).
-Saat ini: 53 unit test JVM dan 10 instrumented test (migrasi + repository) lulus.
+Saat ini: 86 unit test JVM (termasuk auth/CSRF/CRUD) dan 10 instrumented test
+(migrasi + repository) lulus.
 
 ## Dokumentasi
 
@@ -107,3 +119,4 @@ Saat ini: 53 unit test JVM dan 10 instrumented test (migrasi + repository) lulus
 - [Rencana pengujian](docs/TEST_PLAN.md)
 - [Laporan Phase 0](docs/PHASE_0_REPORT.md)
 - [Laporan Phase 1](docs/PHASE_1_REPORT.md)
+- [Laporan Phase 2](docs/PHASE_2_REPORT.md)

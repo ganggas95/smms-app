@@ -41,6 +41,7 @@ fun DisplayScreen(
     network: NetworkState,
     clock: AppClock,
     modifier: Modifier = Modifier,
+    setupPin: String? = null,
 ) {
     var now by remember { mutableStateOf(clock.now()) }
     LaunchedEffect(clock) {
@@ -94,6 +95,21 @@ fun DisplayScreen(
                 color = Color(0xFF8FB3BC),
                 textAlign = TextAlign.Center,
             )
+            if (setupPin != null) {
+                Spacer(Modifier.height(24.dp))
+                Text(
+                    text = "PIN setup dashboard: $setupPin",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = Color(0xFFFFD166),
+                    textAlign = TextAlign.Center,
+                )
+                Text(
+                    text = "Buka /setup dari HP di jaringan yang sama",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color(0xFF8FB3BC),
+                    textAlign = TextAlign.Center,
+                )
+            }
         }
     }
 }

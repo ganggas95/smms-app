@@ -25,6 +25,8 @@ class RoomAdminRepository(
 
     override suspend fun count(): Int = dao.count()
 
+    override suspend fun findById(id: String): AdminAccount? = dao.getById(id)?.toDomain()
+
     override suspend fun findByUsername(username: String): AdminAccount? =
         dao.findByUsername(username.trim())?.toDomain()
 
@@ -104,6 +106,10 @@ class RoomSessionRepository(
 
     override suspend fun delete(tokenHash: String) {
         dao.deleteByHash(tokenHash)
+    }
+
+    override suspend fun deleteForAdmin(adminId: String) {
+        dao.deleteForAdmin(adminId)
     }
 
     override suspend fun deleteExpired(nowMillis: Long) {

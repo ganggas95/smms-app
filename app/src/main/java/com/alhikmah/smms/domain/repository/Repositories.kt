@@ -163,6 +163,7 @@ interface SettingsRepository {
 
 interface AdminRepository {
     suspend fun count(): Int
+    suspend fun findById(id: String): AdminAccount?
     suspend fun findByUsername(username: String): AdminAccount?
     suspend fun create(
         admin: AdminAccount,
@@ -178,6 +179,7 @@ interface SessionRepository {
     suspend fun findByHash(tokenHash: String): AdminSession?
     suspend fun touch(tokenHash: String, atMillis: Long)
     suspend fun delete(tokenHash: String)
+    suspend fun deleteForAdmin(adminId: String)
     suspend fun deleteExpired(nowMillis: Long)
 }
 

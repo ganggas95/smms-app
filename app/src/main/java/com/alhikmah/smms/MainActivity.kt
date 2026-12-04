@@ -32,7 +32,12 @@ class MainActivity : ComponentActivity() {
             SmmsTheme {
                 val network by container.networkAddressProvider.state
                     .collectAsStateWithLifecycle()
-                DisplayScreen(network = network, clock = container.clock)
+                val setupPin by container.setupPinManager.pin.collectAsStateWithLifecycle()
+                DisplayScreen(
+                    network = network,
+                    clock = container.clock,
+                    setupPin = setupPin,
+                )
             }
         }
     }

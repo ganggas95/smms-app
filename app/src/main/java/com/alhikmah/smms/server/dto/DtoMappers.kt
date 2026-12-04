@@ -1,0 +1,232 @@
+package com.alhikmah.smms.server.dto
+
+import com.alhikmah.smms.domain.model.AdminAccount
+import com.alhikmah.smms.domain.model.Announcement
+import com.alhikmah.smms.domain.model.AuditEntry
+import com.alhikmah.smms.domain.model.DisplayConfig
+import com.alhikmah.smms.domain.model.FridayAssignment
+import com.alhikmah.smms.domain.model.FridayRole
+import com.alhikmah.smms.domain.model.FridayService
+import com.alhikmah.smms.domain.model.IqamahOverride
+import com.alhikmah.smms.domain.model.IqamahRule
+import com.alhikmah.smms.domain.model.MosqueProfile
+import com.alhikmah.smms.domain.model.Officer
+import com.alhikmah.smms.domain.model.OfficerAssignment
+import com.alhikmah.smms.domain.model.OfficerCategory
+import com.alhikmah.smms.domain.model.PrayerName
+import com.alhikmah.smms.domain.model.PrayerSchedule
+import com.alhikmah.smms.domain.model.PrayerSource
+import com.alhikmah.smms.domain.model.SlideType
+import java.time.LocalDate
+import java.time.LocalTime
+
+object DtoParsing {
+    fun date(value: String): LocalDate? = runCatching { LocalDate.parse(value) }.getOrNull()
+
+    fun time(value: String): LocalTime? = runCatching { LocalTime.parse(value) }.getOrNull()
+
+    fun prayer(value: String): PrayerName? = PrayerName.fromId(value)
+
+    fun officerCategory(value: String): OfficerCategory? = OfficerCategory.fromId(value)
+
+    fun slide(value: String): SlideType? = SlideType.fromId(value)
+
+    fun fridayRole(value: String): FridayRole? =
+        FridayRole.entries.firstOrNull { it.id.equals(value, ignoreCase = true) }
+}
+
+fun AdminAccount.toDto(): AdminDto = AdminDto(
+    id = id,
+    username = username,
+    isActive = isActive,
+    lastLoginAt = lastLoginAt,
+)
+
+fun MosqueProfile.toDto(): MosqueDto = MosqueDto(
+    id = id,
+    name = name,
+    address = address,
+    village = village,
+    district = district,
+    regency = regency,
+    province = province,
+    latitude = latitude,
+    longitude = longitude,
+    timezone = timezone,
+    logoPath = logoPath,
+    contact = contact,
+    hijriOffsetDays = hijriOffsetDays,
+    createdAt = createdAt,
+    updatedAt = updatedAt,
+)
+
+fun MosqueUpdateRequest.toDomain(existing: MosqueProfile?): MosqueProfile = MosqueProfile(
+    id = existing?.id ?: "default",
+    name = name,
+    address = address,
+    village = village,
+    district = district,
+    regency = regency,
+    province = province,
+    latitude = latitude,
+    longitude = longitude,
+    timezone = timezone,
+    logoPath = logoPath,
+    contact = contact,
+    hijriOffsetDays = hijriOffsetDays,
+    createdAt = existing?.createdAt ?: 0L,
+    updatedAt = existing?.updatedAt ?: 0L,
+)
+
+fun PrayerSchedule.toDto(): PrayerDto = PrayerDto(
+    id = id,
+    date = date.toString(),
+    prayer = prayer.id,
+    time = time.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")),
+    source = source.id,
+    isApproved = isApproved,
+    updatedAt = updatedAt,
+)
+
+fun PrayerUpsertRequest.toDomain(id: String): PrayerSchedule {
+    val parsedDate = DtoParsing.date(date)
+        ?: throw IllegalArgumentException("Tanggal tidak valid")
+    val parsedTime = DtoParsing.time(time)
+        ?: throw IllegalArgumentException("Waktu tidak valid")
+    val parsedPrayer = DtoParsing.prayer(prayer)
+        ?: throw IllegalArgumentException("Nama shalat tidak valid")
+    return PrayerSchedule(
+        id = id,
+        date = parsedDate,
+        prayer = parsedPrayer,
+        time = parsedTime,
+        source = source?.let { PrayerSource.fromId(it) } ?: PrayerSource.MANUAL,
+        isApproved = isApproved ?: true,
+    )
+}
+
+fun IqamahRule.toDto(): IqamahRuleDto = IqamahRuleDto(
+    prayer = prayer.id,
+    intervalMinutes = intervalMinutes,
+)
+
+fun IqamahOverride.toDto(): IqamahOverrideDto = IqamahOverrideDto(
+    id = id,
+    date = date.toString(),
+    prayer = prayer.id,
+    intervalMinutes = intervalMinutes,
+    note = note,
+)
+
+fun Officer.toDto(): OfficerDto = OfficerDto(
+    id = id,
+    name = name,
+    category = category.id,
+    phone = phone,
+    notes = notes,
+    isActive = isActive,
+)
+
+fun OfficerRequest.toDomain(
+    id: String,
+    existing: Officer?,
+): Officer = Officer(
+    id = id,
+    name = name.trim(),
+    category = DtoParsing.officerCategory(category)
+        ?: throw IllegalArgumentException("Kategori petugas tidak valid"),
+    phone = phone,
+    notes = notes,
+    isActive = existing?.isActive ?: isActive,
+    archivedAt = existing?.archivedAt,
+    createdAt = existing?.createdAt ?: 0L,
+    updatedAt = existing?.updatedAt ?: 0L,
+)
+
+fun OfficerAssignment.toDto(): AssignmentDto = AssignmentDto(
+    id = id,
+    date = date.toString(),
+    prayer = prayer.id,
+    imamId = imamId,
+    muazinId = muazinId,
+    notes = notes,
+)
+
+fun AssignmentRequest.toDomain(): OfficerAssignment = OfficerAssignment(
+    id = "",
+    date = DtoParsing.date(date) ?: throw IllegalArgumentException("Tanggal tidak valid"),
+    prayer = DtoParsing.prayer(prayer) ?: throw IllegalArgumentException("Nama shalat tidak valid"),
+    imamId = imamId,
+    muazinId = muazinId,
+    notes = notes,
+)
+
+fun FridayService.toDto(assignments: List<FridayAssignment>): FridayServiceDto = FridayServiceDto(
+    id = id,
+    date = date.toString(),
+    khutbahTopic = khutbahTopic,
+    notes = notes,
+    assignments = assignments.map { FridayAssignmentDto(it.role.id, it.officerId) },
+)
+
+fun FridayRequest.toDomain(id: String): FridayService = FridayService(
+    id = id,
+    date = DtoParsing.date(date) ?: throw IllegalArgumentException("Tanggal tidak valid"),
+    khutbahTopic = khutbahTopic,
+    notes = notes,
+)
+
+fun FridayRequest.toAssignmentMap(): Map<FridayRole, String?> =
+    assignments.entries.associate { (role, officerId) ->
+        val parsed = DtoParsing.fridayRole(role)
+            ?: throw IllegalArgumentException("Peran Jumat tidak valid: $role")
+        parsed to officerId
+    }
+
+fun Announcement.toDto(): AnnouncementDto = AnnouncementDto(
+    id = id,
+    title = title,
+    content = content,
+    priority = priority,
+    startAt = startAt,
+    endAt = endAt,
+    isActive = isActive,
+    archivedAt = archivedAt,
+    createdAt = createdAt,
+    updatedAt = updatedAt,
+)
+
+fun AnnouncementRequest.toDomain(id: String): Announcement = Announcement(
+    id = id,
+    title = title.trim(),
+    content = content.trim(),
+    priority = priority,
+    startAt = startAt,
+    endAt = endAt,
+    isActive = isActive,
+)
+
+fun DisplayConfig.toDto(): DisplayConfigDto = DisplayConfigDto(
+    slide = slide.id,
+    durationSeconds = durationSeconds,
+    enabled = enabled,
+    order = order,
+)
+
+fun DisplayConfigDto.toDomain(): DisplayConfig = DisplayConfig(
+    slide = DtoParsing.slide(slide) ?: throw IllegalArgumentException("Jenis slide tidak valid"),
+    durationSeconds = durationSeconds,
+    enabled = enabled,
+    order = order,
+)
+
+fun AuditEntry.toDto(): AuditDto = AuditDto(
+    id = id,
+    adminId = adminId,
+    action = action,
+    entityType = entityType,
+    entityId = entityId,
+    changeSummary = changeSummary,
+    ip = ip,
+    createdAt = createdAt,
+)

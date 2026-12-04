@@ -1,0 +1,278 @@
+package com.alhikmah.smms.server.dto
+
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class LoginRequest(
+    val username: String,
+    val password: String,
+)
+
+@Serializable
+data class SetupRequest(
+    val pin: String,
+    val username: String,
+    val password: String,
+)
+
+@Serializable
+data class SetupStatusDto(val initialized: Boolean)
+
+@Serializable
+data class AdminDto(
+    val id: String,
+    val username: String,
+    val isActive: Boolean,
+    val lastLoginAt: Long? = null,
+)
+
+@Serializable
+data class AuthResponse(
+    val admin: AdminDto,
+    val csrfToken: String,
+    val expiresAt: Long,
+)
+
+@Serializable
+data class SessionResponse(
+    val admin: AdminDto,
+    val csrfToken: String,
+)
+
+@Serializable
+data class ChangePasswordRequest(
+    val currentPassword: String,
+    val newPassword: String,
+)
+
+@Serializable
+data class MosqueDto(
+    val id: String,
+    val name: String,
+    val address: String? = null,
+    val village: String? = null,
+    val district: String? = null,
+    val regency: String? = null,
+    val province: String? = null,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val timezone: String,
+    val logoPath: String? = null,
+    val contact: String? = null,
+    val hijriOffsetDays: Int = 0,
+    val createdAt: Long = 0L,
+    val updatedAt: Long = 0L,
+)
+
+@Serializable
+data class MosqueUpdateRequest(
+    val name: String,
+    val address: String? = null,
+    val village: String? = null,
+    val district: String? = null,
+    val regency: String? = null,
+    val province: String? = null,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val timezone: String,
+    val logoPath: String? = null,
+    val contact: String? = null,
+    val hijriOffsetDays: Int = 0,
+)
+
+@Serializable
+data class PrayerDto(
+    val id: String,
+    val date: String,
+    val prayer: String,
+    val time: String,
+    val source: String,
+    val isApproved: Boolean,
+    val updatedAt: Long = 0L,
+)
+
+@Serializable
+data class PrayerListDto(val items: List<PrayerDto>)
+
+@Serializable
+data class PrayerUpsertRequest(
+    val date: String,
+    val prayer: String,
+    val time: String,
+    val source: String? = null,
+    val isApproved: Boolean? = null,
+)
+
+@Serializable
+data class IqamahRuleDto(
+    val prayer: String,
+    val intervalMinutes: Int,
+)
+
+@Serializable
+data class IqamahRulesDto(val rules: List<IqamahRuleDto>)
+
+@Serializable
+data class IqamahRulesUpdateRequest(val rules: List<IqamahRuleDto>)
+
+@Serializable
+data class IqamahOverrideDto(
+    val id: String,
+    val date: String,
+    val prayer: String,
+    val intervalMinutes: Int,
+    val note: String? = null,
+)
+
+@Serializable
+data class IqamahOverrideRequest(
+    val date: String,
+    val prayer: String,
+    val intervalMinutes: Int,
+    val note: String? = null,
+)
+
+@Serializable
+data class OfficerDto(
+    val id: String,
+    val name: String,
+    val category: String,
+    val phone: String? = null,
+    val notes: String? = null,
+    val isActive: Boolean,
+)
+
+@Serializable
+data class OfficerRequest(
+    val name: String,
+    val category: String,
+    val phone: String? = null,
+    val notes: String? = null,
+    val isActive: Boolean = true,
+)
+
+@Serializable
+data class AssignmentDto(
+    val id: String,
+    val date: String,
+    val prayer: String,
+    val imamId: String? = null,
+    val muazinId: String? = null,
+    val notes: String? = null,
+)
+
+@Serializable
+data class AssignmentRequest(
+    val date: String,
+    val prayer: String,
+    val imamId: String? = null,
+    val muazinId: String? = null,
+    val notes: String? = null,
+)
+
+@Serializable
+data class FridayAssignmentDto(
+    val role: String,
+    val officerId: String,
+)
+
+@Serializable
+data class FridayServiceDto(
+    val id: String,
+    val date: String,
+    val khutbahTopic: String? = null,
+    val notes: String? = null,
+    val assignments: List<FridayAssignmentDto> = emptyList(),
+)
+
+@Serializable
+data class FridayListDto(val items: List<FridayServiceDto>)
+
+@Serializable
+data class FridayRequest(
+    val date: String,
+    val khutbahTopic: String? = null,
+    val notes: String? = null,
+    val assignments: Map<String, String?> = emptyMap(),
+)
+
+@Serializable
+data class AnnouncementDto(
+    val id: String,
+    val title: String,
+    val content: String,
+    val priority: Int,
+    val startAt: Long,
+    val endAt: Long? = null,
+    val isActive: Boolean,
+    val archivedAt: Long? = null,
+    val createdAt: Long = 0L,
+    val updatedAt: Long = 0L,
+)
+
+@Serializable
+data class AnnouncementRequest(
+    val title: String,
+    val content: String,
+    val priority: Int = 0,
+    val startAt: Long,
+    val endAt: Long? = null,
+    val isActive: Boolean = true,
+)
+
+@Serializable
+data class DisplayConfigDto(
+    val slide: String,
+    val durationSeconds: Int,
+    val enabled: Boolean,
+    val order: Int,
+)
+
+@Serializable
+data class DisplayConfigRequest(val configs: List<DisplayConfigDto>)
+
+@Serializable
+data class NetworkDto(
+    val url: String?,
+    val ip: String?,
+    val port: Int,
+    val connected: Boolean,
+)
+
+@Serializable
+data class VersionDto(
+    val version: String,
+    val buildType: String? = null,
+)
+
+@Serializable
+data class SystemStatusDto(
+    val version: String,
+    val uptimeSeconds: Long,
+    val serverPort: Int,
+    val databaseHealthy: Boolean,
+    val setupCompleted: Boolean,
+    val lastBackupAt: Long? = null,
+    val lastSyncAt: Long? = null,
+    val clockWarning: Boolean = false,
+)
+
+@Serializable
+data class AuditDto(
+    val id: String,
+    val adminId: String? = null,
+    val action: String,
+    val entityType: String,
+    val entityId: String? = null,
+    val changeSummary: String? = null,
+    val ip: String? = null,
+    val createdAt: Long,
+)
+
+@Serializable
+data class AuditPageDto(
+    val items: List<AuditDto>,
+    val total: Int,
+    val limit: Int,
+    val offset: Int,
+)

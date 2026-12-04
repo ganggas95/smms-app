@@ -10,14 +10,9 @@ import kotlin.test.assertTrue
 
 class HealthRoutesTest {
     @Test
-    fun `health endpoint returns ok and version`() = testApplication {
-        application {
-            smmsApiModule(
-                version = "1.0.0-test",
-                networkUrl = { "http://192.168.1.20:8080" },
-                qrPng = { null },
-            )
-        }
+    fun `health endpoint is public and reports version`() = testApplication {
+        val fixture = TestFixture()
+        application { smmsApiModule(fixture.api) }
 
         val response = client.get("/api/v1/health")
 
@@ -28,30 +23,24 @@ class HealthRoutesTest {
     }
 
     @Test
-    fun `qr is unavailable when no LAN address is known`() = testApplication {
-        application {
-            smmsApiModule(
-                version = "1.0.0-test",
-                networkUrl = { null },
-                qrPng = { null },
-            )
-        }
+    fun `setup status is public and starts uninitialized`() = testApplication {
+        val fixture = TestFixture()
+        application { smmsApiModule(fixture.api) }
 
-        val response = client.get("/api/v1/system/qr.png")
+        val response = client.get("/api/v1/setup/status")
 
-        assertEquals(HttpStatusCode.ServiceUnavailable, response.status)
-        assertTrue(response.bodyAsText().contains("NETWORK_UNAVAILABLE"))
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertTrue(response.bodyAsText().contains("\"initialized\":false"))
     }
 
     @Test
-    fun `unknown api route is not served by dashboard fallback`() = testApplication {
-        application {
-            smmsApiModule("1.0.0-test", { null }, { null })
-            dashboardRoutes { path -> if (path == "index.html") "<html>ok</html>".toByteArray() else null }
-        }
+    fun `protected endpoint requires a session`() = testApplication {
+        val fixture = TestFixture()
+        application { smmsApiModule(fixture.api) }
 
-        val response = client.get("/api/v1/unknown")
+        val response = client.get("/api/v1/officers")
 
-        assertEquals(HttpStatusCode.NotFound, response.status)
+        assertEquals(HttpStatusCode.Unauthorized, response.status)
+        assertTrue(response.bodyAsText().contains("UNAUTHORIZED"))
     }
 }
