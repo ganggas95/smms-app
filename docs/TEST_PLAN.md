@@ -1,0 +1,234 @@
+# Rencana Pengujian SMMS V1.1
+
+**Acuan:** [SMMS_V1_1.md](SMMS_V1_1.md) §Dokumen 3 dan [SMMS_DEVELOPMENT_PLAN.md](SMMS_DEVELOPMENT_PLAN.md)  
+**Status:** Aktif — diperbarui setiap fase
+
+## 1. Prinsip
+
+- Setiap ID test case pada dokumen QA wajib punya bukti: otomatis, atau manual dengan hasil dan tanggal.
+- Domain engine diuji sebagai fungsi murni dengan `Clock` tetap; tidak ada `Thread.sleep` untuk logika waktu.
+- API diuji dengan fake repository agar cepat dan deterministik; Room diuji terpisah pada perangkat.
+- Test tidak bergantung pada internet, kecuali test sync yang memakai server lokal/fake.
+- Perintah gate dijalankan pada setiap fase; kegagalan memblokir fase berikutnya.
+
+## 2. Lingkungan
+
+| Lingkungan | Isi |
+|---|---|
+| JVM | JDK 17, Gradle 9.6.0, AGP 9.5.3 |
+| Unit test | JUnit4, kotlin-test, coroutines-test, Turbine |
+| API test | Ktor `testApplication` + fake repository |
+| Android | Emulator `Television_4K` (API 37) dan perangkat TV final |
+| Dashboard | Node 26 / pnpm 12, Vitest + React Testing Library, `tsc --noEmit` |
+| Database | Room in-memory dan file DB pada perangkat |
+
+## 3. Perintah gate
+
+```bash
+# Android
+GRADLE_USER_HOME=.gradle-user ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+./gradlew :app:assembleRelease
+
+# Instrumented (perangkat/emulator)
+./gradlew :app:connectedDebugAndroidTest
+
+# Dashboard
+cd dashboard-web && pnpm install --frozen-lockfile && pnpm test && pnpm build
+```
+
+## 4. Traceability test case
+
+Legenda jenis: **U** unit JVM, **S** server/API, **D** database instrumented, **UI** Compose UI, **W** dashboard web, **M** manual/perangkat.
+
+### 4.1 Authentication
+
+| ID | Skenario | Jenis | Target |
+|---|---|---|---|
+| AUTH-001 | Login kredensial benar | S | `AuthRoutesTest.loginSuccess` |
+| AUTH-002 | Password salah ditolak | S | `AuthRoutesTest.loginWrongPassword` |
+| AUTH-003 | Sesi kedaluwarsa → login lagi | S | `SessionManagerTest.expiredSession` |
+| AUTH-004 | Login berulang gagal → 429 | S | `RateLimiterTest.blocksAfterFiveFailures` |
+| AUTH-005 | Logout mengakhiri sesi | S | `AuthRoutesTest.logoutInvalidatesSession` |
+
+### 4.2 Profil masjid
+
+| ID | Skenario | Jenis | Target |
+|---|---|---|---|
+| MOS-001 | Membuat profil | S | `MosqueRoutesTest.createProfile` |
+| MOS-002 | Ubah koordinat | S | `MosqueRoutesTest.updateCoordinates` |
+| MOS-003 | Ubah timezone memengaruhi jadwal | U + S | `PrayerTimelineResolverTest.timezoneChange` |
+| MOS-004 | Koordinat tidak valid | S | `MosqueValidationTest.invalidCoordinates` |
+
+### 4.3 Jadwal shalat
+
+| ID | Skenario | Jenis | Target |
+|---|---|---|---|
+| PRY-001 | Input jadwal harian | S + D | `PrayerRoutesTest.createSchedule` |
+| PRY-002 | Edit jadwal tampil di display | S + U | `PrayerTimelineResolverTest.updatedTime` |
+| PRY-003 | Duplikasi tanggal+shalat ditolak | S + D | `PrayerScheduleDaoTest.uniqueConstraint` |
+| PRY-004 | Import CSV valid | U + S | `CsvPrayerParserTest.validFile` |
+| PRY-005 | Import CSV invalid | U + S | `CsvPrayerParserTest.invalidRows` |
+| PRY-006 | Pergantian bulan | U | `PrayerTimelineResolverTest.monthRollover` |
+| PRY-007 | Jadwal tidak tersedia | U + UI | `MissingScheduleTest` / `DspMissingDataTest` |
+
+### 4.4 Iqamah
+
+| ID | Skenario | Jenis | Target |
+|---|---|---|---|
+| IQA-001 | Atur interval iqamah | S | `IqamahRoutesTest.updateRules` |
+| IQA-002 | Ubah Subuh tidak mengubah lainnya | U | `IqamahResolverTest.onlySubuhChanges` |
+| IQA-003 | Override tanggal | U + D | `IqamahResolverTest.dateOverride` |
+| IQA-004 | Interval tidak valid | S | `IqamahValidationTest.rejectsNegative` |
+
+### 4.5 Petugas
+
+| ID | Skenario | Jenis | Target |
+|---|---|---|---|
+| OFF-001 | Tambah petugas | S | `OfficerRoutesTest.create` |
+| OFF-002 | Edit petugas | S | `OfficerRoutesTest.update` |
+| OFF-003 | Nonaktifkan petugas | S | `OfficerRoutesTest.deactivate` |
+| OFF-004 | Assign petugas nonaktif ditolak | S | `AssignmentRoutesTest.inactiveOfficer` |
+| OFF-005 | Penugasan ganda terdeteksi | S + D | `AssignmentDaoTest.uniqueDatePrayer` |
+
+### 4.6 Jumat
+
+| ID | Skenario | Jenis | Target |
+|---|---|---|---|
+| FRI-001 | Membuat jadwal Jumat | S | `FridayRoutesTest.create` |
+| FRI-002 | Atur khatib | S | `FridayRoutesTest.setKhatib` |
+| FRI-003 | Atur imam dan bilal | S | `FridayRoutesTest.setImamBilal` |
+| FRI-004 | Jadwal kedaluwarsa tidak tampil | U | `FridayVisibilityTest.expiredHidden` |
+| FRI-005 | Tanpa petugas → "Belum ditentukan" | U + UI | `FridayVisibilityTest.missingOfficer` |
+
+### 4.7 Pengumuman
+
+| ID | Skenario | Jenis | Target |
+|---|---|---|---|
+| ANN-001 | Membuat pengumuman | S | `AnnouncementRoutesTest.create` |
+| ANN-002 | Aktif ditampilkan | U | `AnnouncementSelectorTest.activeVisible` |
+| ANN-003 | Kedaluwarsa tidak tampil | U | `AnnouncementSelectorTest.expiredHidden` |
+| ANN-004 | Prioritas mengubah urutan | U | `AnnouncementSelectorTest.priorityOrder` |
+| ANN-005 | Nonaktif tidak tampil | U | `AnnouncementSelectorTest.inactiveHidden` |
+
+### 4.8 Display engine
+
+| ID | Skenario | Jenis | Target |
+|---|---|---|---|
+| DSP-001 | Fullscreen | M | Perangkat/emulator; screenshot |
+| DSP-002 | Rotasi normal | U + UI | `RotationEngineTest.cyclesSlides` |
+| DSP-003 | Slide tanpa data dilewati | U | `RotationEngineTest.skipsEmptySlides` |
+| DSP-004 | Countdown benar | U | `CountdownCalculatorTest` |
+| DSP-005 | PRE_AZAN | U + UI | `PriorityPolicyTest.preAzan` |
+| DSP-006 | AZAN_TIME | U + UI | `PriorityPolicyTest.azan` |
+| DSP-007 | PRE_IQAMAH | U + UI | `PriorityPolicyTest.preIqamah` |
+| DSP-008 | IQAMAH_TIME | U + UI | `PriorityPolicyTest.iqamah` |
+| DSP-009 | RECOVERY → normal | U | `PriorityPolicyTest.recovery` |
+| DSP-010 | Perubahan jadwal → display update | S + U + M | Latensi < 2 detik |
+
+### 4.9 Embedded server
+
+| ID | Skenario | Jenis | Target |
+|---|---|---|---|
+| SRV-001 | Aplikasi dibuka, server jalan | M | `adb shell` + `curl` |
+| SRV-002 | Dashboard dari HP | M | Browser LAN/`adb forward` |
+| SRV-003 | API tanpa login ditolak | S | `AuthGuardTest.unauthenticated` |
+| SRV-004 | API dengan sesi valid | S | `AuthGuardTest.authenticated` |
+| SRV-005 | Port konflik ditangani | U + S | `ServerPortFallbackTest` |
+| SRV-006 | Wi-Fi putus → status berubah | M | Emulator toggle network |
+| SRV-007 | IP berubah → QR diperbarui | U + M | `NetworkAddressProviderTest` |
+| SRV-008 | Server berhenti → dashboard tidak bisa | M | `am stopservice` |
+| SRV-009 | Server mulai kembali | M | restart service |
+
+### 4.10 Offline
+
+| ID | Skenario | Jenis | Target |
+|---|---|---|---|
+| OFFL-001 | Internet putus, display tetap | M | Matikan data/Wi-Fi eksternal |
+| OFFL-002 | Dashboard LAN tetap | M | Akses LAN |
+| OFFL-003 | Data tetap dapat diedit | M + S | CRUD |
+| OFFL-004 | Internet kembali, sync | M | Manual sync |
+| OFFL-005 | Sync gagal, data lokal utuh | U + S | `SyncApplyTest.failureRollback` |
+| OFFL-006 | Provider down, jadwal lokal dipakai | U | `SyncServiceTest.providerUnavailable` |
+
+### 4.11 Sinkronisasi
+
+| ID | Skenario | Jenis | Target |
+|---|---|---|---|
+| SYN-001 | Sync valid | U | `SyncValidationTest.acceptsValidRows` |
+| SYN-002 | Data invalid ditolak | U | `SyncValidationTest.rejectsInvalidRows` |
+| SYN-003 | Konflik ditampilkan | U + S | `SyncPreviewTest.conflictDiff` |
+| SYN-004 | Admin menolak → lokal tetap | S | `SyncApprovalTest.reject` |
+| SYN-005 | Admin setuju → diperbarui | S | `SyncApprovalTest.approve` |
+| SYN-006 | Sync terputus → konsisten | D | `SyncApplyTest.transactionRollback` |
+| SYN-007 | Sync berulang tanpa duplikasi | U + D | `SyncApplyTest.idempotent` |
+
+### 4.12 Backup/restore
+
+| ID | Skenario | Jenis | Target |
+|---|---|---|---|
+| BAK-001 | Buat backup | S + D | `BackupManagerTest.create` |
+| BAK-002 | Download backup | S | `BackupRoutesTest.download` |
+| BAK-003 | Restore valid | D + M | `RestoreManagerTest.validArchive` |
+| BAK-004 | File rusak ditolak | U | `BackupValidatorTest.corruptChecksum` |
+| BAK-005 | Versi tidak didukung ditolak | U | `BackupValidatorTest.unsupportedVersion` |
+| BAK-006 | Restore gagal → DB lama aman | D | `RestoreManagerTest.rollbackOnFailure` |
+
+### 4.13 Android device
+
+| ID | Skenario | Jenis | Target |
+|---|---|---|---|
+| AND-001 | Instalasi APK | M | `adb install` |
+| AND-002 | Reboot, auto-start | M | Perangkat final |
+| AND-003 | App dihentikan sistem, recovery | M | `adb shell am kill` |
+| AND-004 | Listrik putus, DB konsisten | M | Cabut daya + `quick_check` |
+| AND-005 | Remote tidak mengganggu display | M | Navigasi remote |
+| AND-006 | Full HD layout | M | 1080p |
+| AND-007 | 4K layout | M | `Television_4K` |
+| AND-008 | Long-run tanpa leak | M | Soak 168 jam |
+
+### 4.14 Keamanan
+
+| ID | Skenario | Jenis | Target |
+|---|---|---|---|
+| SEC-001 | Brute force → rate limit | S | `RateLimiterTest` |
+| SEC-002 | SQL injection | S + D | Input berisi SQL disimpan sebagai teks |
+| SEC-003 | XSS pengumuman | W + UI | React escaping, teks TV |
+| SEC-004 | CSRF | S | `CsrfTest.missingHeaderRejected` |
+| SEC-005 | Sesi kedaluwarsa | S | `SessionManagerTest` |
+| SEC-006 | Backup terlindungi | U + M | Passphrase opsional |
+| SEC-007 | Akses subnet terlarang | S | `IpAllowlistTest.publicRejected` |
+
+## 5. Data uji
+
+- Waktu tetap: `2026-12-05T05:30:00+08:00` (Asia/Makassar), `Clock.fixed`.
+- Jadwal: Subuh 04:45, Zuhur 12:05, Asar 15:20, Magrib 18:05, Isya 19:15.
+- Iqamah: 20/10/10/5/10 menit.
+- Petugas: satu aktif per kategori, satu nonaktif, satu untuk uji duplikasi.
+- Pengumuman: satu aktif, satu kedaluwarsa, satu prioritas tinggi.
+- Jumat: satu mendatang lengkap, satu tanpa petugas, satu kedaluwarsa.
+- Backup: satu valid, satu checksum salah, satu schemaVersion tidak dikenal.
+
+## 6. Performa
+
+| Metrik | Target | Cara |
+|---|---|---|
+| API P95 LAN | < 500 ms | Loop request (autocannon/curl) ke endpoint baca |
+| Dashboard load | < 5 detik | Browser/DevTools pada LAN |
+| Update display | < 2 detik | Ubah jadwal → ukur sampai UI berubah (log/timestamp) |
+| Countdown | ±1 detik | Bandingkan dengan `date` host pada beberapa titik |
+| Soak | 168 jam | Logcat, memori (`dumpsys meminfo`), `PRAGMA quick_check` |
+
+## 7. UAT
+
+Checklist mengikuti §12 dokumen spesifikasi. UAT dilakukan bersama pengurus masjid; hasil dicatat dengan tanggal, perangkat, dan tanda tangan/approval.
+
+## 8. Status saat ini (Phase 0 — selesai)
+
+- [x] Unit test domain: `CountdownCalculatorTest` (4), `SelectPrimaryIpv4Test` (4)
+- [x] Unit test port fallback: `ServerPortsTest` (3)
+- [x] Ktor test: `HealthRoutesTest` (3), `DashboardRoutesTest` (6)
+- [x] Build debug/release/lint: lulus (20 test, 0 failure; 22 warning lint; R8 lulus)
+- [x] Verifikasi emulator TV: server 8080, health/dashboard/QR/SPA, Room WAL, FGS specialUse
+- [x] Verifikasi release R8: fallback port 8081, proses tetap hidup, health/root 200
+
+Rincian bukti dan screenshot ada di [PHASE_0_REPORT.md](PHASE_0_REPORT.md).

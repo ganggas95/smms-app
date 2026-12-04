@@ -9,6 +9,7 @@
 /.idea/navEditor.xml
 /.idea/assetWizardSettings.xml
 .DS_Store
+.kotlin/
 /build
 **/build/
 /captures
@@ -25,4 +26,9 @@ app/src/main/assets/dashboard/
 keystore.properties
 *.jks
 *.keystore
+!keystore/debug.keystore
 *.p12
+
+# pnpm local store
+.pnpm-store/
+dashboard-web/.pnpm-store/

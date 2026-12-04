@@ -1,4 +1,9 @@
 <resources>
-
-    <style name="Theme.SmartMosqueManagementSystem" parent="@style/Theme.Leanback" />
+    <style name="Theme.Smms" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:colorAccent">#2DD4BF</item>
+        <item name="android:navigationBarColor">@android:color/black</item>
+        <item name="android:statusBarColor">@android:color/black</item>
+    </style>
 </resources>
