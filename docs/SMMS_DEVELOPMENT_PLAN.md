@@ -1,6 +1,6 @@
 # Rencana Pengembangan SMMS V1.1
 
-**Status:** Disetujui — Phase 0 selesai, menunggu review checkpoint  
+**Status:** Disetujui — Phase 0 & Phase 1 selesai, menunggu review checkpoint Phase 2  
 **Acuan:** [SMMS_V1_1.md](SMMS_V1_1.md) (SRS, TDD, QA Test Specification)  
 **Baseline repo:** commit `725812f` (sample Leanback Android TV)  
 **Tanggal rencana:** 2026-12-05  
@@ -292,3 +292,19 @@ Audio azan/amplifier, absensi QR, pembayaran/donasi, streaming video, multi-masj
 
 Hasil lengkap, termasuk bug yang ditemukan dan penyimpangan teknis, ada di
 [PHASE_0_REPORT.md](PHASE_0_REPORT.md).
+
+## 18. Checklist Phase 1 — Data Core
+
+- [x] Skema Room v2 lengkap (16 tabel, FK, unique index) + schema export.
+- [x] Migrasi 1→2 dengan validasi Room `MigrationTestHelper`.
+- [x] DAO untuk masjid, jadwal, iqamah, petugas, penugasan, Jumat, pengumuman,
+      display, admin/session, audit, sync.
+- [x] Model domain, validator, mapper, `DomainError`/`Outcome`.
+- [x] Repository Room + audit dalam transaksi.
+- [x] Seeder idempotent (masjid, iqamah, display, settings).
+- [x] `PrayerTimelineResolver`, `PrayerPriorityPolicy`, `RotationEngine`.
+- [x] Unit test domain 53 test + instrumented test 10 test.
+- [x] Build debug/release/lint lulus.
+- [x] Verifikasi database v2 dan seed pada emulator TV.
+
+Hasil lengkap ada di [PHASE_1_REPORT.md](PHASE_1_REPORT.md).

@@ -232,3 +232,17 @@ Checklist mengikuti §12 dokumen spesifikasi. UAT dilakukan bersama pengurus mas
 - [x] Verifikasi release R8: fallback port 8081, proses tetap hidup, health/root 200
 
 Rincian bukti dan screenshot ada di [PHASE_0_REPORT.md](PHASE_0_REPORT.md).
+
+## 9. Status Phase 1 — Data Core (selesai)
+
+- [x] Unit test domain: 53 test (timeline, priority, rotation, validasi, countdown, IP/port,
+      routing Ktor), 0 failure.
+- [x] Instrumented test 10 test di emulator TV: migrasi 1→2 + 9 repository/DAO.
+- [x] Migrasi 1→2 mempertahankan data masjid, jadwal, admin dan menambah 12 tabel.
+- [x] Repository: duplikasi jadwal/penugasan, petugas nonaktif, pengumuman, Jumat,
+      display/iqamah, admin/session, audit, seeder idempotent.
+- [x] Runtime: `PRAGMA user_version=2`, 5 iqamah, 4 display config, settings seed,
+      health endpoint 200.
+- [x] `assembleDebug`, `assembleRelease`, `lintDebug` lulus.
+
+Rincian ada di [PHASE_1_REPORT.md](PHASE_1_REPORT.md).

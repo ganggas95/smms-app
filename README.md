@@ -4,8 +4,9 @@ Aplikasi Android TV local-first untuk digital signage dan pengelolaan masjid. An
 host tunggal: display Compose for TV, embedded Ktor server, database Room/SQLite, dan dashboard web
 yang disajikan langsung dari APK. Fungsi inti tetap berjalan tanpa internet.
 
-**Status saat ini:** Phase 0 (foundation) selesai. Lihat
-[docs/PHASE_0_REPORT.md](docs/PHASE_0_REPORT.md) dan
+**Status saat ini:** Phase 0 (foundation) dan Phase 1 (data core) selesai. Lihat
+[docs/PHASE_0_REPORT.md](docs/PHASE_0_REPORT.md),
+[docs/PHASE_1_REPORT.md](docs/PHASE_1_REPORT.md), dan
 [docs/SMMS_DEVELOPMENT_PLAN.md](docs/SMMS_DEVELOPMENT_PLAN.md).
 
 ![Display TV](docs/assets/phase0-tv.png)
@@ -64,8 +65,9 @@ Selama pengujian dengan emulator, gunakan `adb forward tcp:18080 tcp:8080` lalu 
 app/                         Aplikasi Android TV (satu modul, package berlapis)
 ├── src/main/java/com/alhikmah/smms/
 │   ├── platform/            AppContainer, AppClock, NetworkAddressProvider, BootReceiver
-│   ├── data/db/             Room entities, DAO, AppDatabase
-│   ├── domain/              Logika murni (countdown, jadwal, prioritas)
+│   ├── data/db/             Room v2 (16 tabel), DAO, migrasi 1→2, schema
+│   ├── data/repository/     Repository Room, audit, seeder
+│   ├── domain/              Model, validasi, timeline, prioritas, rotasi
 │   ├── server/              Ktor module, WebServer, WebServerService, static dashboard
 │   └── feature/display/     Compose for TV
 ├── src/main/assets/dashboard/  Hasil build Vite (generated, git-ignored)
@@ -96,6 +98,7 @@ keystore/debug.keystore      Kunci debug bersama (bukan kunci release)
 ```
 
 Test plan lengkap dan traceability ke ID QA ada di [docs/TEST_PLAN.md](docs/TEST_PLAN.md).
+Saat ini: 53 unit test JVM dan 10 instrumented test (migrasi + repository) lulus.
 
 ## Dokumentasi
 
@@ -103,3 +106,4 @@ Test plan lengkap dan traceability ke ID QA ada di [docs/TEST_PLAN.md](docs/TEST
 - [Rencana pengembangan](docs/SMMS_DEVELOPMENT_PLAN.md)
 - [Rencana pengujian](docs/TEST_PLAN.md)
 - [Laporan Phase 0](docs/PHASE_0_REPORT.md)
+- [Laporan Phase 1](docs/PHASE_1_REPORT.md)

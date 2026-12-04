@@ -1,0 +1,123 @@
+package com.alhikmah.smms.data.repository
+
+import androidx.room.withTransaction
+import com.alhikmah.smms.data.db.AppDatabase
+import com.alhikmah.smms.data.db.entity.AppSettingEntity
+import com.alhikmah.smms.data.db.entity.DisplayConfigEntity
+import com.alhikmah.smms.data.db.entity.IqamahRuleEntity
+import com.alhikmah.smms.data.db.entity.MosqueEntity
+import com.alhikmah.smms.domain.model.IqamahRule
+import com.alhikmah.smms.domain.model.PrayerName
+import com.alhikmah.smms.domain.model.SlideType
+import com.alhikmah.smms.domain.settings.AppSettingKeys
+import com.alhikmah.smms.platform.AppClock
+
+/**
+ * First-run data: mosque shell, iqamah defaults, display rotation defaults, and typed settings.
+ * Idempotent; guarded by the `schema.seeded` setting.
+ */
+class DatabaseSeeder(
+    private val database: AppDatabase,
+    private val clock: AppClock,
+    private val defaultTimezone: String,
+) {
+    suspend fun seedIfNeeded() {
+        database.withTransaction {
+            if (database.appSettingDao().get(AppSettingKeys.SCHEMA_SEEDED) == "true") {
+                return@withTransaction
+            }
+            val now = clock.nowMillis()
+
+            if (database.mosqueDao().get(MosqueEntity.DEFAULT_ID) == null) {
+                database.mosqueDao().upsert(
+                    MosqueEntity(
+                        name = "",
+                        timezone = defaultTimezone,
+                        createdAt = now,
+                        updatedAt = now,
+                    ),
+                )
+            }
+
+            if (database.iqamahDao().getRules().isEmpty()) {
+                val defaults = mapOf(
+                    PrayerName.SUBUH to 20,
+                    PrayerName.ZUHUR to 10,
+                    PrayerName.ASAR to 10,
+                    PrayerName.MAGRIB to 5,
+                    PrayerName.ISYA to 10,
+                )
+                defaults.forEach { (prayer, minutes) ->
+                    database.iqamahDao().upsertRule(
+                        IqamahRuleEntity(
+                            prayerName = prayer.id,
+                            intervalMinutes = minutes,
+                            updatedAt = now,
+                        ),
+                    )
+                }
+            }
+
+            if (database.displayConfigDao().getAll().isEmpty()) {
+                val defaults = listOf(
+                    SlideType.PRAYER to (30 to 0),
+                    SlideType.OFFICERS to (15 to 1),
+                    SlideType.FRIDAY to (15 to 2),
+                    SlideType.ANNOUNCEMENTS to (20 to 3),
+                )
+                database.displayConfigDao().upsertAll(
+                    defaults.map { (slide, config) ->
+                        DisplayConfigEntity(
+                            slideType = slide.id,
+                            durationSeconds = config.first,
+                            isEnabled = true,
+                            displayOrder = config.second,
+                            updatedAt = now,
+                        )
+                    },
+                )
+            }
+
+            val settings = mapOf(
+                AppSettingKeys.SETUP_COMPLETED to "false",
+                AppSettingKeys.SERVER_PORT to "8080",
+                AppSettingKeys.PRIORITY_PRE_AZAN_MINUTES to "10",
+                AppSettingKeys.PRIORITY_AZAN_MINUTES to "2",
+                AppSettingKeys.PRIORITY_IQAMAH_MINUTES to "5",
+                AppSettingKeys.PRIORITY_RECOVERY_MINUTES to "5",
+                AppSettingKeys.FRIDAY_SHOW_FROM_WEEKDAY to "FRIDAY",
+                AppSettingKeys.SCREEN_BLANKING_MODE to "NEVER",
+                AppSettingKeys.CLOCK_WARN_SECONDS to "5",
+                AppSettingKeys.SESSION_ABSOLUTE_MINUTES to "720",
+                AppSettingKeys.SESSION_IDLE_MINUTES to "240",
+                AppSettingKeys.ALLOWED_SUBNETS to "PRIVATE",
+                AppSettingKeys.BACKUP_ENCRYPTION to "OFF",
+                AppSettingKeys.SYNC_PROVIDER to "NONE",
+                AppSettingKeys.HIJRI_OFFSET_DAYS to "0",
+            )
+            settings.forEach { (key, value) ->
+                if (database.appSettingDao().get(key) == null) {
+                    database.appSettingDao().put(
+                        AppSettingEntity(key = key, value = value, updatedAt = now),
+                    )
+                }
+            }
+
+            database.appSettingDao().put(
+                AppSettingEntity(
+                    key = AppSettingKeys.SCHEMA_SEEDED,
+                    value = "true",
+                    updatedAt = now,
+                ),
+            )
+        }
+    }
+
+    fun defaultIqamahRules(): List<IqamahRule> = listOf(
+        IqamahRule(PrayerName.SUBUH, 20),
+        IqamahRule(PrayerName.ZUHUR, 10),
+        IqamahRule(PrayerName.ASAR, 10),
+        IqamahRule(PrayerName.MAGRIB, 5),
+        IqamahRule(PrayerName.ISYA, 10),
+    )
+}

@@ -1,0 +1,424 @@
+package com.alhikmah.smms.data.db
+
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
+
+/**
+ * Schema history:
+ * - v1 (Phase 0): mosques, prayer_schedules, admins, app_settings.
+ * - v2 (Phase 1): full operational schema.
+ *
+ * The altered tables are recreated instead of using ALTER TABLE ADD COLUMN so the resulting
+ * schema (including defaults and indices) matches Room's exported v2 schema exactly.
+ */
+object DatabaseMigrations {
+    val MIGRATION_1_2: Migration = object : Migration(1, 2) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            migrateMosques(db)
+            migratePrayerSchedules(db)
+            migrateAdmins(db)
+            createOfficers(db)
+            createOfficerAssignments(db)
+            createIqamah(db)
+            createFriday(db)
+            createAnnouncements(db)
+            createDisplayConfigs(db)
+            createSessions(db)
+            createAuditLogs(db)
+            createSync(db)
+        }
+    }
+
+    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2)
+
+    private fun migrateMosques(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `mosques_new` (
+                `id` TEXT NOT NULL,
+                `name` TEXT NOT NULL,
+                `address` TEXT,
+                `village` TEXT,
+                `district` TEXT,
+                `regency` TEXT,
+                `province` TEXT,
+                `latitude` REAL,
+                `longitude` REAL,
+                `timezone` TEXT NOT NULL,
+                `logo_path` TEXT,
+                `contact` TEXT,
+                `hijri_offset_days` INTEGER NOT NULL,
+                `created_at` INTEGER NOT NULL,
+                `updated_at` INTEGER NOT NULL,
+                PRIMARY KEY(`id`)
+            )
+            """.trimIndent(),
+        )
+        db.execSQL(
+            """
+            INSERT INTO `mosques_new`
+                (`id`, `name`, `address`, `village`, `district`, `regency`, `province`,
+                 `latitude`, `longitude`, `timezone`, `logo_path`, `contact`,
+                 `hijri_offset_days`, `created_at`, `updated_at`)
+            SELECT `id`, `name`, `address`, NULL, NULL, NULL, NULL,
+                   `latitude`, `longitude`, `timezone`, NULL, `contact`,
+                   0, `created_at`, `updated_at`
+            FROM `mosques`
+            """.trimIndent(),
+        )
+        db.execSQL("DROP TABLE `mosques`")
+        db.execSQL("ALTER TABLE `mosques_new` RENAME TO `mosques`")
+    }
+
+    private fun migratePrayerSchedules(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `prayer_schedules_new` (
+                `id` TEXT NOT NULL,
+                `prayer_date` TEXT NOT NULL,
+                `prayer_name` TEXT NOT NULL,
+                `prayer_time` TEXT NOT NULL,
+                `source` TEXT NOT NULL,
+                `is_approved` INTEGER NOT NULL,
+                `created_at` INTEGER NOT NULL,
+                `updated_at` INTEGER NOT NULL,
+                `updated_by` TEXT,
+                PRIMARY KEY(`id`)
+            )
+            """.trimIndent(),
+        )
+        db.execSQL(
+            """
+            INSERT INTO `prayer_schedules_new`
+                (`id`, `prayer_date`, `prayer_name`, `prayer_time`, `source`, `is_approved`,
+                 `created_at`, `updated_at`, `updated_by`)
+            SELECT `id`, `prayer_date`, `prayer_name`, `prayer_time`, `source`, `is_approved`,
+                   `updated_at`, `updated_at`, NULL
+            FROM `prayer_schedules`
+            """.trimIndent(),
+        )
+        db.execSQL("DROP TABLE `prayer_schedules`")
+        db.execSQL("ALTER TABLE `prayer_schedules_new` RENAME TO `prayer_schedules`")
+        db.execSQL(
+            "CREATE UNIQUE INDEX IF NOT EXISTS " +
+                "`index_prayer_schedules_prayer_date_prayer_name` " +
+                "ON `prayer_schedules` (`prayer_date`, `prayer_name`)",
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_prayer_schedules_prayer_date` " +
+                "ON `prayer_schedules` (`prayer_date`)",
+        )
+    }
+
+    private fun migrateAdmins(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `admins_new` (
+                `id` TEXT NOT NULL,
+                `username` TEXT NOT NULL,
+                `password_hash` TEXT NOT NULL,
+                `is_active` INTEGER NOT NULL,
+                `created_at` INTEGER NOT NULL,
+                `updated_at` INTEGER NOT NULL,
+                `last_login_at` INTEGER,
+                PRIMARY KEY(`id`)
+            )
+            """.trimIndent(),
+        )
+        db.execSQL(
+            """
+            INSERT INTO `admins_new`
+                (`id`, `username`, `password_hash`, `is_active`, `created_at`,
+                 `updated_at`, `last_login_at`)
+            SELECT `id`, `username`, `password_hash`, `is_active`, `created_at`,
+                   `created_at`, NULL
+            FROM `admins`
+            """.trimIndent(),
+        )
+        db.execSQL("DROP TABLE `admins`")
+        db.execSQL("ALTER TABLE `admins_new` RENAME TO `admins`")
+        db.execSQL(
+            "CREATE UNIQUE INDEX IF NOT EXISTS `index_admins_username` ON `admins` (`username`)",
+        )
+    }
+
+    private fun createOfficers(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `officers` (
+                `id` TEXT NOT NULL,
+                `name` TEXT NOT NULL,
+                `category` TEXT NOT NULL,
+                `phone` TEXT,
+                `notes` TEXT,
+                `is_active` INTEGER NOT NULL,
+                `archived_at` INTEGER,
+                `created_at` INTEGER NOT NULL,
+                `updated_at` INTEGER NOT NULL,
+                PRIMARY KEY(`id`)
+            )
+            """.trimIndent(),
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_officers_is_active` ON `officers` (`is_active`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_officers_category` ON `officers` (`category`)")
+    }
+
+    private fun createOfficerAssignments(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `officer_assignments` (
+                `id` TEXT NOT NULL,
+                `assignment_date` TEXT NOT NULL,
+                `prayer_name` TEXT NOT NULL,
+                `imam_id` TEXT,
+                `muazin_id` TEXT,
+                `notes` TEXT,
+                `created_at` INTEGER NOT NULL,
+                `updated_at` INTEGER NOT NULL,
+                PRIMARY KEY(`id`),
+                FOREIGN KEY(`imam_id`) REFERENCES `officers`(`id`)
+                    ON UPDATE NO ACTION ON DELETE RESTRICT,
+                FOREIGN KEY(`muazin_id`) REFERENCES `officers`(`id`)
+                    ON UPDATE NO ACTION ON DELETE RESTRICT
+            )
+            """.trimIndent(),
+        )
+        db.execSQL(
+            "CREATE UNIQUE INDEX IF NOT EXISTS " +
+                "`index_officer_assignments_assignment_date_prayer_name` " +
+                "ON `officer_assignments` (`assignment_date`, `prayer_name`)",
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_officer_assignments_assignment_date` " +
+                "ON `officer_assignments` (`assignment_date`)",
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_officer_assignments_imam_id` " +
+                "ON `officer_assignments` (`imam_id`)",
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_officer_assignments_muazin_id` " +
+                "ON `officer_assignments` (`muazin_id`)",
+        )
+    }
+
+    private fun createIqamah(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `iqamah_rules` (
+                `prayer_name` TEXT NOT NULL,
+                `interval_minutes` INTEGER NOT NULL,
+                `updated_at` INTEGER NOT NULL,
+                PRIMARY KEY(`prayer_name`)
+            )
+            """.trimIndent(),
+        )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `iqamah_overrides` (
+                `id` TEXT NOT NULL,
+                `prayer_date` TEXT NOT NULL,
+                `prayer_name` TEXT NOT NULL,
+                `interval_minutes` INTEGER NOT NULL,
+                `note` TEXT,
+                `updated_at` INTEGER NOT NULL,
+                PRIMARY KEY(`id`)
+            )
+            """.trimIndent(),
+        )
+        db.execSQL(
+            "CREATE UNIQUE INDEX IF NOT EXISTS " +
+                "`index_iqamah_overrides_prayer_date_prayer_name` " +
+                "ON `iqamah_overrides` (`prayer_date`, `prayer_name`)",
+        )
+    }
+
+    private fun createFriday(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `friday_services` (
+                `id` TEXT NOT NULL,
+                `service_date` TEXT NOT NULL,
+                `khutbah_topic` TEXT,
+                `notes` TEXT,
+                `created_at` INTEGER NOT NULL,
+                `updated_at` INTEGER NOT NULL,
+                PRIMARY KEY(`id`)
+            )
+            """.trimIndent(),
+        )
+        db.execSQL(
+            "CREATE UNIQUE INDEX IF NOT EXISTS `index_friday_services_service_date` " +
+                "ON `friday_services` (`service_date`)",
+        )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `friday_assignments` (
+                `id` TEXT NOT NULL,
+                `friday_service_id` TEXT NOT NULL,
+                `officer_id` TEXT NOT NULL,
+                `role` TEXT NOT NULL,
+                PRIMARY KEY(`id`),
+                FOREIGN KEY(`friday_service_id`) REFERENCES `friday_services`(`id`)
+                    ON UPDATE NO ACTION ON DELETE CASCADE,
+                FOREIGN KEY(`officer_id`) REFERENCES `officers`(`id`)
+                    ON UPDATE NO ACTION ON DELETE RESTRICT
+            )
+            """.trimIndent(),
+        )
+        db.execSQL(
+            "CREATE UNIQUE INDEX IF NOT EXISTS " +
+                "`index_friday_assignments_friday_service_id_role` " +
+                "ON `friday_assignments` (`friday_service_id`, `role`)",
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_friday_assignments_officer_id` " +
+                "ON `friday_assignments` (`officer_id`)",
+        )
+    }
+
+    private fun createAnnouncements(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `announcements` (
+                `id` TEXT NOT NULL,
+                `title` TEXT NOT NULL,
+                `content` TEXT NOT NULL,
+                `priority` INTEGER NOT NULL,
+                `start_at` INTEGER NOT NULL,
+                `end_at` INTEGER,
+                `is_active` INTEGER NOT NULL,
+                `archived_at` INTEGER,
+                `created_at` INTEGER NOT NULL,
+                `updated_at` INTEGER NOT NULL,
+                PRIMARY KEY(`id`)
+            )
+            """.trimIndent(),
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_announcements_is_active_start_at_end_at` " +
+                "ON `announcements` (`is_active`, `start_at`, `end_at`)",
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_announcements_priority` " +
+                "ON `announcements` (`priority`)",
+        )
+    }
+
+    private fun createDisplayConfigs(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `display_configs` (
+                `slide_type` TEXT NOT NULL,
+                `duration_seconds` INTEGER NOT NULL,
+                `is_enabled` INTEGER NOT NULL,
+                `display_order` INTEGER NOT NULL,
+                `updated_at` INTEGER NOT NULL,
+                PRIMARY KEY(`slide_type`)
+            )
+            """.trimIndent(),
+        )
+    }
+
+    private fun createSessions(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `admin_sessions` (
+                `token_hash` TEXT NOT NULL,
+                `admin_id` TEXT NOT NULL,
+                `created_at` INTEGER NOT NULL,
+                `expires_at` INTEGER NOT NULL,
+                `last_seen_at` INTEGER NOT NULL,
+                `ip` TEXT,
+                `user_agent` TEXT,
+                PRIMARY KEY(`token_hash`),
+                FOREIGN KEY(`admin_id`) REFERENCES `admins`(`id`)
+                    ON UPDATE NO ACTION ON DELETE CASCADE
+            )
+            """.trimIndent(),
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_admin_sessions_admin_id` " +
+                "ON `admin_sessions` (`admin_id`)",
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_admin_sessions_expires_at` " +
+                "ON `admin_sessions` (`expires_at`)",
+        )
+    }
+
+    private fun createAuditLogs(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `audit_logs` (
+                `id` TEXT NOT NULL,
+                `admin_id` TEXT,
+                `action` TEXT NOT NULL,
+                `entity_type` TEXT NOT NULL,
+                `entity_id` TEXT,
+                `change_summary` TEXT,
+                `ip` TEXT,
+                `created_at` INTEGER NOT NULL,
+                PRIMARY KEY(`id`),
+                FOREIGN KEY(`admin_id`) REFERENCES `admins`(`id`)
+                    ON UPDATE NO ACTION ON DELETE SET NULL
+            )
+            """.trimIndent(),
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_audit_logs_created_at` " +
+                "ON `audit_logs` (`created_at`)",
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_audit_logs_entity_type_entity_id` " +
+                "ON `audit_logs` (`entity_type`, `entity_id`)",
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_audit_logs_admin_id` " +
+                "ON `audit_logs` (`admin_id`)",
+        )
+    }
+
+    private fun createSync(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `sync_metadata` (
+                `provider` TEXT NOT NULL,
+                `last_attempt_at` INTEGER,
+                `last_success_at` INTEGER,
+                `last_imported_date` TEXT,
+                `status` TEXT NOT NULL,
+                `error_message` TEXT,
+                `provider_version` TEXT,
+                `updated_at` INTEGER NOT NULL,
+                PRIMARY KEY(`provider`)
+            )
+            """.trimIndent(),
+        )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `sync_candidates` (
+                `id` TEXT NOT NULL,
+                `prayer_date` TEXT NOT NULL,
+                `prayer_name` TEXT NOT NULL,
+                `old_time` TEXT,
+                `new_time` TEXT NOT NULL,
+                `provider` TEXT NOT NULL,
+                `status` TEXT NOT NULL,
+                `fetched_at` INTEGER NOT NULL,
+                `applied_at` INTEGER,
+                PRIMARY KEY(`id`)
+            )
+            """.trimIndent(),
+        )
+        db.execSQL(
+            "CREATE UNIQUE INDEX IF NOT EXISTS " +
+                "`index_sync_candidates_prayer_date_prayer_name_provider_fetched_at` " +
+                "ON `sync_candidates` (`prayer_date`, `prayer_name`, `provider`, `fetched_at`)",
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_sync_candidates_status` " +
+                "ON `sync_candidates` (`status`)",
+        )
+    }
+}

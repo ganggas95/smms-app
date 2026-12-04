@@ -1,0 +1,195 @@
+package com.alhikmah.smms.domain.repository
+
+import com.alhikmah.smms.domain.Outcome
+import com.alhikmah.smms.domain.model.AdminAccount
+import com.alhikmah.smms.domain.model.AdminSession
+import com.alhikmah.smms.domain.model.Announcement
+import com.alhikmah.smms.domain.model.AuditEntry
+import com.alhikmah.smms.domain.model.DisplayConfig
+import com.alhikmah.smms.domain.model.FridayAssignment
+import com.alhikmah.smms.domain.model.FridayRole
+import com.alhikmah.smms.domain.model.FridayService
+import com.alhikmah.smms.domain.model.IqamahOverride
+import com.alhikmah.smms.domain.model.IqamahRule
+import com.alhikmah.smms.domain.model.MosqueProfile
+import com.alhikmah.smms.domain.model.Officer
+import com.alhikmah.smms.domain.model.OfficerAssignment
+import com.alhikmah.smms.domain.model.PrayerName
+import com.alhikmah.smms.domain.model.PrayerSchedule
+import java.time.LocalDate
+import kotlinx.coroutines.flow.Flow
+
+interface MosqueRepository {
+    fun observeProfile(): Flow<MosqueProfile?>
+    suspend fun getProfile(): MosqueProfile?
+    suspend fun updateProfile(
+        profile: MosqueProfile,
+        adminId: String? = null,
+        ip: String? = null,
+    ): Outcome<MosqueProfile>
+}
+
+interface PrayerRepository {
+    fun observeDay(date: LocalDate): Flow<List<PrayerSchedule>>
+    fun observeRange(start: LocalDate, end: LocalDate): Flow<List<PrayerSchedule>>
+    suspend fun getDay(date: LocalDate): List<PrayerSchedule>
+    suspend fun getRange(start: LocalDate, end: LocalDate): List<PrayerSchedule>
+    suspend fun upsert(
+        schedule: PrayerSchedule,
+        adminId: String? = null,
+        ip: String? = null,
+    ): Outcome<PrayerSchedule>
+    suspend fun delete(
+        id: String,
+        adminId: String? = null,
+        ip: String? = null,
+    ): Outcome<Unit>
+}
+
+interface IqamahRepository {
+    fun observeRules(): Flow<List<IqamahRule>>
+    fun observeOverrides(date: LocalDate): Flow<List<IqamahOverride>>
+    suspend fun getRules(): List<IqamahRule>
+    suspend fun getOverrides(date: LocalDate): List<IqamahOverride>
+    suspend fun updateRule(
+        rule: IqamahRule,
+        adminId: String? = null,
+        ip: String? = null,
+    ): Outcome<IqamahRule>
+    suspend fun setOverride(
+        override: IqamahOverride,
+        adminId: String? = null,
+        ip: String? = null,
+    ): Outcome<IqamahOverride>
+    suspend fun deleteOverride(
+        id: String,
+        adminId: String? = null,
+        ip: String? = null,
+    ): Outcome<Unit>
+}
+
+interface OfficerRepository {
+    fun observeAll(): Flow<List<Officer>>
+    fun observeActive(): Flow<List<Officer>>
+    suspend fun get(id: String): Officer?
+    suspend fun create(
+        officer: Officer,
+        adminId: String? = null,
+        ip: String? = null,
+    ): Outcome<Officer>
+    suspend fun update(
+        officer: Officer,
+        adminId: String? = null,
+        ip: String? = null,
+    ): Outcome<Officer>
+    suspend fun archive(
+        id: String,
+        adminId: String? = null,
+        ip: String? = null,
+    ): Outcome<Unit>
+}
+
+interface AssignmentRepository {
+    fun observeDay(date: LocalDate): Flow<List<OfficerAssignment>>
+    suspend fun getDay(date: LocalDate): List<OfficerAssignment>
+    suspend fun find(date: LocalDate, prayer: PrayerName): OfficerAssignment?
+    suspend fun save(
+        assignment: OfficerAssignment,
+        adminId: String? = null,
+        ip: String? = null,
+    ): Outcome<OfficerAssignment>
+    suspend fun remove(
+        id: String,
+        adminId: String? = null,
+        ip: String? = null,
+    ): Outcome<Unit>
+}
+
+interface FridayRepository {
+    fun observeUpcoming(fromDate: LocalDate, limit: Int = 10): Flow<List<FridayService>>
+    fun observeAssignments(serviceId: String): Flow<List<FridayAssignment>>
+    suspend fun getByDate(date: LocalDate): FridayService?
+    suspend fun getById(id: String): FridayService?
+    suspend fun getAssignments(serviceId: String): List<FridayAssignment>
+    suspend fun save(
+        service: FridayService,
+        assignments: Map<FridayRole, String?>,
+        adminId: String? = null,
+        ip: String? = null,
+    ): Outcome<FridayService>
+    suspend fun delete(
+        id: String,
+        adminId: String? = null,
+        ip: String? = null,
+    ): Outcome<Unit>
+}
+
+interface AnnouncementRepository {
+    fun observeActive(nowMillis: Long): Flow<List<Announcement>>
+    fun observeAll(): Flow<List<Announcement>>
+    suspend fun activeNow(nowMillis: Long): List<Announcement>
+    suspend fun create(
+        announcement: Announcement,
+        adminId: String? = null,
+        ip: String? = null,
+    ): Outcome<Announcement>
+    suspend fun update(
+        announcement: Announcement,
+        adminId: String? = null,
+        ip: String? = null,
+    ): Outcome<Announcement>
+    suspend fun archive(
+        id: String,
+        adminId: String? = null,
+        ip: String? = null,
+    ): Outcome<Unit>
+}
+
+interface DisplayConfigRepository {
+    fun observeAll(): Flow<List<DisplayConfig>>
+    suspend fun getAll(): List<DisplayConfig>
+    suspend fun updateAll(
+        configs: List<DisplayConfig>,
+        adminId: String? = null,
+        ip: String? = null,
+    ): Outcome<List<DisplayConfig>>
+}
+
+interface SettingsRepository {
+    suspend fun get(key: String): String?
+    suspend fun put(key: String, value: String)
+    suspend fun isSetupCompleted(): Boolean
+}
+
+interface AdminRepository {
+    suspend fun count(): Int
+    suspend fun findByUsername(username: String): AdminAccount?
+    suspend fun create(
+        admin: AdminAccount,
+        adminId: String? = null,
+        ip: String? = null,
+    ): Outcome<AdminAccount>
+    suspend fun updateLastLogin(id: String, atMillis: Long)
+    suspend fun updatePassword(id: String, passwordHash: String, atMillis: Long)
+}
+
+interface SessionRepository {
+    suspend fun insert(session: AdminSession): Outcome<AdminSession>
+    suspend fun findByHash(tokenHash: String): AdminSession?
+    suspend fun touch(tokenHash: String, atMillis: Long)
+    suspend fun delete(tokenHash: String)
+    suspend fun deleteExpired(nowMillis: Long)
+}
+
+interface AuditRepository {
+    suspend fun record(
+        adminId: String?,
+        action: String,
+        entityType: String,
+        entityId: String?,
+        summary: Map<String, String?> = emptyMap(),
+        ip: String? = null,
+    ): Outcome<Unit>
+    fun observePage(limit: Int, offset: Int): Flow<List<AuditEntry>>
+    suspend fun count(): Int
+}

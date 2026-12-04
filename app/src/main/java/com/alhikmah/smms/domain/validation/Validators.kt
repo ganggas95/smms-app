@@ -1,0 +1,108 @@
+package com.alhikmah.smms.domain.validation
+
+import com.alhikmah.smms.domain.DomainError
+import com.alhikmah.smms.domain.model.Announcement
+import com.alhikmah.smms.domain.model.DisplayConfig
+import com.alhikmah.smms.domain.model.IqamahRule
+import com.alhikmah.smms.domain.model.MosqueProfile
+import com.alhikmah.smms.domain.model.Officer
+import com.alhikmah.smms.domain.model.PrayerSchedule
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.format.DateTimeParseException
+
+object Validators {
+    fun mosque(profile: MosqueProfile): DomainError? {
+        if (profile.name.trim().length !in 1..120) {
+            return DomainError.Validation("name", "Nama masjid wajib diisi (maksimal 120 karakter)")
+        }
+        profile.latitude?.let {
+            if (it !in -90.0..90.0) {
+                return DomainError.Validation("latitude", "Latitude harus di antara -90 dan 90")
+            }
+        }
+        profile.longitude?.let {
+            if (it !in -180.0..180.0) {
+                return DomainError.Validation("longitude", "Longitude harus di antara -180 dan 180")
+            }
+        }
+        try {
+            ZoneId.of(profile.timezone)
+        } catch (_: Exception) {
+            return DomainError.Validation("timezone", "Zona waktu tidak valid")
+        }
+        if (profile.hijriOffsetDays !in -2..2) {
+            return DomainError.Validation("hijriOffsetDays", "Offset Hijriah harus -2 sampai 2 hari")
+        }
+        if ((profile.contact?.length ?: 0) > 100) {
+            return DomainError.Validation("contact", "Kontak maksimal 100 karakter")
+        }
+        return null
+    }
+
+    fun prayerSchedule(schedule: PrayerSchedule): DomainError? {
+        if (schedule.id.isBlank()) {
+            return DomainError.Validation("id", "ID jadwal wajib diisi")
+        }
+        return null
+    }
+
+    fun parsePrayerTime(value: String): LocalTime? =
+        try {
+            LocalTime.parse(value)
+        } catch (_: DateTimeParseException) {
+            null
+        }
+
+    fun officer(officer: Officer): DomainError? {
+        val name = officer.name.trim()
+        if (name.length !in 2..100) {
+            return DomainError.Validation("name", "Nama petugas harus 2–100 karakter")
+        }
+        if ((officer.phone?.length ?: 0) > 30) {
+            return DomainError.Validation("phone", "Nomor kontak maksimal 30 karakter")
+        }
+        if ((officer.notes?.length ?: 0) > 500) {
+            return DomainError.Validation("notes", "Catatan maksimal 500 karakter")
+        }
+        return null
+    }
+
+    fun iqamah(rule: IqamahRule): DomainError? {
+        if (rule.intervalMinutes !in 0..60) {
+            return DomainError.Validation("intervalMinutes", "Interval iqamah harus 0–60 menit")
+        }
+        return null
+    }
+
+    fun announcement(announcement: Announcement): DomainError? {
+        if (announcement.title.trim().length !in 1..120) {
+            return DomainError.Validation("title", "Judul pengumuman wajib diisi (maksimal 120 karakter)")
+        }
+        if (announcement.content.trim().length !in 1..2000) {
+            return DomainError.Validation("content", "Isi pengumuman wajib diisi (maksimal 2000 karakter)")
+        }
+        if (announcement.priority !in 0..100) {
+            return DomainError.Validation("priority", "Prioritas harus 0–100")
+        }
+        if (announcement.startAt <= 0) {
+            return DomainError.Validation("startAt", "Waktu mulai tidak valid")
+        }
+        announcement.endAt?.let {
+            if (it <= announcement.startAt) {
+                return DomainError.Validation("endAt", "Waktu berakhir harus setelah waktu mulai")
+            }
+        }
+        return null
+    }
+
+    fun displayConfig(config: DisplayConfig): DomainError? {
+        if (config.durationSeconds !in 5..3600) {
+            return DomainError.Validation("durationSeconds", "Durasi slide harus 5–3600 detik")
+        }
+        if (config.order < 0) {
+            return DomainError.Validation("order", "Urutan slide tidak boleh negatif")
+        }
+        return null
+    }
+}
