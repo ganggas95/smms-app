@@ -1,0 +1,227 @@
+export interface Admin {
+  id: string;
+  username: string;
+  isActive: boolean;
+  lastLoginAt?: number | null;
+}
+
+export interface AuthResponse {
+  admin: Admin;
+  csrfToken: string;
+  expiresAt: number;
+}
+
+export interface SessionResponse {
+  admin: Admin;
+  csrfToken: string;
+}
+
+export interface SetupStatus {
+  initialized: boolean;
+}
+
+export interface Mosque {
+  id: string;
+  name: string;
+  address: string | null;
+  village: string | null;
+  district: string | null;
+  regency: string | null;
+  province: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  timezone: string;
+  logoPath: string | null;
+  contact: string | null;
+  hijriOffsetDays: number;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface Prayer {
+  id: string;
+  date: string;
+  prayer: string;
+  time: string;
+  source: string;
+  isApproved: boolean;
+  updatedAt: number;
+}
+
+export interface PrayerList {
+  items: Prayer[];
+}
+
+export interface IqamahRule {
+  prayer: string;
+  intervalMinutes: number;
+}
+
+export interface IqamahRules {
+  rules: IqamahRule[];
+}
+
+export interface IqamahOverride {
+  id: string;
+  date: string;
+  prayer: string;
+  intervalMinutes: number;
+  note: string | null;
+}
+
+export interface Officer {
+  id: string;
+  name: string;
+  category: string;
+  phone: string | null;
+  notes: string | null;
+  isActive: boolean;
+}
+
+export interface Assignment {
+  id: string;
+  date: string;
+  prayer: string;
+  imamId: string | null;
+  muazinId: string | null;
+  notes: string | null;
+}
+
+export interface FridayAssignment {
+  role: string;
+  officerId: string;
+}
+
+export interface FridayService {
+  id: string;
+  date: string;
+  khutbahTopic: string | null;
+  notes: string | null;
+  assignments: FridayAssignment[];
+}
+
+export interface FridayList {
+  items: FridayService[];
+}
+
+export interface Announcement {
+  id: string;
+  title: string;
+  content: string;
+  priority: number;
+  startAt: number;
+  endAt: number | null;
+  isActive: boolean;
+  archivedAt: number | null;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface DisplayConfig {
+  slide: string;
+  durationSeconds: number;
+  enabled: boolean;
+  order: number;
+}
+
+export interface SyncLocation {
+  province: string;
+  kabkota: string;
+  timezone: string;
+}
+
+export interface SyncStatus {
+  provider: string;
+  enabled: boolean;
+  location: SyncLocation | null;
+  mosqueTimezone: string | null;
+  timezoneMatches: boolean;
+  autoSync: boolean;
+  autoApproveNew: boolean;
+  lastAttemptAt: number | null;
+  lastSuccessAt: number | null;
+  status: string;
+  error: string | null;
+  pendingCount: number;
+  attribution: string;
+}
+
+export interface SyncConfig {
+  provider: string;
+  province: string | null;
+  kabkota: string | null;
+  timezone: string | null;
+  autoSync: boolean;
+  autoApproveNew: boolean;
+  termsAcceptedAt: number | null;
+  termsVersion: string | null;
+}
+
+export interface SyncCandidate {
+  id: string;
+  date: string;
+  prayer: string;
+  oldTime: string | null;
+  newTime: string;
+  oldSource: string | null;
+  kind: string;
+}
+
+export interface SyncPreview {
+  items: SyncCandidate[];
+}
+
+export interface SyncFetchResult {
+  months: string[];
+  newCount: number;
+  updateCount: number;
+  conflictCount: number;
+  pendingCount: number;
+  usedCacheCount: number;
+}
+
+export interface SyncApplyResult {
+  applied: number;
+  pending: number;
+}
+
+export interface SystemStatus {
+  version: string;
+  uptimeSeconds: number;
+  serverPort: number;
+  databaseHealthy: boolean;
+  setupCompleted: boolean;
+  lastBackupAt: number | null;
+  lastSyncAt: number | null;
+  clockWarning: boolean;
+}
+
+export interface NetworkInfo {
+  url: string | null;
+  ip: string | null;
+  port: number;
+  connected: boolean;
+}
+
+export interface AuditEntry {
+  id: string;
+  adminId: string | null;
+  action: string;
+  entityType: string;
+  entityId: string | null;
+  changeSummary: string | null;
+  ip: string | null;
+  createdAt: number;
+}
+
+export interface AuditPage {
+  items: AuditEntry[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export interface VersionInfo {
+  version: string;
+  buildType: string | null;
+}

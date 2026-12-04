@@ -1,6 +1,6 @@
 # Rencana Pengembangan SMMS V1.1
 
-**Status:** Disetujui — Phase 0–3 selesai, menunggu review checkpoint Phase 4
+**Status:** Disetujui — Phase 0–4 selesai, menunggu review checkpoint Phase 5
 **Acuan:** [SMMS_V1_1.md](SMMS_V1_1.md) (SRS, TDD, QA Test Specification)  
 **Baseline repo:** commit `725812f` (sample Leanback Android TV)  
 **Tanggal rencana:** 2026-12-05  
@@ -206,7 +206,7 @@ Kode error: `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CONFL
 
 ## 10. Dashboard web
 
-React 19 + TypeScript + Vite + React Router + TanStack Query. Halaman: `/setup`, `/login`, `/` overview, `/mosque`, `/prayers`, `/iqamah`, `/officers`, `/assignments`, `/friday`, `/announcements`, `/display`, `/sync`, `/backup`, `/system`, `/account`.
+React 19 + TypeScript + Vite (custom History API router + hook data fetching). Halaman: `/setup`, `/login`, `/` overview, `/mosque`, `/prayers`, `/iqamah`, `/officers`, `/assignments`, `/friday`, `/announcements`, `/display`, `/sync`, `/backup`, `/system`, `/account`.
 
 - API client memakai cookie sesi + header CSRF; 401 → login; 409/422 → error per field.
 - Format tanggal/jam memakai timezone masjid (`Intl`, `id-ID`).
@@ -229,7 +229,7 @@ React 19 + TypeScript + Vite + React Router + TanStack Query. Halaman: `/setup`,
 - Preview `NEW/UPDATE/CONFLICT`; approve/reject per kandidat; apply dalam transaksi + audit.
 - Data manual/CSV prioritas; auto-approve hanya baris baru bila diaktifkan; konflik selalu perlu konfirmasi.
 - WorkManager periodik 24 jam hanya bila `autoSync=true`, constraint jaringan, backoff; tidak dipakai untuk countdown/server.
-- Halaman `/sync` dashboard masuk Phase 4; untuk sementara config tersedia via API.
+- Halaman `/sync` dashboard tersedia sejak Phase 4; config tetap dapat diakses via API.
 - Detail kontrak, batasan, dan atribusi: [EQURAN_INTEGRATION.md](EQURAN_INTEGRATION.md).
 - SIHAT tetap ditunda; EQuran bukan API resmi Kemenag.
 
@@ -358,3 +358,20 @@ Hasil lengkap ada di [PHASE_2_5_REPORT.md](PHASE_2_5_REPORT.md).
 - [x] `DisplayFrameBuilderTest`, `ClockMonitorTest`, seluruh test lama; build debug/release/lint.
 
 Hasil lengkap ada di [PHASE_3_REPORT.md](PHASE_3_REPORT.md).
+
+## 22. Checklist Phase 4 — Dashboard Web
+
+- [x] Setup PIN TV, login/logout, ubah password, sesi + CSRF.
+- [x] Ringkasan operasional, QR, status server, jadwal, sync, pengumuman.
+- [x] Data masjid, jadwal bulanan CRUD, iqamah/override.
+- [x] Petugas CRUD/arsip, penugasan harian imam/muazin.
+- [x] Jumat + peran, pengumuman + periode/prioritas/arsip.
+- [x] Display config: aktif, durasi, urutan slide.
+- [x] Halaman `/sync`: lokasi, persetujuan sumber, fetch, preview, approve/reject/konflik.
+- [x] Sistem, jaringan, QR, audit; akun.
+- [x] Responsif mobile; SPA fallback untuk refresh route langsung.
+- [x] `pnpm typecheck`, `pnpm build`, Gradle test/lint/debug/release.
+
+Catatan: backup/restore dan CSV masuk Phase 5; halaman `/backup` masih status.
+
+Hasil lengkap ada di [PHASE_4_REPORT.md](PHASE_4_REPORT.md).

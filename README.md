@@ -4,14 +4,15 @@ Aplikasi Android TV local-first untuk digital signage dan pengelolaan masjid. An
 host tunggal: display Compose for TV, embedded Ktor server, database Room/SQLite, dan dashboard web
 yang disajikan langsung dari APK. Fungsi inti tetap berjalan tanpa internet.
 
-**Status saat ini:** Phase 0–3 selesai (foundation, data core, server/auth, sync EQuran.id,
-TV display). Lihat [docs/PHASE_3_REPORT.md](docs/PHASE_3_REPORT.md) dan
+**Status saat ini:** Phase 0–4 selesai (foundation, data core, server/auth, sync EQuran.id,
+TV display, dashboard web). Lihat [docs/PHASE_4_REPORT.md](docs/PHASE_4_REPORT.md) dan
 [docs/SMMS_DEVELOPMENT_PLAN.md](docs/SMMS_DEVELOPMENT_PLAN.md).
 
 TV menampilkan jadwal harian, countdown, Hijriah, petugas, Jumat, pengumuman, rotasi slide,
-priority azan/iqamah, dan overlay QR/status dari remote. Semua data dibaca dari database lokal.
+priority azan/iqamah, dan overlay QR/status dari remote. Dashboard takmir berjalan dari TV yang
+sama untuk mengelola jadwal, petugas, pengumuman, tampilan, dan sinkronisasi.
 
-![Display TV](docs/assets/phase3-prayer.png)
+![Dashboard](docs/assets/phase4-overview.png)
 
 ## Persyaratan
 
@@ -55,17 +56,8 @@ pnpm run typecheck
 2. Buka aplikasi **SMMS** dari launcher TV.
 3. Aplikasi menampilkan jam, tanggal, status jadwal, URL dashboard, dan **PIN setup** saat
    pertama kali dijalankan.
-4. Buka URL dashboard dari HP/laptop di LAN yang sama. Halaman login/setup React masih tahap
-   Phase 4; untuk saat ini setup dapat dilakukan lewat API dengan PIN yang tampil di TV:
-
-   ```bash
-   curl -c cookies.txt -H 'Content-Type: application/json' \
-     -d '{"pin":"PIN_DARI_TV","username":"takmir","password":"password123"}' \
-     http://IP_TV:8080/api/v1/setup
-   ```
-
-   Setelah setup, gunakan `POST /api/v1/auth/login` dan kirim `X-CSRF-Token` untuk setiap
-   perubahan data.
+4. Buka URL dashboard dari HP/laptop di LAN yang sama, lalu isi PIN TV, username, dan password
+   pada halaman setup. Setelah itu login dengan akun yang baru dibuat.
 
 Server default ada di port **8080**. Jika port sedang dipakai (misalnya versi debug dan release
 berjalan bersamaan), server memakai port berikutnya (8081–8090) dan URL/QR otomatis mengikuti.
@@ -78,26 +70,19 @@ Jadwal shalat dapat ditarik dari API EQuran.id (sumber Bimas Islam Kemenag) sete
 mengaktifkannya. Data manual/CSV tetap prioritas; hasil sync harus di-approve dan tidak pernah
 menimpa jadwal manual secara diam-diam.
 
-Konfigurasi sementara melalui API (halaman dashboard `/sync` menyusul Phase 4):
+Gunakan halaman **Sinkronisasi** di dashboard: pilih provinsi/kabupaten, setujui sumber data,
+lalu tarik jadwal dan tinjau kandidat sebelum disetujui. Endpoint API tetap tersedia untuk
+otomasi; detail kontrak, timezone, cache, error, dan atribusi ada di
+[docs/EQURAN_INTEGRATION.md](docs/EQURAN_INTEGRATION.md).
 
-```bash
-BASE=http://IP_TV:8080/api/v1
-# login, simpan cookie dan csrfToken
-curl -c cookies.txt -H 'Content-Type: application/json' \
-  -d '{"username":"takmir","password":"password123"}' $BASE/auth/login
+## Dashboard web
 
-# set lokasi + setujui sumber
-curl -b cookies.txt -H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/json' \
-  -X PUT -d '{"provider":"EQURAN","province":"Sulawesi Selatan",
-             "kabkota":"Kota Makassar","autoSync":false,
-             "autoApproveNew":false,"acceptSource":true}' $BASE/sync/config
+Setelah APK terpasang, buka `http://IP_TV:8080/` dari HP/laptop di LAN yang sama. Pada instalasi
+pertama, PIN tampil di layar TV dan dipakai di halaman `/setup`. Setelah itu login dengan akun
+takmir. Halaman tersedia: Ringkasan, Masjid, Jadwal Shalat, Iqamah, Petugas, Penugasan, Jumat,
+Pengumuman, Tampilan TV, Sinkronisasi, Sistem & Audit, Backup, dan Akun.
 
-# tarik bulan ini + depan ke preview, lalu lihat /sync/preview
-curl -b cookies.txt -H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/json' \
-  -X POST -d '{"monthsAhead":1,"forceRefresh":true}' $BASE/sync/schedules
-```
-
-Detail kontrak, timezone, cache, error, dan atribusi: [docs/EQURAN_INTEGRATION.md](docs/EQURAN_INTEGRATION.md).
+Backup/restore masih berupa halaman status dan dikerjakan pada Phase 5.
 
 ## Struktur repo
 
@@ -140,11 +125,14 @@ keystore/debug.keystore      Kunci debug bersama (bukan kunci release)
 ```bash
 ./gradlew :app:testDebugUnitTest
 ./gradlew :app:lintDebug
+pnpm --dir dashboard-web run typecheck
+pnpm --dir dashboard-web run build
 ```
 
 Test plan lengkap dan traceability ke ID QA ada di [docs/TEST_PLAN.md](docs/TEST_PLAN.md).
 Saat ini: 115 unit test JVM (termasuk auth/CSRF/CRUD/sync/display) dan 15 instrumented test
-(migrasi + repository + sync) lulus.
+(migrasi + repository + sync) lulus. Dashboard: `pnpm --dir dashboard-web run typecheck` dan
+`pnpm --dir dashboard-web run build`.
 
 ## Dokumentasi
 
@@ -156,4 +144,5 @@ Saat ini: 115 unit test JVM (termasuk auth/CSRF/CRUD/sync/display) dan 15 instru
 - [Laporan Phase 2](docs/PHASE_2_REPORT.md)
 - [Laporan Phase 2.5 — Sync EQuran](docs/PHASE_2_5_REPORT.md)
 - [Laporan Phase 3 — TV Display](docs/PHASE_3_REPORT.md)
+- [Laporan Phase 4 — Dashboard Web](docs/PHASE_4_REPORT.md)
 - [Catatan API EQuran.id](docs/EQURAN_INTEGRATION.md)

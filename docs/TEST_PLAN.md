@@ -284,3 +284,15 @@ Rincian ada di [PHASE_2_5_REPORT.md](PHASE_2_5_REPORT.md).
 - [x] Perubahan jadwal/petugas/pengumuman lewat API tampil di TV.
 
 Rincian ada di [PHASE_3_REPORT.md](PHASE_3_REPORT.md).
+
+## 13. Status Phase 4 — Dashboard Web (selesai)
+
+- [x] TypeScript strict + Vite production build.
+- [x] Setup/login/logout/password; cookie sesi + CSRF.
+- [x] Semua halaman data dan form CRUD utama.
+- [x] Sync config/fetch/preview/approve/reject.
+- [x] Refresh route langsung (SPA fallback) dan layout mobile 390 px.
+- [x] Mutasi UI diuji manual: tambah petugas, fetch sync, logout.
+- [x] 115 unit test + 15 instrumented test tetap lulus; lint 25 warning/0 error.
+
+Rincian ada di [PHASE_4_REPORT.md](PHASE_4_REPORT.md).

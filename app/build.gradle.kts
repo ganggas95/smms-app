@@ -183,9 +183,9 @@ val pnpmBuild = tasks.register<Exec>("pnpmBuild") {
     enabled = !skipDashboard.get()
 }
 
-val copyDashboardAssets = tasks.register<Copy>("copyDashboardAssets") {
+val copyDashboardAssets = tasks.register<org.gradle.api.tasks.Sync>("copyDashboardAssets") {
     group = "dashboard"
-    description = "Copy the built dashboard into the app assets."
+    description = "Sync the built dashboard into the app assets."
     dependsOn(pnpmBuild)
     from(dashboardDist)
     into(dashboardAssets)

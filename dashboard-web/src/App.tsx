@@ -1,149 +1,184 @@
 import { useEffect, useState } from "react";
+import { ApiError, apiGet, apiPost, clearCsrfToken, errorMessage, setCsrfToken } from "./lib/api";
+import { navigate, usePathname } from "./lib/router";
+import type { Admin, AuthResponse, SessionResponse, SetupStatus } from "./lib/types";
+import { Layout } from "./components/Layout";
+import { Button } from "./components/ui";
+import { SetupPage } from "./pages/SetupPage";
+import { LoginPage } from "./pages/LoginPage";
+import { OverviewPage } from "./pages/OverviewPage";
+import { MosquePage } from "./pages/MosquePage";
+import { PrayersPage } from "./pages/PrayersPage";
+import { IqamahPage } from "./pages/IqamahPage";
+import { OfficersPage } from "./pages/OfficersPage";
+import { AssignmentsPage } from "./pages/AssignmentsPage";
+import { FridayPage } from "./pages/FridayPage";
+import { AnnouncementsPage } from "./pages/AnnouncementsPage";
+import { DisplayPage } from "./pages/DisplayPage";
+import { SyncPage } from "./pages/SyncPage";
+import { SystemPage } from "./pages/SystemPage";
+import { BackupPage } from "./pages/BackupPage";
+import { AccountPage } from "./pages/AccountPage";
 
-interface Health {
-  status: string;
-  version: string;
-  serverTime: string;
+type Phase = "loading" | "setup" | "login" | "ready" | "offline";
+
+interface ActiveSession {
+  admin: Admin;
+  csrfToken: string;
 }
-
-interface FeatureCard {
-  title: string;
-  description: string;
-}
-
-const FEATURES: FeatureCard[] = [
-  { title: "Jadwal Shalat", description: "Input harian, impor CSV, dan tampilan bulanan." },
-  { title: "Petugas", description: "Imam dan muazin untuk setiap waktu shalat." },
-  { title: "Jumat", description: "Khatib, imam, muazin, bilal, dan tema khutbah." },
-  { title: "Pengumuman", description: "Prioritas, periode tayang, dan status aktif." },
-  { title: "Backup", description: "Ekspor dan pulihkan data masjid dengan aman." },
-  { title: "Sistem", description: "Status jaringan, server, dan audit log." },
-];
 
 export function App() {
-  const [health, setHealth] = useState<Health | null>(null);
+  const path = usePathname();
+  const [phase, setPhase] = useState<Phase>("loading");
+  const [session, setSession] = useState<ActiveSession | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [qrVisible, setQrVisible] = useState(true);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    const controller = new AbortController();
-    let cancelled = false;
+    let active = true;
+    setPhase("loading");
+    setError(null);
 
-    async function loadHealth() {
+    async function bootstrap() {
       try {
-        const response = await fetch("/api/v1/health", {
-          signal: controller.signal,
-          headers: { Accept: "application/json" },
-        });
-        if (!response.ok) {
-          throw new Error(`HTTP ${response.status}`);
+        const setup = await apiGet<SetupStatus>("/setup/status");
+        if (!active) return;
+        if (!setup.initialized) {
+          setPhase("setup");
+          return;
         }
-        const data = (await response.json()) as Health;
-        if (!cancelled) {
-          setHealth(data);
-          setError(null);
+        try {
+          const current = await apiGet<SessionResponse>("/auth/session");
+          if (!active) return;
+          setCsrfToken(current.csrfToken);
+          setSession({ admin: current.admin, csrfToken: current.csrfToken });
+          setPhase("ready");
+        } catch (cause) {
+          if (!active) return;
+          if (cause instanceof ApiError && cause.status === 401) {
+            setPhase("login");
+            return;
+          }
+          throw cause;
         }
       } catch (cause) {
-        if (!cancelled) {
-          setHealth(null);
-          setError(cause instanceof Error ? cause.message : "Tidak dapat menghubungi server");
-        }
+        if (!active) return;
+        setError(errorMessage(cause));
+        setPhase("offline");
       }
     }
 
-    void loadHealth();
+    void bootstrap();
     return () => {
-      cancelled = true;
-      controller.abort();
+      active = false;
     };
+  }, [attempt]);
+
+  useEffect(() => {
+    const unauthorized = () => {
+      clearCsrfToken();
+      setSession(null);
+      setPhase("login");
+      navigate("/login", { replace: true });
+    };
+    window.addEventListener("smms:unauthorized", unauthorized);
+    return () => window.removeEventListener("smms:unauthorized", unauthorized);
   }, []);
 
-  const serverTime = health
-    ? new Date(health.serverTime).toLocaleString("id-ID")
-    : null;
+  useEffect(() => {
+    if (phase === "ready" && (path === "/login" || path === "/setup")) {
+      navigate("/", { replace: true });
+    }
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, [path, phase]);
+
+  function authenticated(result: AuthResponse) {
+    setCsrfToken(result.csrfToken);
+    setSession({ admin: result.admin, csrfToken: result.csrfToken });
+    setPhase("ready");
+    setError(null);
+    navigate("/", { replace: true });
+  }
+
+  async function logout() {
+    try {
+      await apiPost<void>("/auth/logout");
+    } catch {
+      // The local session is cleared even if the server session already expired.
+    } finally {
+      clearCsrfToken();
+      setSession(null);
+      setPhase("login");
+      navigate("/login", { replace: true });
+    }
+  }
+
+  if (phase === "loading") {
+    return (
+      <div className="boot-screen">
+        <span className="brand-mark">SMMS</span>
+        <span className="spinner" />
+        <p>Menghubungkan ke server lokal...</p>
+      </div>
+    );
+  }
+
+  if (phase === "offline") {
+    return (
+      <div className="boot-screen">
+        <span className="brand-mark">SMMS</span>
+        <h1>Server belum dapat dihubungi</h1>
+        <p>{error ?? "Pastikan TV menyala dan perangkat berada di jaringan yang sama."}</p>
+        <Button onClick={() => setAttempt((value) => value + 1)}>Coba lagi</Button>
+      </div>
+    );
+  }
+
+  if (phase === "setup") return <SetupPage onAuthenticated={authenticated} />;
+  if (phase === "login" || !session) return <LoginPage onAuthenticated={authenticated} />;
 
   return (
-    <div className="app-shell">
-      <header className="topbar">
-        <div className="brand">
-          <span className="brand-mark">SMMS</span>
-          <span className="brand-subtitle">Smart Mosque Management System</span>
-        </div>
-        <span className={`status-pill ${health ? "online" : "offline"}`}>
-          {health ? "Server terhubung" : error ? "Server tidak terhubung" : "Menghubungkan..."}
-        </span>
-      </header>
-
-      <main className="content">
-        <section className="hero">
-          <p className="eyebrow">Dashboard LAN</p>
-          <h1>Kelola masjid dari jaringan lokal.</h1>
-          <p className="lede">
-            Dashboard ini berjalan langsung dari Android TV. Tidak memerlukan internet dan tidak
-            mengirim data masjid ke layanan luar.
-          </p>
-        </section>
-
-        <section className="grid">
-          <article className="card">
-            <h2>Server lokal</h2>
-            <dl>
-              <div>
-                <dt>Status</dt>
-                <dd>{health ? health.status : "tidak diketahui"}</dd>
-              </div>
-              <div>
-                <dt>Versi aplikasi</dt>
-                <dd>{health?.version ?? "—"}</dd>
-              </div>
-              <div>
-                <dt>Waktu server</dt>
-                <dd>{serverTime ?? "—"}</dd>
-              </div>
-              <div>
-                <dt>Alamat</dt>
-                <dd className="mono">{window.location.origin}</dd>
-              </div>
-            </dl>
-            {error ? <p className="error">Pesan: {error}</p> : null}
-          </article>
-
-          <article className="card qr-card">
-            <h2>QR akses</h2>
-            {qrVisible ? (
-              <img
-                className="qr"
-                src="/api/v1/system/qr.png"
-                alt="QR code alamat dashboard"
-                onError={() => setQrVisible(false)}
-              />
-            ) : (
-              <p className="muted">QR belum tersedia. Pastikan TV terhubung ke LAN.</p>
-            )}
-            <p className="muted">
-              Pindai untuk membuka dashboard dari HP. Alamat mengikuti IP TV saat ini.
-            </p>
-          </article>
-        </section>
-
-        <section>
-          <h2 className="section-title">Modul pengelolaan</h2>
-          <div className="feature-grid">
-            {FEATURES.map((feature) => (
-              <article className="feature" key={feature.title}>
-                <h3>{feature.title}</h3>
-                <p>{feature.description}</p>
-                <span className="badge">Tahap berikutnya</span>
-              </article>
-            ))}
-          </div>
-        </section>
-      </main>
-
-      <footer className="footer">
-        <span>SMMS V1.1 · Local-first</span>
-        <span>Fondasi Phase 0 · build dashboard</span>
-      </footer>
-    </div>
+    <Layout admin={session.admin} path={path} onLogout={() => void logout()}>
+      {renderPage(path, session.admin, () => void logout())}
+    </Layout>
   );
+}
+
+function renderPage(path: string, admin: Admin, logout: () => void) {
+  switch (path) {
+    case "/":
+      return <OverviewPage />;
+    case "/mosque":
+      return <MosquePage />;
+    case "/prayers":
+      return <PrayersPage />;
+    case "/iqamah":
+      return <IqamahPage />;
+    case "/officers":
+      return <OfficersPage />;
+    case "/assignments":
+      return <AssignmentsPage />;
+    case "/friday":
+      return <FridayPage />;
+    case "/announcements":
+      return <AnnouncementsPage />;
+    case "/display":
+      return <DisplayPage />;
+    case "/sync":
+      return <SyncPage />;
+    case "/system":
+      return <SystemPage />;
+    case "/backup":
+      return <BackupPage />;
+    case "/account":
+      return <AccountPage admin={admin} onLogout={logout} />;
+    default:
+      return (
+        <div className="state-box">
+          <strong>Halaman tidak ditemukan</strong>
+          <p>Alamat {path} tidak dikenali.</p>
+          <Button onClick={() => navigate("/")}>Kembali ke ringkasan</Button>
+        </div>
+      );
+  }
 }
