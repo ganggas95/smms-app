@@ -38,6 +38,12 @@ import com.alhikmah.smms.server.security.CsrfService
 import com.alhikmah.smms.server.security.IpAllowlist
 import com.alhikmah.smms.server.security.LoginRateLimiter
 import com.alhikmah.smms.server.security.SetupPinManager
+import com.alhikmah.smms.sync.SyncService
+import com.alhikmah.smms.sync.model.SyncApplyResult
+import com.alhikmah.smms.sync.model.SyncCandidate
+import com.alhikmah.smms.sync.model.SyncConfig
+import com.alhikmah.smms.sync.model.SyncFetchResult
+import com.alhikmah.smms.sync.model.SyncStatus
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -546,6 +552,79 @@ class FakeAuditRepository(private val store: FakeStore, private val clock: AppCl
     override suspend fun count(): Int = store.audit.size
 }
 
+class FakeSyncService(
+    var currentConfig: SyncConfig = SyncConfig(),
+    var previewItems: MutableList<SyncCandidate> = mutableListOf(),
+) : SyncService {
+    var lastFetch: SyncFetchResult = SyncFetchResult(
+        months = emptyList(),
+        newCount = 0,
+        updateCount = 0,
+        conflictCount = 0,
+        pendingCount = 0,
+        usedCacheCount = 0,
+    )
+
+    override suspend fun config(): SyncConfig = currentConfig
+
+    override suspend fun saveConfig(
+        config: SyncConfig,
+        acceptSource: Boolean,
+        adminId: String?,
+        ip: String?,
+    ): Outcome<SyncConfig> {
+        currentConfig = config.copy(
+            timezone = if (config.isEquran) "Asia/Makassar" else config.timezone,
+            termsAcceptedAt = if (acceptSource) 1L else config.termsAcceptedAt,
+        )
+        return Outcome.Success(currentConfig)
+    }
+
+    override suspend fun status(): SyncStatus = SyncStatus(
+        provider = currentConfig.provider,
+        enabled = currentConfig.isEquran,
+        location = null,
+        mosqueTimezone = "Asia/Makassar",
+        timezoneMatches = currentConfig.isEquran,
+        autoSync = currentConfig.autoSync,
+        autoApproveNew = currentConfig.autoApproveNew,
+        status = if (currentConfig.isEquran) "IDLE" else "DISABLED",
+        pendingCount = previewItems.size,
+        attribution = SyncConfig.ATTRIBUTION,
+    )
+
+    override suspend fun provinces(): Outcome<List<String>> =
+        Outcome.Success(listOf("Sulawesi Selatan"))
+
+    override suspend fun cities(province: String): Outcome<List<String>> =
+        Outcome.Success(listOf("Kota Makassar"))
+
+    override suspend fun fetchAndStage(
+        forceRefresh: Boolean,
+        monthsAhead: Int,
+        autoApproveNew: Boolean,
+        adminId: String?,
+        ip: String?,
+    ): Outcome<SyncFetchResult> = Outcome.Success(lastFetch)
+
+    override suspend fun preview(): List<SyncCandidate> = previewItems
+
+    override suspend fun approve(
+        candidateIds: List<String>,
+        confirmConflicts: Boolean,
+        adminId: String?,
+        ip: String?,
+    ): Outcome<SyncApplyResult> = Outcome.Success(
+        SyncApplyResult(applied = candidateIds.size, pending = 0),
+    )
+
+    override suspend fun reject(
+        candidateIds: List<String>,
+        adminId: String?,
+        ip: String?,
+    ): Outcome<Unit> = Outcome.Success(Unit)
+}
+
 class TestFixture(
     val clock: TestClock = TestClock(Instant.parse("2026-12-05T00:00:00Z")),
 ) {
@@ -563,6 +642,7 @@ class TestFixture(
     val fridayRepository = FakeFridayRepository(store, clock)
     val announcementRepository = FakeAnnouncementRepository(store, clock)
     val displayConfigRepository = FakeDisplayConfigRepository(store)
+    val sync = FakeSyncService()
     val setupPin = SetupPinManager(settings, hasher)
     val auth = AuthService(
         admins = adminRepository,
@@ -594,6 +674,7 @@ class TestFixture(
         announcements = announcementRepository,
         display = displayConfigRepository,
         settings = settings,
+        sync = sync,
         admins = adminRepository,
         audit = auditRepository,
         clock = clock,

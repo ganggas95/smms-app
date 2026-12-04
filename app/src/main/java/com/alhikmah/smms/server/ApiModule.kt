@@ -7,6 +7,7 @@ import com.alhikmah.smms.server.dto.HealthResponse
 import com.alhikmah.smms.server.routes.authenticatedSessionRoutes
 import com.alhikmah.smms.server.routes.configurationRoutes
 import com.alhikmah.smms.server.routes.publicAuthRoutes
+import com.alhikmah.smms.server.routes.syncRoutes
 import com.alhikmah.smms.server.routes.systemRoutes
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.Application
@@ -124,6 +125,7 @@ fun Application.smmsApiModule(api: SmmsApi) {
             authenticatedSessionRoutes(api)
             configurationRoutes(api)
             systemRoutes(api)
+            syncRoutes(api)
         }
     }
 }

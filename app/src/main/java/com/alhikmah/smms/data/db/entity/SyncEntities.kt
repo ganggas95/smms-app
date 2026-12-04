@@ -29,9 +29,25 @@ data class SyncCandidateEntity(
     @ColumnInfo(name = "prayer_date") val prayerDate: String,
     @ColumnInfo(name = "prayer_name") val prayerName: String,
     @ColumnInfo(name = "old_time") val oldTime: String? = null,
+    @ColumnInfo(name = "old_source") val oldSource: String? = null,
     @ColumnInfo(name = "new_time") val newTime: String,
     val provider: String,
     val status: String = "PENDING",
     @ColumnInfo(name = "fetched_at") val fetchedAt: Long,
     @ColumnInfo(name = "applied_at") val appliedAt: Long? = null,
+)
+
+@Entity(
+    tableName = "sync_month_cache",
+    primaryKeys = ["provider", "province", "kabkota", "year_month"],
+    indices = [Index(value = ["expires_at"])],
+)
+data class SyncMonthCacheEntity(
+    val provider: String,
+    val province: String,
+    val kabkota: String,
+    @ColumnInfo(name = "year_month") val yearMonth: String,
+    val payload: String,
+    @ColumnInfo(name = "fetched_at") val fetchedAt: Long,
+    @ColumnInfo(name = "expires_at") val expiresAt: Long,
 )

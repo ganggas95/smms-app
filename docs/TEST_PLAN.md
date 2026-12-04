@@ -154,13 +154,13 @@ Legenda jenis: **U** unit JVM, **S** server/API, **D** database instrumented, **
 
 | ID | Skenario | Jenis | Target |
 |---|---|---|---|
-| SYN-001 | Sync valid | U | `SyncValidationTest.acceptsValidRows` |
-| SYN-002 | Data invalid ditolak | U | `SyncValidationTest.rejectsInvalidRows` |
-| SYN-003 | Konflik ditampilkan | U + S | `SyncPreviewTest.conflictDiff` |
-| SYN-004 | Admin menolak → lokal tetap | S | `SyncApprovalTest.reject` |
-| SYN-005 | Admin setuju → diperbarui | S | `SyncApprovalTest.approve` |
-| SYN-006 | Sync terputus → konsisten | D | `SyncApplyTest.transactionRollback` |
-| SYN-007 | Sync berulang tanpa duplikasi | U + D | `SyncApplyTest.idempotent` |
+| SYN-001 | Sync valid | U | `EquranProviderTest`, `EquranSyncServiceTest.fetchStagesPreviewAndApprove` |
+| SYN-002 | Data invalid ditolak | U | `EquranProviderTest` (hari/waktu/echo invalid) |
+| SYN-003 | Konflik ditampilkan | U + D | `EquranSyncServiceTest.manualConflictRequiresConfirmation` |
+| SYN-004 | Admin menolak → lokal tetap | S + D | `SyncRoutesTest`, `EquranSyncServiceTest` (reject) |
+| SYN-005 | Admin setuju → diperbarui | S + D | `EquranSyncServiceTest.manualConflictRequiresConfirmation` |
+| SYN-006 | Sync terputus → konsisten | U + D | `EquranProviderTest` retry/error; transaksi `EquranSyncServiceTest` |
+| SYN-007 | Sync berulang tanpa duplikasi | U + D | `EquranSyncServiceTest.secondFetchUsesCache...` |
 
 ### 4.12 Backup/restore
 
@@ -258,3 +258,18 @@ Rincian ada di [PHASE_1_REPORT.md](PHASE_1_REPORT.md).
 - [x] `assembleDebug`, `assembleRelease`, `lintDebug` lulus.
 
 Rincian ada di [PHASE_2_REPORT.md](PHASE_2_REPORT.md).
+
+## 11. Status Phase 2.5 — Sync EQuran.id (selesai)
+
+- [x] Provider EQuran: provinsi/kota/bulan, validasi HTTP + `code`, echo bulan/wilayah, 28–31 hari,
+      lima waktu, cache parse, retry 5xx, mapping timezone 34 provinsi.
+- [x] SyncEngine: config, fetch/stage, cache 30 hari, preview NEW/UPDATE/CONFLICT, approve/reject,
+      audit, idempotensi, konflik manual, timezone mismatch.
+- [x] API `/sync/*` + auth/CSRF: status/config/provinces/kabkota/schedules/preview/approve/reject.
+- [x] Migrasi v1→v3 dan v2→v3; Room v3.
+- [x] WorkManager periodic 24 jam; job terlihat di `dumpsys jobscheduler` saat autoSync aktif.
+- [x] 104 unit test + 15 instrumented test, 0 failure; lint 25 warning/0 error; debug/release R8 lulus.
+- [x] Live smoke: 310 kandidat, approve, 155 Des + 155 Jan `source=SYNC`, cache hit, konflik 409→200,
+      timezone mismatch 422.
+
+Rincian ada di [PHASE_2_5_REPORT.md](PHASE_2_5_REPORT.md).

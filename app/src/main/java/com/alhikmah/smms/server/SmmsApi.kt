@@ -17,6 +17,7 @@ import com.alhikmah.smms.server.security.CsrfService
 import com.alhikmah.smms.server.security.IpAllowlist
 import com.alhikmah.smms.server.security.SessionConfig
 import com.alhikmah.smms.server.security.SetupPinManager
+import com.alhikmah.smms.sync.SyncService
 
 /**
  * Everything the HTTP layer needs. Kept as an explicit container so route tests can construct it
@@ -42,6 +43,7 @@ class SmmsApi(
     val announcements: AnnouncementRepository,
     val display: DisplayConfigRepository,
     val settings: SettingsRepository,
+    val sync: SyncService,
     val admins: AdminRepository,
     val audit: AuditRepository,
     val clock: AppClock,

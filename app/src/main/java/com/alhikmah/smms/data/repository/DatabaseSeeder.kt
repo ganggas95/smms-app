@@ -93,6 +93,9 @@ class DatabaseSeeder(
                 AppSettingKeys.ALLOWED_SUBNETS to "PRIVATE",
                 AppSettingKeys.BACKUP_ENCRYPTION to "OFF",
                 AppSettingKeys.SYNC_PROVIDER to "NONE",
+                AppSettingKeys.SYNC_EQURAN_AUTO_SYNC to "false",
+                AppSettingKeys.SYNC_EQURAN_AUTO_APPROVE_NEW to "false",
+                AppSettingKeys.SYNC_EQURAN_TERMS_VERSION to "2025-06-15",
                 AppSettingKeys.HIJRI_OFFSET_DAYS to "0",
             )
             settings.forEach { (key, value) ->

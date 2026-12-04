@@ -34,6 +34,7 @@ import com.alhikmah.smms.data.db.entity.OfficerEntity
 import com.alhikmah.smms.data.db.entity.PrayerScheduleEntity
 import com.alhikmah.smms.data.db.entity.SyncCandidateEntity
 import com.alhikmah.smms.data.db.entity.SyncMetadataEntity
+import com.alhikmah.smms.data.db.entity.SyncMonthCacheEntity
 
 @Database(
     entities = [
@@ -53,8 +54,9 @@ import com.alhikmah.smms.data.db.entity.SyncMetadataEntity
         AuditLogEntity::class,
         SyncMetadataEntity::class,
         SyncCandidateEntity::class,
+        SyncMonthCacheEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {

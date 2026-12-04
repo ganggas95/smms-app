@@ -1,6 +1,6 @@
 # Rencana Pengembangan SMMS V1.1
 
-**Status:** Disetujui — Phase 0–2 selesai, menunggu review checkpoint Phase 3  
+**Status:** Disetujui — Phase 0–2.5 selesai, menunggu review checkpoint Phase 3
 **Acuan:** [SMMS_V1_1.md](SMMS_V1_1.md) (SRS, TDD, QA Test Specification)  
 **Baseline repo:** commit `725812f` (sample Leanback Android TV)  
 **Tanggal rencana:** 2026-12-05  
@@ -59,13 +59,13 @@ Kriteria engineering tambahan:
 | minSdk | 28 (Android 9) | TV yang beredar; `java.time` native; Compose/Room/WorkManager mendukung |
 | UI TV | Compose for TV (`androidx.tv:tv-material`), fullscreen | Mandat dokumen |
 | DI | Manual `AppContainer` | Graph kecil, tanpa codegen tambahan |
-| Database | Room 2.8.5 + KSP, WAL, schema diekspor, versi 1 | NFR-002 |
+| Database | Room 2.8.5 + KSP, WAL, schema diekspor, versi 3 | NFR-002; v3 menambah cache sync EQuran |
 | Server | Ktor 3.3.3 engine CIO di foreground service `specialUse` | Kompatibel Kotlin 2.2.10 (metadata 2.2) |
 | Hosting dashboard | Vite dist disalin ke `app/src/main/assets/dashboard`, disajikan handler Ktor | Kontrol MIME/cache/SPA fallback |
 | Auth | bcrypt cost 12 + opaque session 256-bit (SHA-256 di DB), cookie HttpOnly/SameSite=Strict, CSRF double-submit, rate limit login | NFR-003, Java murni |
 | Otorisasi | Satu peran ADMIN | Dokumen V1 hanya Takmir |
 | Waktu | `java.time`, timezone profil masjid, `Clock` di-inject | Countdown absolut, DST aman |
-| Sync | Kerangka + `HttpCsvProvider` (HTTPS, admin-configured), default NONAKTIF; SIHAT ditunda | FR-014, API SIHAT belum terverifikasi |
+| Sync | Provider EQuran.id (HTTPS, opt-in, cache 30 hari, approval admin); default NONAKTIF; SIHAT ditunda | FR-014; EQuran terverifikasi Phase 2.5, bukan SIHAT |
 | Backup | ZIP `.smmsbackup` + manifest/checksum; enkripsi AES-GCM opsional via passphrase | FR-015 |
 | Bahasa | Indonesia | Target pengguna |
 
@@ -146,7 +146,8 @@ Semua ID `TEXT` UUID; tanggal `TEXT YYYY-MM-DD`; jam `TEXT HH:mm`; waktu operasi
 | `app_settings` | key, value, updated_at | key-value bertipe |
 | `audit_logs` | admin_id, action, entity_type, entity_id, change_summary, ip, created_at | append-only; index waktu/entity |
 | `sync_metadata` | provider, last_attempt_at, last_success_at, last_imported_date, status, error_message | per provider |
-| `sync_candidates` | prayer_date, prayer_name, old_time, new_time, provider, status, fetched_at | status index |
+| `sync_candidates` | prayer_date, prayer_name, old_time, old_source, new_time, provider, status, fetched_at | status index; `old_source` untuk NEW/UPDATE/CONFLICT |
+| `sync_month_cache` | provider, province, kabkota, year_month, payload, fetched_at, expires_at | PK wilayah+bulan; TTL 30 hari |
 
 Detail konvensi:
 
@@ -197,15 +198,15 @@ Base `/api/v1`.
 | Announcements | `GET /announcements`, `POST /announcements`, `PUT /announcements/{id}`, `DELETE /announcements/{id}` |
 | Display | `GET /display/config`, `PUT /display/config` |
 | System | `GET /system/status`, `GET /system/network`, `GET /system/version`, `GET /system/qr.png`, `GET /health` |
-| Sync | `GET /sync/status`, `POST /sync/schedules`, `GET /sync/preview`, `POST /sync/approve`, `POST /sync/reject` |
+| Sync | `GET/PUT /sync/config`, `GET /sync/status`, `GET /sync/equran/provinces`, `POST /sync/equran/kabkota`, `POST /sync/schedules`, `GET /sync/preview`, `POST /sync/approve`, `POST /sync/reject` |
 | Backup | `POST /backup`, `GET /backup/list`, `GET /backup/download/{name}`, `POST /backup/restore` |
 | Audit | `GET /audit-logs?page=&type=` |
 
-Kode error: `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `DUPLICATE`, `INACTIVE_OFFICER`, `RATE_LIMITED`, `SETUP_REQUIRED`, `RESTORE_IN_PROGRESS`, `PROVIDER_NOT_CONFIGURED`, `BACKUP_INVALID`, `UNSUPPORTED_SCHEMA_VERSION`, `INTERNAL_ERROR`.
+Kode error: `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `DUPLICATE`, `INACTIVE_OFFICER`, `RATE_LIMITED`, `SETUP_REQUIRED`, `RESTORE_IN_PROGRESS`, `PROVIDER_NOT_CONFIGURED`, `BACKUP_INVALID`, `UNSUPPORTED_SCHEMA_VERSION`, `INTERNAL_ERROR`, serta kode sync `PROVIDER_UNAVAILABLE`, `PROVIDER_DATA_UNAVAILABLE`, `PROVIDER_PROTOCOL_ERROR`, `INVALID_SYNC_DATA`, `TIMEZONE_MISMATCH`, `SYNC_NOT_CONFIGURED`, `SYNC_IN_PROGRESS`, `SOURCE_ACK_REQUIRED`, `CONFLICT_REQUIRES_CONFIRMATION`, `CANDIDATE_NOT_FOUND`.
 
 ## 10. Dashboard web
 
-React 19 + TypeScript + Vite + React Router + TanStack Query. Halaman: `/setup`, `/login`, `/` overview, `/mosque`, `/prayers`, `/iqamah`, `/officers`, `/assignments`, `/friday`, `/announcements`, `/display`, `/backup`, `/system`, `/account`.
+React 19 + TypeScript + Vite + React Router + TanStack Query. Halaman: `/setup`, `/login`, `/` overview, `/mosque`, `/prayers`, `/iqamah`, `/officers`, `/assignments`, `/friday`, `/announcements`, `/display`, `/sync`, `/backup`, `/system`, `/account`.
 
 - API client memakai cookie sesi + header CSRF; 401 → login; 409/422 → error per field.
 - Format tanggal/jam memakai timezone masjid (`Intl`, `id-ID`).
@@ -220,13 +221,17 @@ React 19 + TypeScript + Vite + React Router + TanStack Query. Halaman: `/setup`,
 - CSV: header `prayer_date,prayer_name,prayer_time`, ≤ 2 MB/1000 baris, all-or-nothing default, preview/dry-run, laporan baris, audit.
 - Audit: login/logout/gagal login, perubahan jadwal/petugas/assignment/Jumat/pengumuman/konfigurasi, import, backup, restore, sync; ringkasan JSON; tanpa secret.
 
-## 12. Sinkronisasi opsional
+## 12. Sinkronisasi opsional — EQuran.id
 
-- `ScheduleProvider` + registry; default `NONE`; adapter V1 `HttpCsvProvider` (URL HTTPS admin).
-- Fetch → validasi → `sync_candidates` → preview/diff → approve/reject per baris → apply transaksi + audit.
-- Tanpa auto-overwrite; auto-approve opsional hanya untuk tanggal tanpa data lokal.
-- WorkManager periodik hanya bila diaktifkan; constraint jaringan; backoff; tidak dipakai untuk countdown/server.
-- SIHAT ditunda sampai API/izin terverifikasi.
+- Provider `EquranScheduleProvider` (API v2) + `EquranSyncService`; default `NONE`, opt-in admin.
+- Provinsi/kota dari daftar API; timezone dipetakan per provinsi dan harus sama dengan profil masjid.
+- Fetch bulan berjalan + berikutnya (maksimal 3 bulan) → cache 30 hari → validasi ketat → `sync_candidates`.
+- Preview `NEW/UPDATE/CONFLICT`; approve/reject per kandidat; apply dalam transaksi + audit.
+- Data manual/CSV prioritas; auto-approve hanya baris baru bila diaktifkan; konflik selalu perlu konfirmasi.
+- WorkManager periodik 24 jam hanya bila `autoSync=true`, constraint jaringan, backoff; tidak dipakai untuk countdown/server.
+- Halaman `/sync` dashboard masuk Phase 4; untuk sementara config tersedia via API.
+- Detail kontrak, batasan, dan atribusi: [EQURAN_INTEGRATION.md](EQURAN_INTEGRATION.md).
+- SIHAT tetap ditunda; EQuran bukan API resmi Kemenag.
 
 ## 13. Roadmap dan estimasi
 
@@ -235,12 +240,13 @@ React 19 + TypeScript + Vite + React Router + TanStack Query. Halaman: `/setup`,
 | 0. Foundation | Hapus sample, git, toolchain, skeleton Compose/Room/Ktor/dashboard, build pipeline | 3–4 hari | build/test/lint hijau; Compose dan Ktor berjalan; dashboard dimuat dari aset; Room+KSP dan release shrinker lolos |
 | 1. Data core | Skema lengkap, DAO, repository, seed, migrasi, clock, auth store | 6–8 hari | semua DAO/repository teruji; constraint berfungsi; audit dasar |
 | 2. Server & auth | FGS, Ktor, static, auth/CSRF/rate limit/allowlist, CRUD API | 8–10 hari | endpoint §9 teruji; SRV-001..009; login dari HP |
+| 2.5. Sync EQuran | Provider EQuran, cache, preview/approve, WorkManager, API, migrasi v3 | 5–7 hari | live smoke 310 kandidat; konflik/timezone/cache/idempotensi; SYN-001..007 |
 | 3. TV display | Compose TV, timeline, countdown, rotasi, prioritas, Hijriah, slide, overlay | 8–10 hari | DSP-001..010; < 2 detik; ±1 detik; 1080p/4K; offline |
-| 4. Dashboard | Semua halaman, setup/login, QR, responsif, audit | 10–12 hari | AUTH/MOS/PRY/IQA/OFF/FRI/ANN lulus; UI responsif |
-| 5. Reliability | Backup/restore, CSV, audit lengkap, sync, boot/recovery | 6–8 hari | BAK/SYN/OFFL/PRY-004..005; restore rollback |
+| 4. Dashboard | Semua halaman, setup/login, QR, sync `/sync`, responsif, audit | 10–14 hari | AUTH/MOS/PRY/IQA/OFF/FRI/ANN lulus; sync page; UI responsif |
+| 5. Reliability | Backup/restore, CSV import, audit lengkap, boot/recovery | 6–8 hari | BAK/OFFL/PRY-004..005; restore rollback |
 | 6. Hardening | Security/perf, 168 jam, device compatibility, UAT, signing | 8–10 hari | DoD §2; APK release; UAT |
 
-Total ± 45–60 dev-days; TV/server dan dashboard dapat paralel setelah Phase 1.
+Total ± 50–67 dev-days (termasuk Phase 2.5); TV/server dan dashboard dapat paralel setelah Phase 1.
 
 ## 14. Risiko dan mitigasi
 
@@ -253,7 +259,8 @@ Total ± 45–60 dev-days; TV/server dan dashboard dapat paralel setelah Phase 1
 | HTTP LAN polos | Cookie flags, allowlist private, rate limit, opsi HTTPS di masa depan |
 | Jam perangkat tidak akurat | `ClockMonitor` + peringatan; panduan NTP TV |
 | Auto-start/FGS berbeda per OEM | Uji perangkat; dokumentasi best-effort |
-| SIHAT belum terverifikasi | Sync default NONAKTIF; adapter pluggable |
+| SIHAT belum terverifikasi | Sync default NONAKTIF; EQuran opt-in; adapter pluggable |
+| EQuran.id pihak ketiga, tanpa SLA, cakupan 34 provinsi/2026–2028 | Cache, opt-in, preview/approval, fallback manual, atribusi, validasi ketat |
 | Restore merusak data | Gate, safety backup, integrity check, rollback, test BAK-006 |
 | Dashboard asset tidak ikut | Gradle task buildDashboard + cek aset; release gagal bila kosong |
 
@@ -261,7 +268,7 @@ Total ± 45–60 dev-days; TV/server dan dashboard dapat paralel setelah Phase 1
 
 1. Perangkat TV final dan minSdk (default 28).
 2. Metode auth (default bcrypt + session cookie + CSRF).
-3. Sumber sync (default NONAKTIF + URL CSV HTTPS; SIHAT ditunda).
+3. Sumber sync (default NONAKTIF; EQuran.id opt-in; CSV import manual; SIHAT ditunda).
 4. Auto-start (best-effort BOOT_COMPLETED).
 5. Enkripsi backup (default opsional).
 6. Durasi prioritas (default 10/2/interval/5/5 menit).
@@ -323,3 +330,17 @@ Hasil lengkap ada di [PHASE_1_REPORT.md](PHASE_1_REPORT.md).
 - [x] Build debug/release/lint + runtime debug & release R8 di emulator TV.
 
 Hasil lengkap ada di [PHASE_2_REPORT.md](PHASE_2_REPORT.md).
+
+## 20. Checklist Phase 2.5 — Sync EQuran.id
+
+- [x] Catatan API, batasan, timezone, terms/atribusi (`EQURAN_INTEGRATION.md`).
+- [x] Room v3: `sync_candidates.old_source`, `sync_month_cache`, migrasi 2→3.
+- [x] Provider Ktor EQuran: provinsi/kota/bulan, validasi echo/hari/waktu, cache 30 hari.
+- [x] SyncEngine: config, fetch/stage, preview, approve/reject, audit, idempotensi, konflik.
+- [x] Endpoint `/sync/*` dengan auth/CSRF.
+- [x] WorkManager periodic 24 jam + scheduler dari config.
+- [x] Test provider, API sync, migrasi v1→v3/v2→v3, SyncEngine instrumented.
+- [x] Live smoke: 310 kandidat, approve, 155+155 baris SYNC, cache, konflik, timezone mismatch.
+- [x] Build debug/release/lint dan release R8.
+
+Hasil lengkap ada di [PHASE_2_5_REPORT.md](PHASE_2_5_REPORT.md).

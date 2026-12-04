@@ -27,6 +27,13 @@ import com.alhikmah.smms.server.security.CsrfService
 import com.alhikmah.smms.server.security.IpAllowlist
 import com.alhikmah.smms.server.security.LoginRateLimiter
 import com.alhikmah.smms.server.security.SetupPinManager
+import com.alhikmah.smms.sync.EquranSyncService
+import com.alhikmah.smms.sync.SyncScheduler
+import com.alhikmah.smms.sync.WorkManagerSyncScheduler
+import com.alhikmah.smms.sync.provider.equran.EquranScheduleProvider
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.cio.CIO
+import io.ktor.client.plugins.HttpTimeout
 import java.time.ZoneId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -116,6 +123,37 @@ class AppContainer(context: Context) {
 
     val ipAllowlist: IpAllowlist = IpAllowlist()
 
+    val httpClient: HttpClient by lazy {
+        HttpClient(CIO) {
+            expectSuccess = false
+            install(HttpTimeout) {
+                requestTimeoutMillis = 20_000
+                connectTimeoutMillis = 10_000
+                socketTimeoutMillis = 20_000
+            }
+        }
+    }
+
+    val scheduleProvider: EquranScheduleProvider by lazy {
+        EquranScheduleProvider(httpClient)
+    }
+
+    val syncScheduler: SyncScheduler by lazy {
+        WorkManagerSyncScheduler(appContext)
+    }
+
+    val syncService: EquranSyncService by lazy {
+        EquranSyncService(
+            database = database,
+            provider = scheduleProvider,
+            settings = settingsRepository,
+            mosques = mosqueRepository,
+            clock = clock,
+            audit = auditRepository,
+            scheduler = syncScheduler,
+        )
+    }
+
     val smmsApi: SmmsApi by lazy {
         SmmsApi(
             version = BuildConfig.VERSION_NAME,
@@ -137,6 +175,7 @@ class AppContainer(context: Context) {
             announcements = announcementRepository,
             display = displayConfigRepository,
             settings = settingsRepository,
+            sync = syncService,
             admins = adminRepository,
             audit = auditRepository,
             clock = clock,
@@ -159,6 +198,8 @@ class AppContainer(context: Context) {
                 database.openHelper.writableDatabase
                 seeder.seedIfNeeded()
                 setupPinManager.initialize()
+                val syncConfig = syncService.config()
+                syncScheduler.update(syncConfig.isEquran && syncConfig.autoSync)
                 database.appSettingDao().get("setup.completed")
             }.onFailure {
                 Log.e(TAG, "Database warm-up failed", it)
@@ -169,6 +210,7 @@ class AppContainer(context: Context) {
     fun close() {
         networkAddressProvider.close()
         webServer.stop()
+        httpClient.close()
         database.close()
         appScope.cancel()
     }

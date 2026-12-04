@@ -29,7 +29,31 @@ object DatabaseMigrations {
         }
     }
 
-    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2)
+    val MIGRATION_2_3: Migration = object : Migration(2, 3) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `sync_candidates` ADD COLUMN `old_source` TEXT")
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `sync_month_cache` (
+                    `provider` TEXT NOT NULL,
+                    `province` TEXT NOT NULL,
+                    `kabkota` TEXT NOT NULL,
+                    `year_month` TEXT NOT NULL,
+                    `payload` TEXT NOT NULL,
+                    `fetched_at` INTEGER NOT NULL,
+                    `expires_at` INTEGER NOT NULL,
+                    PRIMARY KEY(`provider`, `province`, `kabkota`, `year_month`)
+                )
+                """.trimIndent(),
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_sync_month_cache_expires_at` " +
+                    "ON `sync_month_cache` (`expires_at`)",
+            )
+        }
+    }
+
+    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
 
     private fun migrateMosques(db: SupportSQLiteDatabase) {
         db.execSQL(
