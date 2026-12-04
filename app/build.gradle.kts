@@ -144,6 +144,7 @@ val pnpmInstall = tasks.register<Exec>("pnpmInstall") {
     commandLine("pnpm", "install", "--frozen-lockfile")
     inputs.file(dashboardProjectDir.file("package.json"))
     inputs.file(dashboardProjectDir.file("pnpm-lock.yaml"))
+    inputs.file(dashboardProjectDir.file("pnpm-workspace.yaml"))
     outputs.dir(dashboardNodeModules)
     enabled = !skipDashboard.get()
 }
