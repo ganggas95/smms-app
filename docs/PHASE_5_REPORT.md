@@ -113,7 +113,7 @@ GET  /api/v1/prayers/export.csv?month=YYYY-MM
 | Gate | Hasil |
 |---|---|
 | `pnpm typecheck` / `build` | Lulus |
-| Unit test | **134 test, 0 failure** |
+| Unit test | **136 test, 0 failure** |
 | Instrumented test | **25 test, 0 failure** |
 | Lint | 29 warning, **0 error** |
 | Debug / Release | 41 MB / 3,7 MB; R8 lulus |

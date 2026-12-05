@@ -3,6 +3,7 @@ package com.alhikmah.smms.feature.display
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.alhikmah.smms.domain.display.FridayDisplaySelector
 import com.alhikmah.smms.domain.display.PriorityThresholds
 import com.alhikmah.smms.domain.model.Announcement
 import com.alhikmah.smms.domain.model.DisplayBackground
@@ -28,7 +29,6 @@ import com.alhikmah.smms.domain.repository.SettingsRepository
 import com.alhikmah.smms.domain.settings.AppSettingKeys
 import com.alhikmah.smms.platform.AppClock
 import com.alhikmah.smms.platform.AppContainer
-import java.time.DayOfWeek
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -75,7 +75,6 @@ class DisplayViewModel(
 
     private val data = MutableStateFlow(DisplayData())
     private var thresholds = PriorityThresholds()
-    private var fridayShowFromWeekday: DayOfWeek = DayOfWeek.FRIDAY
     private var rotationStartedAt: Instant? = null
     private var lastPlanSignature: String = ""
     private var lastPriorityActive: Boolean = false
@@ -157,7 +156,6 @@ class DisplayViewModel(
     init {
         viewModelScope.launch {
             thresholds = loadThresholds()
-            fridayShowFromWeekday = loadFridayWeekday()
             recompute()
         }
         viewModelScope.launch {
@@ -180,12 +178,9 @@ class DisplayViewModel(
         val zone = zoneOf(profile)
         val now = clock.now()
         val today = now.atZone(zone).toLocalDate()
-        val service = snapshot.friday.services.firstOrNull { candidate ->
-            candidate.date == today ||
-                (fridayShowFromWeekday == DayOfWeek.THURSDAY &&
-                    today.dayOfWeek == DayOfWeek.THURSDAY &&
-                    candidate.date == today.plusDays(1))
-        }
+        // Friday information is a normal rotation slide every day. The upcoming service is
+        // selected from the repository flow (from today onward), not only on Friday/Thursday.
+        val service = FridayDisplaySelector.next(snapshot.friday.services)
         val fridayAssignments = service?.let { snapshot.friday.assignments[it.id].orEmpty() }.orEmpty()
         val hijri = profile?.let { HijriDateProvider.format(today, it.hijriOffsetDays) }
 
@@ -256,11 +251,6 @@ class DisplayViewModel(
             iqamahMinutes = int(AppSettingKeys.PRIORITY_IQAMAH_MINUTES, 5),
             recoveryMinutes = int(AppSettingKeys.PRIORITY_RECOVERY_MINUTES, 5),
         )
-    }
-
-    private suspend fun loadFridayWeekday(): DayOfWeek {
-        val raw = settings.get(AppSettingKeys.FRIDAY_SHOW_FROM_WEEKDAY)?.uppercase()
-        return runCatching { DayOfWeek.valueOf(raw.orEmpty()) }.getOrDefault(DayOfWeek.FRIDAY)
     }
 
     private fun zoneOf(profile: MosqueProfile?): ZoneId =

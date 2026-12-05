@@ -85,7 +85,6 @@ class DatabaseSeeder(
                 AppSettingKeys.PRIORITY_AZAN_MINUTES to "2",
                 AppSettingKeys.PRIORITY_IQAMAH_MINUTES to "5",
                 AppSettingKeys.PRIORITY_RECOVERY_MINUTES to "5",
-                AppSettingKeys.FRIDAY_SHOW_FROM_WEEKDAY to "FRIDAY",
                 AppSettingKeys.SCREEN_BLANKING_MODE to "NEVER",
                 AppSettingKeys.CLOCK_WARN_SECONDS to "5",
                 AppSettingKeys.SESSION_ABSOLUTE_MINUTES to "720",

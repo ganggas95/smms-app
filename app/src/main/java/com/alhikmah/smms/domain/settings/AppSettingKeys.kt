@@ -9,7 +9,6 @@ object AppSettingKeys {
     const val PRIORITY_AZAN_MINUTES = "display.priority.azan_minutes"
     const val PRIORITY_IQAMAH_MINUTES = "display.priority.iqamah_minutes"
     const val PRIORITY_RECOVERY_MINUTES = "display.priority.recovery_minutes"
-    const val FRIDAY_SHOW_FROM_WEEKDAY = "display.friday.from_weekday"
     const val DISPLAY_BACKGROUND_MODE = "display.background.mode"
     const val DISPLAY_BACKGROUND_COLOR = "display.background.color"
     const val DISPLAY_BACKGROUND_DIM_PERCENT = "display.background.dim_percent"

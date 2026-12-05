@@ -8,8 +8,8 @@ yang disajikan langsung dari APK. Fungsi inti tetap berjalan tanpa internet.
 TV display, dashboard web, backup/restore, CSV). Lihat [docs/PHASE_5_REPORT.md](docs/PHASE_5_REPORT.md)
 dan [docs/SMMS_DEVELOPMENT_PLAN.md](docs/SMMS_DEVELOPMENT_PLAN.md).
 
-TV menampilkan jadwal harian, countdown, Hijriah, petugas, Jumat, pengumuman, rotasi slide,
-priority azan/iqamah, dan overlay QR/status dari remote. Dashboard takmir berjalan dari TV yang
+TV menampilkan jadwal harian, countdown, Hijriah, petugas, jadwal Jumat berikutnya, pengumuman,
+rotasi slide, priority azan/iqamah, dan overlay QR/status dari remote. Dashboard takmir berjalan dari TV yang
 sama untuk mengelola jadwal, petugas, pengumuman, tampilan, dan sinkronisasi.
 
 ![Dashboard](docs/assets/phase4-overview.png)
@@ -135,7 +135,7 @@ pnpm --dir dashboard-web run build
 ```
 
 Test plan lengkap dan traceability ke ID QA ada di [docs/TEST_PLAN.md](docs/TEST_PLAN.md).
-Saat ini: 134 unit test JVM (termasuk auth/CSRF/CRUD/sync/display/background/backup/CSV) dan 25 instrumented
+Saat ini: 136 unit test JVM (termasuk auth/CSRF/CRUD/sync/display/background/backup/CSV) dan 25 instrumented
 test (migrasi + repository + sync + background + backup) lulus. Dashboard: `pnpm --dir dashboard-web run typecheck` dan
 `pnpm --dir dashboard-web run build`.
 

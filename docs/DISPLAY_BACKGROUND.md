@@ -145,7 +145,7 @@ JPEG privat, `Cache-Control: public, max-age=31536000, immutable`, ETag versi.
   downscale, file rusak, oversize, file hilang → fallback.
 - Runtime: upload PNG 1920×1080 → tersimpan 1920×1080 JPEG 19 KB; TV menampilkan gambar;
   hapus → kembali ke tema.
-- Total saat ini: **134 unit test**, **25 instrumented test**, lint 0 error.
+- Total saat ini: **136 unit test**, **25 instrumented test**, lint 0 error.
 
 ## 9. Catatan backup
 

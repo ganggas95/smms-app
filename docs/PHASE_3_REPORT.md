@@ -14,7 +14,7 @@
 - Layar TV lengkap:
   - Prayer Dashboard: jam, tanggal, Hijriah, lima waktu, shalat berikutnya, countdown.
   - Petugas: imam/muazin hari ini, "Belum ditentukan" bila kosong.
-  - Jumat: khatib/imam/muazin/bilal, tema, tanggal; mengikuti setting mulai hari Jumat/Kamis.
+  - Jumat: khatib/imam/muazin/bilal, tema, dan tanggal **jadwal Jumat berikutnya**; slide berputar setiap hari, bukan hanya hari Jumat.
   - Pengumuman: maksimal 3 pengumuman aktif, prioritas dan periode tayang.
   - Priority overlay: PRE_AZAN, AZAN_TIME, PRE_IQAMAH, IQAMAH_TIME, RECOVERY.
   - Status overlay remote (OK/Info): QR dashboard, URL, IP, port, status jaringan, PIN setup.
@@ -70,7 +70,7 @@ Status/QR overlay dari remote:
 
 Informasi Jumat (service uji sementara, dihapus setelah verifikasi):
 
-![Friday slide](assets/phase3-friday.png)
+![Friday slide](assets/phase3-friday-next.png)
 
 Layout 1080p:
 
@@ -115,7 +115,7 @@ DSP traceability:
 - Petugas/Jumat/pengumuman kosong membuat slide terkait dilewati.
 - Waktu perangkat yang melompat memunculkan peringatan di footer; sistem tidak mengoreksi jam.
 - Rotasi di-reset ketika komposisi slide berubah atau setelah priority/recovery.
-- Setting `display.friday.from_weekday` mendukung FRIDAY (default) atau THURSDAY.
+- Jadwal Jumat berikutnya selalu menjadi slide rotasi reguler selama ada data; urutan/durasi diatur di halaman Tampilan TV.
 - Overlay QR dibuat dari URL aktual; jika IP berubah, URL/QR mengikuti state jaringan.
 
 ## 6. Keterbatasan
@@ -125,8 +125,7 @@ DSP traceability:
   sudah diuji unit dan screenshot manual tersedia.
 - Deteksi kepercayaan waktu hanya mendeteksi lompatan jam, bukan verifikasi NTP.
 - `screen blanking`/pixel shift belum diimplementasikan (default layar tetap menyala).
-- Friday slide hanya menampilkan service pada hari yang dikonfigurasi (Jumat atau Kamis–Jumat);
-  belum ada preview beberapa hari ke depan.
+- Friday slide menampilkan jadwal Jumat berikutnya setiap hari; belum ada daftar beberapa Jumat sekaligus.
 - Pengumuman panjang dipotong maksimal 3 baris; maksimal 3 pengumuman tampil.
 - Release APK workspace masih unsigned; verifikasi memakai salinan yang di-sign debug.
 - Lint 25 warning: 20 versi dependency, 5 isu resource/manifest minor.

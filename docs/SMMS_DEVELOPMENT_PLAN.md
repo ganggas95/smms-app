@@ -165,7 +165,7 @@ Detail konvensi:
 - Countdown dari `eventInstant - now`, tick 500 ms, tanpa decrement counter; target lewat → event berikutnya.
 - Hijriah: `IslamicCalendar` Umm al-Qura + offset; fallback `HijrahDate`; dihilangkan bila tidak tersedia.
 - `ClockMonitor`: deteksi pergeseran jam > 5 detik → peringatan visual, tanpa koreksi senyap.
-- Jumat tampil pada periode terkonfigurasi (default Jumat; opsi sejak Kamis Magrib); petugas kosong → "Belum ditentukan".
+- Jadwal Jumat berikutnya tampil sebagai slide rotasi setiap hari; petugas kosong → "Belum ditentukan".
 - Overlay TV (remote OK/Info): URL, QR, status server/jaringan, port, peringatan jam, PIN setup.
 
 ## 8. Server dan keamanan
@@ -398,6 +398,6 @@ Detail: [DISPLAY_BACKGROUND.md](DISPLAY_BACKGROUND.md).
 - [x] CSV dry-run/import all-or-nothing/export bulanan.
 - [x] Audit backup/restore/import.
 - [x] BootReceiver/foreground service tetap tersedia.
-- [x] 134 unit + 25 instrumented test; lint 0 error; debug/release R8.
+- [x] 136 unit + 25 instrumented test; lint 0 error; debug/release R8.
 
 Detail: [PHASE_5_REPORT.md](PHASE_5_REPORT.md).
