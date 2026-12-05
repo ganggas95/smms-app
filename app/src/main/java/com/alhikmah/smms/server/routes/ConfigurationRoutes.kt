@@ -3,6 +3,8 @@ package com.alhikmah.smms.server.routes
 import com.alhikmah.smms.domain.DomainError
 import com.alhikmah.smms.domain.Outcome
 import com.alhikmah.smms.domain.model.Announcement
+import com.alhikmah.smms.domain.model.BackgroundMode
+import com.alhikmah.smms.domain.model.DisplayBackground
 import com.alhikmah.smms.domain.model.DisplayConfig
 import com.alhikmah.smms.domain.model.FridayRole
 import com.alhikmah.smms.domain.model.FridayService
@@ -19,6 +21,7 @@ import com.alhikmah.smms.server.dto.AnnouncementDto
 import com.alhikmah.smms.server.dto.AnnouncementRequest
 import com.alhikmah.smms.server.dto.AssignmentDto
 import com.alhikmah.smms.server.dto.AssignmentRequest
+import com.alhikmah.smms.server.dto.DisplayBackgroundRequest
 import com.alhikmah.smms.server.dto.DisplayConfigDto
 import com.alhikmah.smms.server.dto.DisplayConfigRequest
 import com.alhikmah.smms.server.dto.DtoParsing
@@ -42,26 +45,39 @@ import com.alhikmah.smms.server.dto.toDomain
 import com.alhikmah.smms.server.dto.toDto
 import com.alhikmah.smms.server.receiveJson
 import com.alhikmah.smms.server.respondError
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.PartData
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.call
+import io.ktor.server.request.contentLength
+import io.ktor.server.request.receiveMultipart
+import io.ktor.server.response.header
 import io.ktor.server.response.respond
+import io.ktor.server.response.respondBytes
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.delete
 import io.ktor.server.routing.get
 import io.ktor.server.routing.patch
 import io.ktor.server.routing.post
 import io.ktor.server.routing.put
+import io.ktor.utils.io.readRemaining
+import java.io.File
 import java.time.LocalDate
 import java.time.YearMonth
 import java.util.UUID
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
+import kotlinx.io.readByteArray
 
 private suspend fun ApplicationCall.validationFailure(field: String, message: String) {
     respondError(DomainError.Validation(field, message))
 }
 
 private fun newId(): String = UUID.randomUUID().toString()
+
+private const val MAX_MULTIPART_BYTES = 9 * 1024 * 1024L
 
 fun Route.configurationRoutes(api: SmmsApi) {
     mosqueRoutes(api)
@@ -586,6 +602,136 @@ private fun Route.announcementRoutes(api: SmmsApi) {
 private fun Route.displayRoutes(api: SmmsApi) {
     get("/display/config") {
         call.respond(api.display.getAll().map { it.toDto() })
+    }
+
+    get("/display/background") {
+        call.respond(api.background.get().toDto())
+    }
+
+    put("/display/background") {
+        val body = call.receiveJson<DisplayBackgroundRequest>() ?: return@put
+        val mode = BackgroundMode.fromId(body.mode)
+        if (mode == null) {
+            call.validationFailure("mode", "Mode background harus THEME, COLOR, atau IMAGE")
+            return@put
+        }
+        val config = DisplayBackground(
+            mode = mode,
+            colorHex = body.color,
+            dimPercent = body.dimPercent,
+        )
+        when (
+            val outcome = api.background.update(
+                config = config,
+                adminId = call.authPrincipal().admin.id,
+                ip = call.clientIp(),
+            )
+        ) {
+            is Outcome.Failure -> call.respondError(outcome.error)
+            is Outcome.Success -> call.respond(outcome.value.toDto())
+        }
+    }
+
+    post("/display/background/image") {
+        val contentLength = call.request.contentLength()
+        if (contentLength != null && contentLength > MAX_MULTIPART_BYTES) {
+            call.respondError(DomainError.PayloadTooLarge("Ukuran upload maksimal 8 MB."))
+            return@post
+        }
+
+        val multipart = try {
+            call.receiveMultipart()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Throwable) {
+            call.validationFailure("file", "Form upload tidak valid")
+            return@post
+        }
+
+        var bytes: ByteArray? = null
+        var tooLarge = false
+        try {
+            var part = multipart.readPart()
+            while (part != null) {
+                if (part is PartData.FileItem && bytes == null) {
+                    val source = try {
+                        part.provider().readRemaining(DisplayBackground.MAX_IMAGE_BYTES + 1L)
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (_: Throwable) {
+                        null
+                    }
+                    if (source == null) {
+                        tooLarge = true
+                    } else {
+                        val data = source.readByteArray()
+                        source.close()
+                        if (data.size > DisplayBackground.MAX_IMAGE_BYTES) {
+                            tooLarge = true
+                        } else {
+                            bytes = data
+                        }
+                    }
+                }
+                part.dispose()
+                part = multipart.readPart()
+            }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Throwable) {
+            call.validationFailure("file", "Form upload tidak valid")
+            return@post
+        }
+
+        if (tooLarge) {
+            call.respondError(DomainError.PayloadTooLarge("Ukuran gambar maksimal 8 MB."))
+            return@post
+        }
+        val fileBytes = bytes
+        if (fileBytes == null || fileBytes.isEmpty()) {
+            call.validationFailure("file", "File gambar wajib diunggah")
+            return@post
+        }
+        when (
+            val outcome = api.background.saveImage(
+                bytes = fileBytes,
+                adminId = call.authPrincipal().admin.id,
+                ip = call.clientIp(),
+            )
+        ) {
+            is Outcome.Failure -> call.respondError(outcome.error)
+            is Outcome.Success -> call.respond(outcome.value.toDto())
+        }
+    }
+
+    delete("/display/background/image") {
+        when (
+            val outcome = api.background.deleteImage(
+                adminId = call.authPrincipal().admin.id,
+                ip = call.clientIp(),
+            )
+        ) {
+            is Outcome.Failure -> call.respondError(outcome.error)
+            is Outcome.Success -> call.respond(outcome.value.toDto())
+        }
+    }
+
+    get("/display/background/image") {
+        val background = api.background.get()
+        val path = background.imagePath
+        if (path == null) {
+            call.respondError(DomainError.NotFound("Background gambar belum tersedia"))
+            return@get
+        }
+        val file = File(path)
+        if (!file.isFile) {
+            call.respondError(DomainError.NotFound("Background gambar belum tersedia"))
+            return@get
+        }
+        val version = background.imageVersion?.toString() ?: "0"
+        call.response.header(HttpHeaders.CacheControl, "public, max-age=31536000, immutable")
+        call.response.header(HttpHeaders.ETag, "\"bg-$version\"")
+        call.respondBytes(file.readBytes(), ContentType.Image.JPEG)
     }
 
     put("/display/config") {

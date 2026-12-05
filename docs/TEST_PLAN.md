@@ -296,3 +296,17 @@ Rincian ada di [PHASE_3_REPORT.md](PHASE_3_REPORT.md).
 - [x] 115 unit test + 15 instrumented test tetap lulus; lint 25 warning/0 error.
 
 Rincian ada di [PHASE_4_REPORT.md](PHASE_4_REPORT.md).
+
+## 14. Status background TV (selesai)
+
+- [x] Model mode THEME/COLOR/IMAGE, validasi warna/dim, batas 8 MB.
+- [x] Upload gambar: EXIF, downscale 3840 px, JPEG, file privat berversi.
+- [x] API GET/PUT/upload/delete/image dengan auth + CSRF.
+- [x] Dashboard preview, upload, hapus, simpan, peredup.
+- [x] TV background layer + fallback tema + dim.
+- [x] `DisplayBackgroundTest` (4 unit), `DisplayBackgroundRoutesTest` (5 unit),
+      `DisplayBackgroundRepositoryTest` (6 instrumented).
+- [x] Runtime upload/ganti/hapus, TV 4K, dan fallback.
+- [x] 124 unit + 21 instrumented test, lint 0 error.
+
+Rincian ada di [DISPLAY_BACKGROUND.md](DISPLAY_BACKGROUND.md).

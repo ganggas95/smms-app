@@ -39,6 +39,7 @@ fun DomainError.toHttpStatus(): HttpStatusCode = when (this) {
     is DomainError.Validation -> HttpStatusCode.BadRequest
     is DomainError.Unauthorized -> HttpStatusCode.Unauthorized
     is DomainError.Forbidden -> HttpStatusCode.Forbidden
+    is DomainError.PayloadTooLarge -> HttpStatusCode.PayloadTooLarge
     is DomainError.NotFound -> HttpStatusCode.NotFound
     is DomainError.Duplicate -> HttpStatusCode.Conflict
     is DomainError.Conflict -> HttpStatusCode.Conflict

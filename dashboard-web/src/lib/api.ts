@@ -96,8 +96,54 @@ export function apiPatch<T>(path: string, body?: unknown): Promise<T> {
   return request<T>(path, { method: "PATCH", body });
 }
 
-export function apiDelete(path: string): Promise<void> {
-  return request<void>(path, { method: "DELETE" });
+export function apiDelete<T = void>(path: string): Promise<T> {
+  return request<T>(path, { method: "DELETE" });
+}
+
+export async function apiUpload<T>(path: string, file: File): Promise<T> {
+  const headers: Record<string, string> = { Accept: "application/json" };
+  if (csrfToken) headers["X-CSRF-Token"] = csrfToken;
+  const body = new FormData();
+  body.append("file", file, file.name);
+
+  let response: Response;
+  try {
+    response = await fetch(`/api/v1${path}`, {
+      method: "POST",
+      headers,
+      credentials: "same-origin",
+      body,
+    });
+  } catch {
+    throw new ApiError("Tidak dapat menghubungi server SMMS.", 0, "NETWORK_ERROR");
+  }
+
+  const raw = await response.text();
+  let payload: unknown = null;
+  if (raw) {
+    try {
+      payload = JSON.parse(raw) as unknown;
+    } catch {
+      payload = null;
+    }
+  }
+  if (!response.ok) {
+    if (response.status === 401) {
+      window.dispatchEvent(new Event("smms:unauthorized"));
+    }
+    const envelope = payload as { error?: { code?: string; message?: string; fields?: Record<string, string> } } | null;
+    throw new ApiError(
+      envelope?.error?.message ?? `Upload gagal (HTTP ${response.status}).`,
+      response.status,
+      envelope?.error?.code ?? "HTTP_ERROR",
+      envelope?.error?.fields,
+    );
+  }
+  const data = payload as T & { csrfToken?: unknown };
+  if (data && typeof data === "object" && typeof data.csrfToken === "string") {
+    csrfToken = data.csrfToken;
+  }
+  return payload as T;
 }
 
 export function errorMessage(error: unknown): string {

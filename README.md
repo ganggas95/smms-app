@@ -82,6 +82,10 @@ pertama, PIN tampil di layar TV dan dipakai di halaman `/setup`. Setelah itu log
 takmir. Halaman tersedia: Ringkasan, Masjid, Jadwal Shalat, Iqamah, Petugas, Penugasan, Jumat,
 Pengumuman, Tampilan TV, Sinkronisasi, Sistem & Audit, Backup, dan Akun.
 
+Latar belakang TV dapat diatur di halaman **Tampilan TV** (tema, warna solid, atau gambar)
+dengan peredup agar teks tetap terbaca. Detail ada di
+[docs/DISPLAY_BACKGROUND.md](docs/DISPLAY_BACKGROUND.md).
+
 Backup/restore masih berupa halaman status dan dikerjakan pada Phase 5.
 
 ## Struktur repo
@@ -130,8 +134,8 @@ pnpm --dir dashboard-web run build
 ```
 
 Test plan lengkap dan traceability ke ID QA ada di [docs/TEST_PLAN.md](docs/TEST_PLAN.md).
-Saat ini: 115 unit test JVM (termasuk auth/CSRF/CRUD/sync/display) dan 15 instrumented test
-(migrasi + repository + sync) lulus. Dashboard: `pnpm --dir dashboard-web run typecheck` dan
+Saat ini: 124 unit test JVM (termasuk auth/CSRF/CRUD/sync/display/background) dan 21 instrumented test
+(migrasi + repository + sync + background) lulus. Dashboard: `pnpm --dir dashboard-web run typecheck` dan
 `pnpm --dir dashboard-web run build`.
 
 ## Dokumentasi
@@ -146,3 +150,4 @@ Saat ini: 115 unit test JVM (termasuk auth/CSRF/CRUD/sync/display) dan 15 instru
 - [Laporan Phase 3 — TV Display](docs/PHASE_3_REPORT.md)
 - [Laporan Phase 4 — Dashboard Web](docs/PHASE_4_REPORT.md)
 - [Catatan API EQuran.id](docs/EQURAN_INTEGRATION.md)
+- [Panduan background TV](docs/DISPLAY_BACKGROUND.md)

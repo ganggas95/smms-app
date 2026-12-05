@@ -6,6 +6,8 @@ import com.alhikmah.smms.domain.model.AdminAccount
 import com.alhikmah.smms.domain.model.AdminSession
 import com.alhikmah.smms.domain.model.Announcement
 import com.alhikmah.smms.domain.model.AuditEntry
+import com.alhikmah.smms.domain.model.BackgroundMode
+import com.alhikmah.smms.domain.model.DisplayBackground
 import com.alhikmah.smms.domain.model.DisplayConfig
 import com.alhikmah.smms.domain.model.FridayAssignment
 import com.alhikmah.smms.domain.model.FridayService
@@ -21,6 +23,7 @@ import com.alhikmah.smms.domain.repository.AdminRepository
 import com.alhikmah.smms.domain.repository.AnnouncementRepository
 import com.alhikmah.smms.domain.repository.AssignmentRepository
 import com.alhikmah.smms.domain.repository.AuditRepository
+import com.alhikmah.smms.domain.repository.DisplayBackgroundRepository
 import com.alhikmah.smms.domain.repository.DisplayConfigRepository
 import com.alhikmah.smms.domain.repository.FridayRepository
 import com.alhikmah.smms.domain.repository.IqamahRepository
@@ -419,6 +422,61 @@ class FakeAnnouncementRepository(private val store: FakeStore, private val clock
     }
 }
 
+class FakeDisplayBackgroundRepository : DisplayBackgroundRepository {
+    private val state = kotlinx.coroutines.flow.MutableStateFlow(DisplayBackground())
+
+    override fun observe() = state
+
+    override suspend fun get(): DisplayBackground = state.value
+
+    override suspend fun update(
+        config: DisplayBackground,
+        adminId: String?,
+        ip: String?,
+    ): Outcome<DisplayBackground> {
+        if (!DisplayBackground.COLOR_PATTERN.matches(config.colorHex.uppercase())) {
+            return Outcome.Failure(DomainError.Validation("color", "Warna harus berformat #RRGGBB."))
+        }
+        if (config.dimPercent !in DisplayBackground.MIN_DIM..DisplayBackground.MAX_DIM) {
+            return Outcome.Failure(
+                DomainError.Validation("dimPercent", "Peredup harus antara 0 dan 80 persen."),
+            )
+        }
+        val current = state.value
+        if (config.mode == BackgroundMode.IMAGE && current.imagePath == null) {
+            return Outcome.Failure(
+                DomainError.Validation("image", "Unggah gambar terlebih dahulu."),
+            )
+        }
+        state.value = config.copy(
+            imageVersion = current.imageVersion,
+            imagePath = current.imagePath,
+        )
+        return Outcome.Success(state.value)
+    }
+
+    override suspend fun saveImage(
+        bytes: ByteArray,
+        adminId: String?,
+        ip: String?,
+    ): Outcome<DisplayBackground> {
+        state.value = state.value.copy(
+            mode = BackgroundMode.IMAGE,
+            imageVersion = (state.value.imageVersion ?: 0L) + 1L,
+            imagePath = "/tmp/fake-background.jpg",
+        )
+        return Outcome.Success(state.value)
+    }
+
+    override suspend fun deleteImage(
+        adminId: String?,
+        ip: String?,
+    ): Outcome<DisplayBackground> {
+        state.value = DisplayBackground()
+        return Outcome.Success(state.value)
+    }
+}
+
 class FakeDisplayConfigRepository(private val store: FakeStore) : DisplayConfigRepository {
     override fun observeAll(): Flow<List<DisplayConfig>> = flowOf(store.displayConfigs.sortedBy { it.order })
 
@@ -631,6 +689,7 @@ class TestFixture(
     val store = FakeStore()
     val hasher = PasswordHasher(cost = 4)
     val settings = FakeSettingsRepository(store)
+    val background = FakeDisplayBackgroundRepository()
     val adminRepository = FakeAdminRepository(store, clock)
     val sessionRepository = FakeSessionRepository(store)
     val auditRepository = FakeAuditRepository(store, clock)
@@ -673,6 +732,7 @@ class TestFixture(
         friday = fridayRepository,
         announcements = announcementRepository,
         display = displayConfigRepository,
+        background = background,
         settings = settings,
         sync = sync,
         admins = adminRepository,

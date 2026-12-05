@@ -20,6 +20,9 @@ sealed class DomainError(
 
     class Forbidden(message: String) : DomainError("FORBIDDEN", message)
 
+    class PayloadTooLarge(message: String) :
+        DomainError("PAYLOAD_TOO_LARGE", message)
+
     class RateLimited(val retryAfterSeconds: Long) :
         DomainError("RATE_LIMITED", "Terlalu banyak percobaan. Coba lagi nanti.")
 

@@ -99,8 +99,8 @@ Dijalankan dengan Chrome headless terhadap release APK di emulator TV:
 |---|---|
 | `pnpm --dir dashboard-web run typecheck` | Lulus |
 | `pnpm --dir dashboard-web run build` | Lulus; JS ~300 KB, CSS ~19 KB |
-| `:app:testDebugUnitTest` | **115 test, 0 failure** |
-| `:app:connectedDebugAndroidTest` | **15 test, 0 failure** |
+| `:app:testDebugUnitTest` | **124 test, 0 failure** |
+| `:app:connectedDebugAndroidTest` | **21 test, 0 failure** |
 | `:app:lintDebug` | Lulus — 25 warning, 0 error |
 | `:app:assembleDebug` | 41 MB |
 | `:app:assembleRelease` | 3,7 MB, R8 aktif |
@@ -129,3 +129,15 @@ berbeda tidak tertinggal di APK.
 - Restore tervalidasi dengan rollback.
 - CSV import/export.
 - Hardening sesi, rate limit, audit, soak test, dan pemulihan setelah reboot.
+
+## 8. Tambahan: background TV yang dapat diatur
+
+Fitur background global TV ditambahkan setelah dashboard: mode tema, warna solid, atau gambar
+unggahan dengan peredup. Detail kontrak dan batasannya ada di
+[DISPLAY_BACKGROUND.md](DISPLAY_BACKGROUND.md).
+
+- Endpoint: `GET/PUT /display/background`, `POST/DELETE /display/background/image`,
+  `GET /display/background/image`.
+- Penyimpanan file privat + versi, tanpa migrasi Room.
+- Dashboard `/display` memiliki preview, upload, hapus, dan pengaturan peredup.
+- Test bertambah menjadi 124 unit + 21 instrumented.

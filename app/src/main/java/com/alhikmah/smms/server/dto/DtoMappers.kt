@@ -3,6 +3,7 @@ package com.alhikmah.smms.server.dto
 import com.alhikmah.smms.domain.model.AdminAccount
 import com.alhikmah.smms.domain.model.Announcement
 import com.alhikmah.smms.domain.model.AuditEntry
+import com.alhikmah.smms.domain.model.DisplayBackground
 import com.alhikmah.smms.domain.model.DisplayConfig
 import com.alhikmah.smms.domain.model.FridayAssignment
 import com.alhikmah.smms.domain.model.FridayRole
@@ -229,4 +230,12 @@ fun AuditEntry.toDto(): AuditDto = AuditDto(
     changeSummary = changeSummary,
     ip = ip,
     createdAt = createdAt,
+)
+
+fun DisplayBackground.toDto(): DisplayBackgroundDto = DisplayBackgroundDto(
+    mode = mode.id,
+    color = colorHex,
+    dimPercent = dimPercent,
+    imageVersion = imageVersion,
+    imageUrl = imageVersion?.let { "/api/v1/display/background/image?v=$it" },
 )

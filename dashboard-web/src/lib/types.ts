@@ -225,3 +225,11 @@ export interface VersionInfo {
   version: string;
   buildType: string | null;
 }
+
+export interface DisplayBackground {
+  mode: string;
+  color: string;
+  dimPercent: number;
+  imageVersion: number | null;
+  imageUrl: string | null;
+}

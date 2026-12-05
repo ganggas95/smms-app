@@ -1,6 +1,6 @@
 # Rencana Pengembangan SMMS V1.1
 
-**Status:** Disetujui — Phase 0–4 selesai, menunggu review checkpoint Phase 5
+**Status:** Disetujui — Phase 0–4 selesai + background TV, menunggu review Phase 5
 **Acuan:** [SMMS_V1_1.md](SMMS_V1_1.md) (SRS, TDD, QA Test Specification)  
 **Baseline repo:** commit `725812f` (sample Leanback Android TV)  
 **Tanggal rencana:** 2026-12-05  
@@ -202,7 +202,7 @@ Base `/api/v1`.
 | Backup | `POST /backup`, `GET /backup/list`, `GET /backup/download/{name}`, `POST /backup/restore` |
 | Audit | `GET /audit-logs?page=&type=` |
 
-Kode error: `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `DUPLICATE`, `INACTIVE_OFFICER`, `RATE_LIMITED`, `SETUP_REQUIRED`, `RESTORE_IN_PROGRESS`, `PROVIDER_NOT_CONFIGURED`, `BACKUP_INVALID`, `UNSUPPORTED_SCHEMA_VERSION`, `INTERNAL_ERROR`, serta kode sync `PROVIDER_UNAVAILABLE`, `PROVIDER_DATA_UNAVAILABLE`, `PROVIDER_PROTOCOL_ERROR`, `INVALID_SYNC_DATA`, `TIMEZONE_MISMATCH`, `SYNC_NOT_CONFIGURED`, `SYNC_IN_PROGRESS`, `SOURCE_ACK_REQUIRED`, `CONFLICT_REQUIRES_CONFIRMATION`, `CANDIDATE_NOT_FOUND`.
+Kode error: `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `DUPLICATE`, `INACTIVE_OFFICER`, `RATE_LIMITED`, `SETUP_REQUIRED`, `RESTORE_IN_PROGRESS`, `PROVIDER_NOT_CONFIGURED`, `BACKUP_INVALID`, `UNSUPPORTED_SCHEMA_VERSION`, `INTERNAL_ERROR`, serta kode sync `PROVIDER_UNAVAILABLE`, `PROVIDER_DATA_UNAVAILABLE`, `PROVIDER_PROTOCOL_ERROR`, `INVALID_SYNC_DATA`, `TIMEZONE_MISMATCH`, `SYNC_NOT_CONFIGURED`, `SYNC_IN_PROGRESS`, `SOURCE_ACK_REQUIRED`, `CONFLICT_REQUIRES_CONFIRMATION`, `CANDIDATE_NOT_FOUND`, `PAYLOAD_TOO_LARGE`.
 
 ## 10. Dashboard web
 
@@ -375,3 +375,15 @@ Hasil lengkap ada di [PHASE_3_REPORT.md](PHASE_3_REPORT.md).
 Catatan: backup/restore dan CSV masuk Phase 5; halaman `/backup` masih status.
 
 Hasil lengkap ada di [PHASE_4_REPORT.md](PHASE_4_REPORT.md).
+
+## 23. Checklist background TV
+
+- [x] Mode tema, warna solid, dan gambar unggahan.
+- [x] Batas 8 MB, JPEG/PNG/WebP, EXIF, downscale, crop tengah, peredup.
+- [x] Penyimpanan privat berversi tanpa migrasi Room.
+- [x] API background + auth/CSRF + caching versi.
+- [x] Dashboard `/display` preview, upload, hapus, simpan.
+- [x] TV background layer + fallback tema.
+- [x] Test unit/instrumented/API; build debug/release/lint.
+
+Detail: [DISPLAY_BACKGROUND.md](DISPLAY_BACKGROUND.md).

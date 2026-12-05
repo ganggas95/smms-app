@@ -7,6 +7,7 @@ import com.alhikmah.smms.data.db.AppDatabase
 import com.alhikmah.smms.data.db.DatabaseGate
 import com.alhikmah.smms.data.repository.AuditWriter
 import com.alhikmah.smms.data.repository.DatabaseSeeder
+import com.alhikmah.smms.data.repository.DisplayBackgroundRepositoryImpl
 import com.alhikmah.smms.data.repository.RoomAdminRepository
 import com.alhikmah.smms.data.repository.RoomAnnouncementRepository
 import com.alhikmah.smms.data.repository.RoomAssignmentRepository
@@ -34,6 +35,7 @@ import com.alhikmah.smms.sync.provider.equran.EquranScheduleProvider
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.HttpTimeout
+import java.io.File
 import java.time.ZoneId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -82,6 +84,14 @@ class AppContainer(context: Context) {
     }
     val displayConfigRepository: RoomDisplayConfigRepository by lazy {
         RoomDisplayConfigRepository(database, clock, auditWriter)
+    }
+    val displayBackgroundRepository: DisplayBackgroundRepositoryImpl by lazy {
+        DisplayBackgroundRepositoryImpl(
+            database = database,
+            directory = File(appContext.filesDir, "display"),
+            clock = clock,
+            audit = auditWriter,
+        )
     }
     val settingsRepository: RoomSettingsRepository by lazy {
         RoomSettingsRepository(database, clock)
@@ -174,6 +184,7 @@ class AppContainer(context: Context) {
             friday = fridayRepository,
             announcements = announcementRepository,
             display = displayConfigRepository,
+            background = displayBackgroundRepository,
             settings = settingsRepository,
             sync = syncService,
             admins = adminRepository,

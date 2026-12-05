@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.alhikmah.smms.domain.display.PriorityThresholds
 import com.alhikmah.smms.domain.model.Announcement
+import com.alhikmah.smms.domain.model.DisplayBackground
 import com.alhikmah.smms.domain.model.DisplayConfig
 import com.alhikmah.smms.domain.model.FridayAssignment
 import com.alhikmah.smms.domain.model.FridayService
@@ -16,6 +17,7 @@ import com.alhikmah.smms.domain.model.OfficerAssignment
 import com.alhikmah.smms.domain.model.PrayerSchedule
 import com.alhikmah.smms.domain.repository.AnnouncementRepository
 import com.alhikmah.smms.domain.repository.AssignmentRepository
+import com.alhikmah.smms.domain.repository.DisplayBackgroundRepository
 import com.alhikmah.smms.domain.repository.DisplayConfigRepository
 import com.alhikmah.smms.domain.repository.FridayRepository
 import com.alhikmah.smms.domain.repository.IqamahRepository
@@ -36,6 +38,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -43,6 +46,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -55,11 +59,19 @@ class DisplayViewModel(
     private val friday: FridayRepository,
     private val announcements: AnnouncementRepository,
     private val displayConfigs: DisplayConfigRepository,
+    private val backgrounds: DisplayBackgroundRepository,
     private val settings: SettingsRepository,
     private val clock: AppClock,
 ) : ViewModel() {
     private val _frame = MutableStateFlow(DisplayFrame())
     val frame: StateFlow<DisplayFrame> = _frame.asStateFlow()
+
+    val background: StateFlow<DisplayBackground> = backgrounds.observe()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = DisplayBackground(),
+        )
 
     private val data = MutableStateFlow(DisplayData())
     private var thresholds = PriorityThresholds()
@@ -296,6 +308,7 @@ class DisplayViewModelFactory(
                 friday = container.fridayRepository,
                 announcements = container.announcementRepository,
                 displayConfigs = container.displayConfigRepository,
+                backgrounds = container.displayBackgroundRepository,
                 settings = container.settingsRepository,
                 clock = container.clock,
             ) as T

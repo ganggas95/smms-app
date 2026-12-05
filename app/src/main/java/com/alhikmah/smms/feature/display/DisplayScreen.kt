@@ -20,7 +20,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -33,6 +32,7 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.alhikmah.smms.domain.display.PriorityState
+import com.alhikmah.smms.domain.model.DisplayBackground
 import com.alhikmah.smms.domain.model.FridayRole
 import com.alhikmah.smms.domain.model.PrayerName
 import com.alhikmah.smms.domain.model.SlideType
@@ -50,8 +50,6 @@ private val DATE_FORMAT = DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", LOCAL
 private val TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm", LOCALE)
 private val SHORT_DATE_FORMAT = DateTimeFormatter.ofPattern("EEEE, d MMM", LOCALE)
 
-private val BG_TOP = Color(0xFF06131A)
-private val BG_BOTTOM = Color(0xFF0A1F2A)
 private val TEAL = Color(0xFF2DD4BF)
 private val AMBER = Color(0xFFFFD166)
 private val MUTED = Color(0xFF8FB3BC)
@@ -63,14 +61,12 @@ fun DisplayScreen(
     frame: DisplayFrame,
     network: NetworkState,
     modifier: Modifier = Modifier,
+    background: DisplayBackground = DisplayBackground(),
     setupPin: String? = null,
     overlayVisible: Boolean = false,
 ) {
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(BG_TOP, BG_BOTTOM))),
-    ) {
+    Box(modifier = modifier.fillMaxSize()) {
+        DisplayBackgroundLayer(background = background, modifier = Modifier.fillMaxSize())
         Column(
             modifier = Modifier
                 .fillMaxSize()

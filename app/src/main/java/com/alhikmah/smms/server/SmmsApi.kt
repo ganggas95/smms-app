@@ -4,6 +4,7 @@ import com.alhikmah.smms.domain.repository.AdminRepository
 import com.alhikmah.smms.domain.repository.AnnouncementRepository
 import com.alhikmah.smms.domain.repository.AssignmentRepository
 import com.alhikmah.smms.domain.repository.AuditRepository
+import com.alhikmah.smms.domain.repository.DisplayBackgroundRepository
 import com.alhikmah.smms.domain.repository.DisplayConfigRepository
 import com.alhikmah.smms.domain.repository.FridayRepository
 import com.alhikmah.smms.domain.repository.IqamahRepository
@@ -42,6 +43,7 @@ class SmmsApi(
     val friday: FridayRepository,
     val announcements: AnnouncementRepository,
     val display: DisplayConfigRepository,
+    val background: DisplayBackgroundRepository,
     val settings: SettingsRepository,
     val sync: SyncService,
     val admins: AdminRepository,

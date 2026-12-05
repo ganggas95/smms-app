@@ -46,9 +46,11 @@ class MainActivity : ComponentActivity() {
                     .collectAsStateWithLifecycle()
                 val setupPin by container.setupPinManager.pin.collectAsStateWithLifecycle()
                 val frame by displayViewModel.frame.collectAsStateWithLifecycle()
+                val background by displayViewModel.background.collectAsStateWithLifecycle()
                 DisplayScreen(
                     frame = frame,
                     network = network,
+                    background = background,
                     setupPin = setupPin,
                     overlayVisible = overlayVisible,
                 )

@@ -155,6 +155,25 @@ interface DisplayConfigRepository {
     ): Outcome<List<DisplayConfig>>
 }
 
+interface DisplayBackgroundRepository {
+    fun observe(): Flow<com.alhikmah.smms.domain.model.DisplayBackground>
+    suspend fun get(): com.alhikmah.smms.domain.model.DisplayBackground
+    suspend fun update(
+        config: com.alhikmah.smms.domain.model.DisplayBackground,
+        adminId: String? = null,
+        ip: String? = null,
+    ): Outcome<com.alhikmah.smms.domain.model.DisplayBackground>
+    suspend fun saveImage(
+        bytes: ByteArray,
+        adminId: String? = null,
+        ip: String? = null,
+    ): Outcome<com.alhikmah.smms.domain.model.DisplayBackground>
+    suspend fun deleteImage(
+        adminId: String? = null,
+        ip: String? = null,
+    ): Outcome<com.alhikmah.smms.domain.model.DisplayBackground>
+}
+
 interface SettingsRepository {
     suspend fun get(key: String): String?
     suspend fun put(key: String, value: String)

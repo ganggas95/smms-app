@@ -276,3 +276,19 @@ data class AuditPageDto(
     val limit: Int,
     val offset: Int,
 )
+
+@Serializable
+data class DisplayBackgroundDto(
+    val mode: String,
+    val color: String,
+    val dimPercent: Int,
+    val imageVersion: Long? = null,
+    val imageUrl: String? = null,
+)
+
+@Serializable
+data class DisplayBackgroundRequest(
+    val mode: String,
+    val color: String,
+    val dimPercent: Int,
+)
