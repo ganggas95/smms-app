@@ -9,6 +9,7 @@ import com.alhikmah.smms.domain.DomainError
 import com.alhikmah.smms.domain.Outcome
 import com.alhikmah.smms.domain.media.YouTubeUrlParser
 import com.alhikmah.smms.domain.model.AudioEvent
+import com.alhikmah.smms.domain.model.AudioPriorityEvent
 import com.alhikmah.smms.domain.model.InspirationCategory
 import com.alhikmah.smms.domain.model.InspirationItem
 import com.alhikmah.smms.domain.model.MediaAsset
@@ -136,6 +137,7 @@ class RoomMediaRepository(
 ) : MediaRepository {
     private val assetDao = database.mediaAssetDao()
     private val audioDao = database.audioEventDao()
+    private val priorityDao = database.audioPriorityEventDao()
     private val slideDao = database.mediaSlideDao()
 
     override fun observeAssets(): Flow<List<MediaAsset>> =
@@ -143,6 +145,9 @@ class RoomMediaRepository(
 
     override fun observeAudioEvents(): Flow<List<AudioEvent>> =
         audioDao.observeAll().map { rows -> rows.map { it.toDomain() } }
+
+    override fun observeAudioPriorityEvents(): Flow<List<AudioPriorityEvent>> =
+        priorityDao.observeAll().map { rows -> rows.map { it.toDomain() } }
 
     override fun observeMediaSlides(): Flow<List<MediaSlide>> =
         slideDao.observeAll().map { rows -> rows.map { it.toDomain() } }
@@ -154,6 +159,9 @@ class RoomMediaRepository(
         assetDao.getById(id)?.toDomain()
 
     override suspend fun getAudioEvents(): List<AudioEvent> = audioDao.getAll().map { it.toDomain() }
+
+    override suspend fun getAudioPriorityEvents(): List<AudioPriorityEvent> =
+        priorityDao.getAll().map { it.toDomain() }
 
     override suspend fun getMediaSlides(): List<MediaSlide> =
         slideDao.getAll().map { it.toDomain() }
@@ -212,7 +220,10 @@ class RoomMediaRepository(
     override suspend fun deleteAsset(id: String, adminId: String?, ip: String?): Outcome<Unit> = dbOutcome {
         database.withTransaction {
             val asset = assetDao.getById(id) ?: throw DomainError.NotFound("Media tidak ditemukan")
-            if (assetDao.countAudioReferences(id) > 0 || assetDao.countSlideReferences(id) > 0) {
+            if (assetDao.countAudioReferences(id) > 0 ||
+                assetDao.countAudioPriorityReferences(id) > 0 ||
+                assetDao.countSlideReferences(id) > 0
+            ) {
                 throw DomainError.Conflict("Media masih dipakai oleh event atau slide.")
             }
             assetDao.delete(id)
@@ -267,6 +278,47 @@ class RoomMediaRepository(
             )
         }
         audioDao.getAll().map { it.toDomain() }
+    }
+
+    override suspend fun replaceAudioPriorityEvents(
+        events: List<AudioPriorityEvent>,
+        adminId: String?,
+        ip: String?,
+    ): Outcome<List<AudioPriorityEvent>> = dbOutcome {
+        if (events.map { it.prayer }.distinct().size != events.size) {
+            throw DomainError.Validation("events", "Setiap shalat hanya boleh memiliki satu audio prioritas.")
+        }
+        val byPrayer = events.associateBy { it.prayer }
+        PrayerName.entries.forEach { prayer ->
+            if (!byPrayer.containsKey(prayer)) {
+                throw DomainError.Validation("events", "Audio prioritas untuk ${prayer.label} wajib ada.")
+            }
+        }
+        events.forEach { event ->
+            if (event.leadMinutes !in 1..60) {
+                throw DomainError.Validation("leadMinutes", "Offset harus 1–60 menit.")
+            }
+            if (event.enabled) {
+                val asset = event.assetId?.let { assetDao.getById(it) }
+                    ?: throw DomainError.Validation("assetId", "Pilih audio prioritas untuk ${event.prayer.label}.")
+                if (asset.kind != MediaKind.AUDIO.id) {
+                    throw DomainError.Validation("assetId", "Asset harus berupa audio.")
+                }
+            }
+        }
+        val now = clock.nowMillis()
+        database.withTransaction {
+            priorityDao.upsertAll(events.map { it.copy(updatedAt = now).toEntity() })
+            audit.record(
+                adminId = adminId,
+                action = "AUDIO_PRIORITY_UPDATE",
+                entityType = "audio_priority_event",
+                entityId = null,
+                summary = mapOf("enabled" to events.count { it.enabled }.toString()),
+                ip = ip,
+            )
+        }
+        priorityDao.getAll().map { it.toDomain() }
     }
 
     override suspend fun saveMediaSlide(

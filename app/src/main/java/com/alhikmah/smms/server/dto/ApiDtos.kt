@@ -397,6 +397,18 @@ data class AudioEventDto(
 data class AudioEventsDto(val events: List<AudioEventDto>)
 
 @Serializable
+data class AudioPriorityEventDto(
+    val prayer: String,
+    val assetId: String? = null,
+    val leadMinutes: Int = 15,
+    val loop: Boolean = false,
+    val enabled: Boolean = false,
+)
+
+@Serializable
+data class AudioPriorityEventsDto(val events: List<AudioPriorityEventDto>)
+
+@Serializable
 data class MediaSlideDto(
     val id: String,
     val title: String,

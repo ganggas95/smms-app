@@ -9,6 +9,7 @@ import com.alhikmah.smms.domain.model.AdminAccount
 import com.alhikmah.smms.domain.model.AdminSession
 import com.alhikmah.smms.domain.model.Announcement
 import com.alhikmah.smms.domain.model.AudioEvent
+import com.alhikmah.smms.domain.model.AudioPriorityEvent
 import com.alhikmah.smms.domain.model.InspirationItem
 import com.alhikmah.smms.domain.model.MediaAsset
 import com.alhikmah.smms.domain.model.MediaCategory
@@ -480,14 +481,17 @@ class FakeInspirationRepository : InspirationRepository {
 class FakeMediaRepository : MediaRepository {
     private val assets = kotlinx.coroutines.flow.MutableStateFlow<List<MediaAsset>>(emptyList())
     private val audio = kotlinx.coroutines.flow.MutableStateFlow<List<AudioEvent>>(emptyList())
+    private val priorityAudio = kotlinx.coroutines.flow.MutableStateFlow<List<AudioPriorityEvent>>(emptyList())
     private val slides = kotlinx.coroutines.flow.MutableStateFlow<List<MediaSlide>>(emptyList())
 
     override fun observeAssets() = assets
     override fun observeAudioEvents() = audio
+    override fun observeAudioPriorityEvents() = priorityAudio
     override fun observeMediaSlides() = slides
     override suspend fun getAssets() = assets.value
     override suspend fun getAsset(id: String) = assets.value.firstOrNull { it.id == id }
     override suspend fun getAudioEvents() = audio.value
+    override suspend fun getAudioPriorityEvents() = priorityAudio.value
     override suspend fun getMediaSlides() = slides.value
 
     override suspend fun createAsset(
@@ -517,7 +521,10 @@ class FakeMediaRepository : MediaRepository {
 
     override suspend fun deleteAsset(id: String, adminId: String?, ip: String?): Outcome<Unit> {
         if (assets.value.none { it.id == id }) return Outcome.Failure(DomainError.NotFound("Tidak ditemukan"))
-        if (audio.value.any { it.assetId == id } || slides.value.any { it.assetId == id }) {
+        if (audio.value.any { it.assetId == id } ||
+            priorityAudio.value.any { it.assetId == id } ||
+            slides.value.any { it.assetId == id }
+        ) {
             return Outcome.Failure(DomainError.Conflict("Media masih dipakai"))
         }
         assets.value = assets.value.filterNot { it.id == id }
@@ -539,6 +546,27 @@ class FakeMediaRepository : MediaRepository {
             return Outcome.Failure(DomainError.Validation("leadMinutes", "Offset harus 1–60 menit"))
         }
         audio.value = events
+        return Outcome.Success(events)
+    }
+
+    override suspend fun replaceAudioPriorityEvents(
+        events: List<AudioPriorityEvent>,
+        adminId: String?,
+        ip: String?,
+    ): Outcome<List<AudioPriorityEvent>> {
+        if (events.map { it.prayer }.distinct().size != events.size) {
+            return Outcome.Failure(DomainError.Validation("events", "Duplikat"))
+        }
+        if (events.map { it.prayer }.toSet() != PrayerName.entries.toSet()) {
+            return Outcome.Failure(DomainError.Validation("events", "Semua shalat wajib diisi"))
+        }
+        if (events.any { it.leadMinutes !in 1..60 }) {
+            return Outcome.Failure(DomainError.Validation("leadMinutes", "Offset harus 1–60 menit"))
+        }
+        if (events.any { it.enabled && it.assetId == null }) {
+            return Outcome.Failure(DomainError.Validation("assetId", "Pilih audio prioritas"))
+        }
+        priorityAudio.value = events
         return Outcome.Success(events)
     }
 

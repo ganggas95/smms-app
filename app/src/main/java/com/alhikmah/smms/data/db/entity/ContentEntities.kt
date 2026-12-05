@@ -63,6 +63,27 @@ data class AudioEventEntity(
 )
 
 @Entity(
+    tableName = "audio_priority_events",
+    foreignKeys = [
+        ForeignKey(
+            entity = MediaAssetEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["asset_id"],
+            onDelete = ForeignKey.RESTRICT,
+        ),
+    ],
+    indices = [Index(value = ["asset_id"])],
+)
+data class AudioPriorityEventEntity(
+    @PrimaryKey @ColumnInfo(name = "prayer_name") val prayerName: String,
+    @ColumnInfo(name = "asset_id") val assetId: String? = null,
+    @ColumnInfo(name = "lead_minutes") val leadMinutes: Int = 15,
+    val loop: Boolean = false,
+    val enabled: Boolean = false,
+    @ColumnInfo(name = "updated_at") val updatedAt: Long = 0L,
+)
+
+@Entity(
     tableName = "media_slides",
     foreignKeys = [
         ForeignKey(

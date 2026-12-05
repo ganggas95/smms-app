@@ -1,6 +1,7 @@
 package com.alhikmah.smms.domain.display
 
 import com.alhikmah.smms.domain.model.AudioEvent
+import com.alhikmah.smms.domain.model.AudioPriorityEvent
 import com.alhikmah.smms.domain.model.InspirationCategory
 import com.alhikmah.smms.domain.model.InspirationItem
 import com.alhikmah.smms.domain.model.MediaAsset
@@ -66,6 +67,109 @@ class ContentSelectorsTest {
 
         assertNull(AudioEventScheduler.resolve(now, zone, date, times, listOf(disabled), mapOf(asset.id to asset)))
         assertNull(AudioEventScheduler.resolve(now, zone, date, times, listOf(missing), emptyMap()))
+    }
+
+    @Test
+    fun `priority audio replaces a main cue that is already playing`() {
+        val azan = date.atTime(LocalTime.parse("04:45")).atZone(zone).toInstant()
+        val times = mapOf(PrayerName.SUBUH to LocalTime.parse("04:45"))
+        val quran = asset.copy(
+            id = "quran",
+            title = "Qur'an",
+            durationMs = 3_600_000,
+        )
+        val tarhim = asset.copy(
+            id = "tarhim",
+            title = "Tarhim",
+            durationMs = 300_000,
+        )
+        val main = AudioEvent(PrayerName.SUBUH, quran.id, 60, loop = true, enabled = true)
+        val priority = AudioPriorityEvent(PrayerName.SUBUH, tarhim.id, 15, loop = true, enabled = true)
+        val assets = mapOf(quran.id to quran, tarhim.id to tarhim)
+        val beforePriority = AudioEventScheduler.resolve(
+            azan.minusSeconds(20 * 60), zone, date, times, listOf(main), assets, listOf(priority),
+        )
+        val afterPriority = AudioEventScheduler.resolve(
+            azan.minusSeconds(10 * 60), zone, date, times, listOf(main), assets, listOf(priority),
+        )
+
+        assertEquals("Qur'an", beforePriority?.title)
+        assertEquals(false, beforePriority?.priority)
+        assertEquals("Tarhim", afterPriority?.title)
+        assertEquals(true, afterPriority?.priority)
+        assertTrue(afterPriority?.key?.contains(":PRIORITY:") == true)
+
+        val lateMain = AudioEvent(PrayerName.SUBUH, quran.id, 5, loop = true, enabled = true)
+        assertEquals("Tarhim", AudioEventScheduler.resolve(
+            azan.minusSeconds(15 * 60), zone, date, times, listOf(lateMain), assets, listOf(priority),
+        )?.title)
+        assertNull(AudioEventScheduler.resolve(
+            azan, zone, date, times, listOf(main), assets, listOf(priority),
+        ))
+    }
+
+    @Test
+    fun `priority audio falls back to main when disabled or missing`() {
+        val azan = date.atTime(LocalTime.parse("04:45")).atZone(zone).toInstant()
+        val times = mapOf(PrayerName.SUBUH to LocalTime.parse("04:45"))
+        val main = AudioEvent(PrayerName.SUBUH, asset.id, 60, loop = true, enabled = true)
+        val disabled = AudioPriorityEvent(PrayerName.SUBUH, asset.id, 15, enabled = false)
+        val missing = AudioPriorityEvent(PrayerName.SUBUH, "missing", 15, enabled = true)
+        val now = azan.minusSeconds(10 * 60)
+
+        assertEquals("Tarhim", AudioEventScheduler.resolve(
+            now, zone, date, times, listOf(main), mapOf(asset.id to asset), listOf(disabled),
+        )?.title)
+        assertEquals("Tarhim", AudioEventScheduler.resolve(
+            now, zone, date, times, listOf(main), mapOf(asset.id to asset), listOf(missing),
+        )?.title)
+    }
+
+    @Test
+    fun `non looping priority ends early and main resumes`() {
+        val azan = date.atTime(LocalTime.parse("04:45")).atZone(zone).toInstant()
+        val times = mapOf(PrayerName.SUBUH to LocalTime.parse("04:45"))
+        val main = AudioEvent(PrayerName.SUBUH, asset.id, 60, loop = true, enabled = true)
+        val shortAsset = asset.copy(id = "short", durationMs = 60_000)
+        val shortPriority = AudioPriorityEvent(
+            prayer = PrayerName.SUBUH,
+            assetId = shortAsset.id,
+            leadMinutes = 15,
+            loop = false,
+            enabled = true,
+        )
+        val assets = mapOf(asset.id to asset, shortAsset.id to shortAsset)
+        val priorityStart = azan.minusSeconds(15 * 60)
+        val during = AudioEventScheduler.resolve(
+            priorityStart.plusSeconds(30), zone, date, times, listOf(main), assets,
+            listOf(shortPriority),
+        )
+        val after = AudioEventScheduler.resolve(
+            priorityStart.plusSeconds(61), zone, date, times, listOf(main), assets,
+            listOf(shortPriority),
+        )
+
+        assertEquals(true, during?.priority)
+        assertEquals(false, after?.priority)
+    }
+
+    @Test
+    fun `priority and main use different cue keys for the same asset`() {
+        val azan = date.atTime(LocalTime.parse("04:45")).atZone(zone).toInstant()
+        val times = mapOf(PrayerName.SUBUH to LocalTime.parse("04:45"))
+        val main = AudioEvent(PrayerName.SUBUH, asset.id, 60, loop = true, enabled = true)
+        val priority = AudioPriorityEvent(PrayerName.SUBUH, asset.id, 15, loop = true, enabled = true)
+        val now = azan.minusSeconds(10 * 60)
+
+        val selected = AudioEventScheduler.resolve(
+            now, zone, date, times, listOf(main), mapOf(asset.id to asset), listOf(priority),
+        )
+        val mainOnly = AudioEventScheduler.resolve(
+            now, zone, date, times, listOf(main), mapOf(asset.id to asset), emptyList(),
+        )
+
+        assertTrue(selected?.key != mainOnly?.key)
+        assertTrue(selected?.key?.contains(":PRIORITY:") == true)
     }
 
     @Test

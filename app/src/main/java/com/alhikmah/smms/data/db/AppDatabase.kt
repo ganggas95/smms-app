@@ -8,6 +8,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.alhikmah.smms.data.db.dao.AdminDao
 import com.alhikmah.smms.data.db.dao.AnnouncementDao
 import com.alhikmah.smms.data.db.dao.AudioEventDao
+import com.alhikmah.smms.data.db.dao.AudioPriorityEventDao
 import com.alhikmah.smms.data.db.dao.AppSettingDao
 import com.alhikmah.smms.data.db.dao.AssignmentDao
 import com.alhikmah.smms.data.db.dao.AuditLogDao
@@ -26,6 +27,7 @@ import com.alhikmah.smms.data.db.entity.AdminEntity
 import com.alhikmah.smms.data.db.entity.AdminSessionEntity
 import com.alhikmah.smms.data.db.entity.AnnouncementEntity
 import com.alhikmah.smms.data.db.entity.AudioEventEntity
+import com.alhikmah.smms.data.db.entity.AudioPriorityEventEntity
 import com.alhikmah.smms.data.db.entity.AppSettingEntity
 import com.alhikmah.smms.data.db.entity.AuditLogEntity
 import com.alhikmah.smms.data.db.entity.DisplayConfigEntity
@@ -66,9 +68,10 @@ import com.alhikmah.smms.data.db.entity.SyncMonthCacheEntity
         InspirationEntity::class,
         MediaAssetEntity::class,
         AudioEventEntity::class,
+        AudioPriorityEventEntity::class,
         MediaSlideEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -88,6 +91,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun inspirationDao(): InspirationDao
     abstract fun mediaAssetDao(): MediaAssetDao
     abstract fun audioEventDao(): AudioEventDao
+    abstract fun audioPriorityEventDao(): AudioPriorityEventDao
     abstract fun mediaSlideDao(): MediaSlideDao
 
     companion object {

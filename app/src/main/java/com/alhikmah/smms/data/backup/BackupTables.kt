@@ -25,14 +25,16 @@ object BackupTables {
         "inspiration_items",
         "media_assets",
         "audio_events",
+        "audio_priority_events",
         "media_slides",
     )
 
-    const val SCHEMA_VERSION = 4
+    const val SCHEMA_VERSION = 5
     val CONTENT_TABLES: List<String> = listOf(
         "inspiration_items",
         "media_assets",
         "audio_events",
+        "audio_priority_events",
         "media_slides",
     )
 }

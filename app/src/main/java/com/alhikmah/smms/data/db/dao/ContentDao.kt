@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Query
 import androidx.room.Upsert
 import com.alhikmah.smms.data.db.entity.AudioEventEntity
+import com.alhikmah.smms.data.db.entity.AudioPriorityEventEntity
 import com.alhikmah.smms.data.db.entity.InspirationEntity
 import com.alhikmah.smms.data.db.entity.MediaAssetEntity
 import com.alhikmah.smms.data.db.entity.MediaSlideEntity
@@ -44,6 +45,9 @@ interface MediaAssetDao {
     @Query("SELECT COUNT(*) FROM media_slides WHERE asset_id = :id")
     suspend fun countSlideReferences(id: String): Int
 
+    @Query("SELECT COUNT(*) FROM audio_priority_events WHERE asset_id = :id")
+    suspend fun countAudioPriorityReferences(id: String): Int
+
     @Upsert
     suspend fun upsert(entity: MediaAssetEntity)
 
@@ -61,6 +65,18 @@ interface AudioEventDao {
 
     @Upsert
     suspend fun upsertAll(entities: List<AudioEventEntity>)
+}
+
+@Dao
+interface AudioPriorityEventDao {
+    @Query("SELECT * FROM audio_priority_events ORDER BY prayer_name")
+    fun observeAll(): Flow<List<AudioPriorityEventEntity>>
+
+    @Query("SELECT * FROM audio_priority_events ORDER BY prayer_name")
+    suspend fun getAll(): List<AudioPriorityEventEntity>
+
+    @Upsert
+    suspend fun upsertAll(entities: List<AudioPriorityEventEntity>)
 }
 
 @Dao

@@ -317,6 +317,12 @@ export interface AudioEvents {
   events: AudioEvent[];
 }
 
+export interface AudioPriorityEvent extends AudioEvent {}
+
+export interface AudioPriorityEvents {
+  events: AudioPriorityEvent[];
+}
+
 export interface MediaSlide {
   id: string;
   title: string;

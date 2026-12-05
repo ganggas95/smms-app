@@ -118,6 +118,28 @@ class ContentRoutesTest {
         val slides = client.get("/api/v1/media-slides")
         assertEquals(HttpStatusCode.OK, slides.status)
         assertTrue(slides.bodyAsText().contains("Sidang Isbat"))
+
+        val priority = client.put("/api/v1/audio-priority-events") {
+            header("X-CSRF-Token", csrf)
+            contentType(ContentType.Application.Json)
+            setBody(
+                """
+                {"events":[
+                  {"prayer":"SUBUH","assetId":"asset-1","leadMinutes":15,"loop":true,"enabled":true},
+                  {"prayer":"ZUHUR","assetId":null,"leadMinutes":15,"loop":false,"enabled":false},
+                  {"prayer":"ASAR","assetId":null,"leadMinutes":15,"loop":false,"enabled":false},
+                  {"prayer":"MAGRIB","assetId":null,"leadMinutes":15,"loop":false,"enabled":false},
+                  {"prayer":"ISYA","assetId":null,"leadMinutes":15,"loop":false,"enabled":false}
+                ]}
+                """.trimIndent(),
+            )
+        }
+        assertEquals(HttpStatusCode.OK, priority.status)
+        assertTrue(priority.bodyAsText().contains("SUBUH"))
+
+        val priorityList = client.get("/api/v1/audio-priority-events")
+        assertEquals(HttpStatusCode.OK, priorityList.status)
+        assertTrue(priorityList.bodyAsText().contains("SUBUH"))
     }
 
     @Test

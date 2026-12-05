@@ -203,10 +203,12 @@ interface InspirationRepository {
 interface MediaRepository {
     fun observeAssets(): Flow<List<com.alhikmah.smms.domain.model.MediaAsset>>
     fun observeAudioEvents(): Flow<List<com.alhikmah.smms.domain.model.AudioEvent>>
+    fun observeAudioPriorityEvents(): Flow<List<com.alhikmah.smms.domain.model.AudioPriorityEvent>>
     fun observeMediaSlides(): Flow<List<com.alhikmah.smms.domain.model.MediaSlide>>
     suspend fun getAssets(): List<com.alhikmah.smms.domain.model.MediaAsset>
     suspend fun getAsset(id: String): com.alhikmah.smms.domain.model.MediaAsset?
     suspend fun getAudioEvents(): List<com.alhikmah.smms.domain.model.AudioEvent>
+    suspend fun getAudioPriorityEvents(): List<com.alhikmah.smms.domain.model.AudioPriorityEvent>
     suspend fun getMediaSlides(): List<com.alhikmah.smms.domain.model.MediaSlide>
     suspend fun createAsset(
         kind: com.alhikmah.smms.domain.model.MediaKind,
@@ -227,6 +229,11 @@ interface MediaRepository {
         adminId: String? = null,
         ip: String? = null,
     ): Outcome<List<com.alhikmah.smms.domain.model.AudioEvent>>
+    suspend fun replaceAudioPriorityEvents(
+        events: List<com.alhikmah.smms.domain.model.AudioPriorityEvent>,
+        adminId: String? = null,
+        ip: String? = null,
+    ): Outcome<List<com.alhikmah.smms.domain.model.AudioPriorityEvent>>
     suspend fun saveMediaSlide(
         slide: com.alhikmah.smms.domain.model.MediaSlide,
         adminId: String? = null,

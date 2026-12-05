@@ -162,7 +162,31 @@ object DatabaseMigrations {
         }
     }
 
-    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+    val MIGRATION_4_5: Migration = object : Migration(4, 5) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `audio_priority_events` (
+                    `prayer_name` TEXT NOT NULL,
+                    `asset_id` TEXT,
+                    `lead_minutes` INTEGER NOT NULL,
+                    `loop` INTEGER NOT NULL,
+                    `enabled` INTEGER NOT NULL,
+                    `updated_at` INTEGER NOT NULL,
+                    PRIMARY KEY(`prayer_name`),
+                    FOREIGN KEY(`asset_id`) REFERENCES `media_assets`(`id`)
+                        ON UPDATE NO ACTION ON DELETE RESTRICT
+                )
+                """.trimIndent(),
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_audio_priority_events_asset_id` " +
+                    "ON `audio_priority_events` (`asset_id`)",
+            )
+        }
+    }
+
+    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
 
     private fun migrateMosques(db: SupportSQLiteDatabase) {
         db.execSQL(

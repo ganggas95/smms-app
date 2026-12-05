@@ -3,6 +3,7 @@ package com.alhikmah.smms.server.routes
 import com.alhikmah.smms.domain.DomainError
 import com.alhikmah.smms.domain.Outcome
 import com.alhikmah.smms.domain.model.AudioEvent
+import com.alhikmah.smms.domain.model.AudioPriorityEvent
 import com.alhikmah.smms.domain.model.InspirationItem
 import com.alhikmah.smms.domain.model.MediaCategory
 import com.alhikmah.smms.domain.model.MediaKind
@@ -14,6 +15,7 @@ import com.alhikmah.smms.server.authPrincipal
 import com.alhikmah.smms.server.clientIp
 import com.alhikmah.smms.server.dto.AudioEventDto
 import com.alhikmah.smms.server.dto.AudioEventsDto
+import com.alhikmah.smms.server.dto.AudioPriorityEventsDto
 import com.alhikmah.smms.server.dto.InspirationDto
 import com.alhikmah.smms.server.dto.InspirationListDto
 import com.alhikmah.smms.server.dto.InspirationRequest
@@ -279,6 +281,40 @@ fun Route.contentRoutes(api: SmmsApi) {
         ) {
             is Outcome.Failure -> call.respondError(outcome.error)
             is Outcome.Success -> call.respond(AudioEventsDto(outcome.value.map { it.toDto() }))
+        }
+    }
+
+    get("/audio-priority-events") {
+        val events = api.media.getAudioPriorityEvents().map { it.toDto() }
+        call.respond(AudioPriorityEventsDto(events))
+    }
+
+    put("/audio-priority-events") {
+        val body = call.receiveJson<AudioPriorityEventsDto>() ?: return@put
+        val events = body.events.mapNotNull { dto ->
+            com.alhikmah.smms.domain.model.PrayerName.fromId(dto.prayer)?.let { prayer ->
+                AudioPriorityEvent(
+                    prayer = prayer,
+                    assetId = dto.assetId,
+                    leadMinutes = dto.leadMinutes,
+                    loop = dto.loop,
+                    enabled = dto.enabled,
+                )
+            }
+        }
+        if (events.size != body.events.size) {
+            call.respondError(DomainError.Validation("prayer", "Nama shalat tidak dikenal"))
+            return@put
+        }
+        when (
+            val outcome = api.media.replaceAudioPriorityEvents(
+                events,
+                adminId = call.authPrincipal().admin.id,
+                ip = call.clientIp(),
+            )
+        ) {
+            is Outcome.Failure -> call.respondError(outcome.error)
+            is Outcome.Success -> call.respond(AudioPriorityEventsDto(outcome.value.map { it.toDto() }))
         }
     }
 

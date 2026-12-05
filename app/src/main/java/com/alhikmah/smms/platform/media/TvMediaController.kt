@@ -35,6 +35,9 @@ class TvMediaController(context: Context) {
 
     fun playAudio(cue: AudioCue) {
         if (audioKey == cue.key && audioPlayer.isPlaying) return
+        // Hard cut: a priority cue must replace the current cue immediately, not overlap it.
+        audioPlayer.stop()
+        audioPlayer.clearMediaItems()
         audioKey = cue.key
         audioPlayer.repeatMode = if (cue.loop) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
         audioPlayer.setMediaItem(MediaItem.fromUri(toUri(cue.source)))

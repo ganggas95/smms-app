@@ -5,6 +5,7 @@ import com.alhikmah.smms.data.db.AppDatabase
 import com.alhikmah.smms.data.db.DatabaseGate
 import com.alhikmah.smms.data.db.entity.AppSettingEntity
 import com.alhikmah.smms.data.db.entity.AudioEventEntity
+import com.alhikmah.smms.data.db.entity.AudioPriorityEventEntity
 import com.alhikmah.smms.data.db.entity.DisplayConfigEntity
 import com.alhikmah.smms.data.repository.AuditWriter
 import com.alhikmah.smms.data.repository.dbOutcome
@@ -477,6 +478,19 @@ class BackupServiceImpl(
                         prayerName = prayer.id,
                         leadMinutes = 15,
                         loop = false,
+                        enabled = false,
+                        updatedAt = clock.nowMillis(),
+                    )
+                },
+            )
+        }
+        if (database.audioPriorityEventDao().getAll().isEmpty()) {
+            database.audioPriorityEventDao().upsertAll(
+                com.alhikmah.smms.domain.model.PrayerName.entries.map { prayer ->
+                    AudioPriorityEventEntity(
+                        prayerName = prayer.id,
+                        leadMinutes = 15,
+                        loop = true,
                         enabled = false,
                         updatedAt = clock.nowMillis(),
                     )

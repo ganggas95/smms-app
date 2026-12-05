@@ -4,9 +4,9 @@ Aplikasi Android TV local-first untuk digital signage dan pengelolaan masjid. An
 host tunggal: display Compose for TV, embedded Ktor server, database Room/SQLite, dan dashboard web
 yang disajikan langsung dari APK. Fungsi inti tetap berjalan tanpa internet.
 
-**Status saat ini:** Phase 0–6 selesai (foundation, data core, server/auth, sync EQuran.id,
-TV display, dashboard web, backup/restore, CSV, running text, audio pra-shalat, dan
-video/live termasuk YouTube Embed). Lihat [docs/PHASE_6_REPORT.md](docs/PHASE_6_REPORT.md)
+**Status saat ini:** Phase 0–6 selesai, termasuk Phase 6.1 audio prioritas (foundation,
+data core, server/auth, sync EQuran.id, TV display, dashboard web, backup/restore, CSV,
+running text, audio pra-shalat, audio prioritas, dan video/live termasuk YouTube Embed). Lihat [docs/PHASE_6_REPORT.md](docs/PHASE_6_REPORT.md)
 dan [docs/SMMS_DEVELOPMENT_PLAN.md](docs/SMMS_DEVELOPMENT_PLAN.md).
 
 TV menampilkan jadwal harian, countdown, Hijriah, petugas, dua jadwal Jumat berikutnya, pengumuman,

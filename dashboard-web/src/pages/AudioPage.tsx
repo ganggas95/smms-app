@@ -1,7 +1,14 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { apiDelete, apiGet, apiPut, apiUploadForm, errorMessage } from "../lib/api";
 import { useAsyncData, useNotice } from "../lib/hooks";
-import type { AudioEvent, AudioEvents, MediaAsset, MediaAssetList } from "../lib/types";
+import type {
+  AudioEvent,
+  AudioEvents,
+  AudioPriorityEvent,
+  AudioPriorityEvents,
+  MediaAsset,
+  MediaAssetList,
+} from "../lib/types";
 import { PRAYERS, PRAYER_LABEL, formatDateTime } from "../lib/format";
 import { Badge, Button, Card, EmptyState, ErrorState, Field, Loading, Notice, PageHeader } from "../components/ui";
 
@@ -20,21 +27,32 @@ const EMPTY_EVENTS: AudioEvent[] = PRAYERS.map((prayer) => ({
   enabled: false,
 }));
 
+const EMPTY_PRIORITY_EVENTS: AudioPriorityEvent[] = PRAYERS.map((prayer) => ({
+  prayer,
+  assetId: null,
+  leadMinutes: 15,
+  loop: true,
+  enabled: false,
+}));
+
 interface AudioData {
   assets: MediaAsset[];
   events: AudioEvent[];
+  priorityEvents: AudioPriorityEvent[];
 }
 
 export function AudioPage() {
   const { notice, show, clear } = useNotice();
   const { data, error, loading, reload } = useAsyncData<AudioData>(async () => {
-    const [assets, events] = await Promise.all([
+    const [assets, events, priorityEvents] = await Promise.all([
       apiGet<MediaAssetList>("/media/assets?kind=AUDIO"),
       apiGet<AudioEvents>("/audio-events"),
+      apiGet<AudioPriorityEvents>("/audio-priority-events"),
     ]);
-    return { assets: assets.items, events: events.events };
+    return { assets: assets.items, events: events.events, priorityEvents: priorityEvents.events };
   }, []);
   const [events, setEvents] = useState<AudioEvent[]>(EMPTY_EVENTS);
+  const [priorityEvents, setPriorityEvents] = useState<AudioPriorityEvent[]>(EMPTY_PRIORITY_EVENTS);
   const [file, setFile] = useState<File | null>(null);
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState("QURAN");
@@ -49,10 +67,21 @@ export function AudioPage() {
       loop: false,
       enabled: false,
     }));
+    setPriorityEvents(PRAYERS.map((prayer) => data.priorityEvents.find((event) => event.prayer === prayer) ?? {
+      prayer,
+      assetId: null,
+      leadMinutes: 15,
+      loop: true,
+      enabled: false,
+    }));
   }, [data]);
 
   function update(prayer: string, patch: Partial<AudioEvent>) {
     setEvents((current) => current.map((event) => event.prayer === prayer ? { ...event, ...patch } : event));
+  }
+
+  function updatePriority(prayer: string, patch: Partial<AudioPriorityEvent>) {
+    setPriorityEvents((current) => current.map((event) => event.prayer === prayer ? { ...event, ...patch } : event));
   }
 
   async function upload(event: FormEvent<HTMLFormElement>) {
@@ -97,6 +126,23 @@ export function AudioPage() {
     }
   }
 
+  async function savePriorityEvents() {
+    if (priorityEvents.some((event) => event.enabled && !event.assetId)) {
+      show("error", "Pilih audio untuk setiap prioritas yang aktif.");
+      return;
+    }
+    setBusy("priority");
+    try {
+      await apiPut<AudioPriorityEvents>("/audio-priority-events", { events: priorityEvents });
+      show("success", "Audio prioritas disimpan.");
+      reload();
+    } catch (cause) {
+      show("error", errorMessage(cause));
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function removeAsset(asset: MediaAsset) {
     if (!window.confirm(`Hapus audio "${asset.title}"?`)) return;
     setBusy(asset.id);
@@ -118,7 +164,7 @@ export function AudioPage() {
     <div className="page-stack">
       <PageHeader
         title="Audio Sebelum Shalat"
-        description="Putar Qur'an, tilawah, tarhim, atau sholawat secara otomatis sebelum azan."
+        description="Atur audio utama dan audio prioritas. Audio prioritas langsung menggantikan audio utama saat waktunya tiba."
       />
       <Notice notice={notice} onClose={clear} />
 
@@ -142,7 +188,7 @@ export function AudioPage() {
           </form>
         </Card>
 
-        <Card title="Aturan putar" description="Satu audio per waktu shalat. Audio berhenti tepat saat azan.">
+        <Card title="Audio utama" description="Satu audio utama per waktu shalat. Audio berhenti tepat saat azan.">
           <div className="audio-event-list">
             {events.map((event) => (
               <div className="audio-event-row" key={event.prayer}>
@@ -175,6 +221,44 @@ export function AudioPage() {
         </Card>
       </div>
 
+      <Card
+        title="Audio prioritas"
+        description="Jika aktif dan waktunya tiba, audio ini langsung menggantikan audio utama. Cocok untuk Tarhim."
+      >
+        <div className="audio-event-list">
+          {priorityEvents.map((event) => (
+            <div className="audio-event-row priority-audio-row" key={event.prayer}>
+              <div>
+                <div className="inline-group">
+                  <strong>{PRAYER_LABEL[event.prayer]}</strong>
+                  <Badge tone="amber">PRIORITAS</Badge>
+                </div>
+                <label className="checkbox-row">
+                  <input type="checkbox" checked={event.enabled} onChange={(input) => updatePriority(event.prayer, { enabled: input.target.checked })} />
+                  <span>Aktifkan prioritas</span>
+                </label>
+              </div>
+              <select className="input" value={event.assetId ?? ""} onChange={(input) => updatePriority(event.prayer, { assetId: input.target.value || null })}>
+                <option value="">— Pilih audio prioritas —</option>
+                {data.assets.map((asset) => <option key={asset.id} value={asset.id}>{asset.title} · {asset.category ?? ""}</option>)}
+              </select>
+              <label className="field inline-field">
+                <span className="field-label">Mulai</span>
+                <input className="input mini-input" type="number" min={1} max={60} value={event.leadMinutes} onChange={(input) => updatePriority(event.prayer, { leadMinutes: Number(input.target.value) })} />
+                <span className="muted small">menit sebelum azan</span>
+              </label>
+              <label className="checkbox-row">
+                <input type="checkbox" checked={event.loop} onChange={(input) => updatePriority(event.prayer, { loop: input.target.checked })} />
+                <span>Ulangi sampai azan</span>
+              </label>
+            </div>
+          ))}
+        </div>
+        <div className="form-actions">
+          <Button onClick={savePriorityEvents} disabled={busy !== null}>{busy === "priority" ? "Menyimpan..." : "Simpan audio prioritas"}</Button>
+        </div>
+      </Card>
+
       <Card title="Daftar audio" description={`${data.assets.length} file tersimpan.`}>
         {data.assets.length === 0 ? (
           <EmptyState title="Belum ada audio" description="Unggah file audio untuk mulai mengatur audio sebelum shalat." />
@@ -185,6 +269,7 @@ export function AudioPage() {
                 <div>
                   <div className="inline-group">
                     <Badge tone="teal">{asset.category ?? "AUDIO"}</Badge>
+                    {priorityEvents.some((event) => event.enabled && event.assetId === asset.id) ? <Badge tone="amber">PRIORITAS</Badge> : null}
                     <strong>{asset.title}</strong>
                   </div>
                   <span className="muted small">{formatDateTime(asset.createdAt)} · {(asset.sizeBytes / (1024 * 1024)).toFixed(1)} MB</span>

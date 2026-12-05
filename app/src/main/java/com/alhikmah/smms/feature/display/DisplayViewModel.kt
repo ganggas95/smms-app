@@ -8,6 +8,7 @@ import com.alhikmah.smms.domain.display.FridayDisplaySelector
 import com.alhikmah.smms.domain.display.PriorityThresholds
 import com.alhikmah.smms.domain.model.Announcement
 import com.alhikmah.smms.domain.model.AudioEvent
+import com.alhikmah.smms.domain.model.AudioPriorityEvent
 import com.alhikmah.smms.domain.model.DisplayBackground
 import com.alhikmah.smms.domain.model.DisplayConfig
 import com.alhikmah.smms.domain.model.FridayAssignment
@@ -167,8 +168,9 @@ class DisplayViewModel(
         mediaRepository.observeAssets(),
         mediaRepository.observeMediaSlides(),
         mediaRepository.observeAudioEvents(),
-    ) { allInspirations, allAssets, allSlides, allAudioEvents ->
-        ContentData(allInspirations, allAssets, allSlides, allAudioEvents)
+        mediaRepository.observeAudioPriorityEvents(),
+    ) { allInspirations, allAssets, allSlides, allAudioEvents, allPriorityAudio ->
+        ContentData(allInspirations, allAssets, allSlides, allAudioEvents, allPriorityAudio)
     }
 
     private val dataFlow: Flow<DisplayData> = combine(baseDataFlow, contentFlow) { base, content ->
@@ -177,6 +179,7 @@ class DisplayViewModel(
             assets = content.assets,
             mediaSlides = content.mediaSlides,
             audioEvents = content.audioEvents,
+            audioPriorityEvents = content.audioPriorityEvents,
         )
     }
 
@@ -222,6 +225,7 @@ class DisplayViewModel(
             prayerTimes = prayerTimes,
             events = snapshot.audioEvents,
             assets = assets,
+            priorityEvents = snapshot.audioPriorityEvents,
         )
         val hijri = profile?.let { HijriDateProvider.format(today, it.hijriOffsetDays) }
 
@@ -330,6 +334,7 @@ class DisplayViewModel(
         val assets: List<MediaAsset> = emptyList(),
         val mediaSlides: List<MediaSlide> = emptyList(),
         val audioEvents: List<AudioEvent> = emptyList(),
+        val audioPriorityEvents: List<AudioPriorityEvent> = emptyList(),
     )
 
     private data class DisplayData(
@@ -340,6 +345,7 @@ class DisplayViewModel(
         val assets: List<MediaAsset> = emptyList(),
         val mediaSlides: List<MediaSlide> = emptyList(),
         val audioEvents: List<AudioEvent> = emptyList(),
+        val audioPriorityEvents: List<AudioPriorityEvent> = emptyList(),
     )
 }
 

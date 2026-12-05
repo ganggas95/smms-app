@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import com.alhikmah.smms.data.db.AppDatabase
 import com.alhikmah.smms.data.db.entity.AppSettingEntity
 import com.alhikmah.smms.data.db.entity.AudioEventEntity
+import com.alhikmah.smms.data.db.entity.AudioPriorityEventEntity
 import com.alhikmah.smms.data.db.entity.DisplayConfigEntity
 import com.alhikmah.smms.data.db.entity.IqamahRuleEntity
 import com.alhikmah.smms.data.db.entity.MosqueEntity
@@ -49,6 +50,19 @@ class DatabaseSeeder(
                             prayerName = prayer.id,
                             leadMinutes = 15,
                             loop = false,
+                            enabled = false,
+                            updatedAt = now,
+                        )
+                    },
+                )
+            }
+            if (database.audioPriorityEventDao().getAll().isEmpty()) {
+                database.audioPriorityEventDao().upsertAll(
+                    PrayerName.entries.map { prayer ->
+                        AudioPriorityEventEntity(
+                            prayerName = prayer.id,
+                            leadMinutes = 15,
+                            loop = true,
                             enabled = false,
                             updatedAt = now,
                         )

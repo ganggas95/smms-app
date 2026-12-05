@@ -1,10 +1,12 @@
 package com.alhikmah.smms.data.db
 
 import com.alhikmah.smms.data.db.entity.AudioEventEntity
+import com.alhikmah.smms.data.db.entity.AudioPriorityEventEntity
 import com.alhikmah.smms.data.db.entity.InspirationEntity
 import com.alhikmah.smms.data.db.entity.MediaAssetEntity
 import com.alhikmah.smms.data.db.entity.MediaSlideEntity
 import com.alhikmah.smms.domain.model.AudioEvent
+import com.alhikmah.smms.domain.model.AudioPriorityEvent
 import com.alhikmah.smms.domain.model.InspirationCategory
 import com.alhikmah.smms.domain.model.InspirationItem
 import com.alhikmah.smms.domain.model.MediaAsset
@@ -79,6 +81,24 @@ fun AudioEventEntity.toDomain(): AudioEvent = AudioEvent(
 )
 
 fun AudioEvent.toEntity(): AudioEventEntity = AudioEventEntity(
+    prayerName = prayer.id,
+    assetId = assetId,
+    leadMinutes = leadMinutes,
+    loop = loop,
+    enabled = enabled,
+    updatedAt = updatedAt,
+)
+
+fun AudioPriorityEventEntity.toDomain(): AudioPriorityEvent = AudioPriorityEvent(
+    prayer = PrayerName.fromId(prayerName) ?: PrayerName.SUBUH,
+    assetId = assetId,
+    leadMinutes = leadMinutes,
+    loop = loop,
+    enabled = enabled,
+    updatedAt = updatedAt,
+)
+
+fun AudioPriorityEvent.toEntity(): AudioPriorityEventEntity = AudioPriorityEventEntity(
     prayerName = prayer.id,
     assetId = assetId,
     leadMinutes = leadMinutes,

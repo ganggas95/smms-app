@@ -537,3 +537,8 @@ select.input { appearance: auto; }
   .audio-event-row { grid-template-columns: 1fr; }
   .audio-asset { flex-direction: column; }
 }
+
+.priority-audio-row {
+  border-color: rgba(255, 209, 102, 0.35);
+  background: linear-gradient(180deg, rgba(255, 209, 102, 0.05), rgba(4, 16, 23, 0.3));
+}

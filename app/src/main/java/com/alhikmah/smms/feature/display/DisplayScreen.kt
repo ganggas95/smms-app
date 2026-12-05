@@ -732,7 +732,8 @@ private fun Footer(frame: DisplayFrame, network: NetworkState, setupPin: String?
             )
             frame.audioCue?.let { cue ->
                 Text(
-                    text = "Audio: ${cue.title} · menuju ${cue.prayer.label}",
+                    text = (if (cue.priority) "Audio prioritas: " else "Audio: ") +
+                        "${cue.title} · menuju ${cue.prayer.label}",
                     style = MaterialTheme.typography.bodySmall,
                     color = TEAL,
                 )

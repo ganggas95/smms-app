@@ -3,6 +3,7 @@ package com.alhikmah.smms.server.dto
 import com.alhikmah.smms.domain.model.AdminAccount
 import com.alhikmah.smms.domain.model.Announcement
 import com.alhikmah.smms.domain.model.AudioEvent
+import com.alhikmah.smms.domain.model.AudioPriorityEvent
 import com.alhikmah.smms.domain.model.InspirationItem
 import com.alhikmah.smms.domain.model.MediaAsset
 import com.alhikmah.smms.domain.model.MediaSlide
@@ -283,6 +284,14 @@ fun MediaAsset.toDto(): MediaAssetDto = MediaAssetDto(
     sizeBytes = sizeBytes,
     durationMs = durationMs,
     createdAt = createdAt,
+)
+
+fun AudioPriorityEvent.toDto(): AudioPriorityEventDto = AudioPriorityEventDto(
+    prayer = prayer.id,
+    assetId = assetId,
+    leadMinutes = leadMinutes,
+    loop = loop,
+    enabled = enabled,
 )
 
 fun AudioEvent.toDto(): AudioEventDto = AudioEventDto(

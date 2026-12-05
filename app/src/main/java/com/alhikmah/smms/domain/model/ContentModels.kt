@@ -95,6 +95,15 @@ data class AudioEvent(
     val updatedAt: Long = 0L,
 )
 
+data class AudioPriorityEvent(
+    val prayer: PrayerName,
+    val assetId: String? = null,
+    val leadMinutes: Int = 15,
+    val loop: Boolean = false,
+    val enabled: Boolean = false,
+    val updatedAt: Long = 0L,
+)
+
 data class MediaSlide(
     val id: String,
     val title: String,
