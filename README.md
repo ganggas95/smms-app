@@ -8,7 +8,7 @@ yang disajikan langsung dari APK. Fungsi inti tetap berjalan tanpa internet.
 TV display, dashboard web, backup/restore, CSV). Lihat [docs/PHASE_5_REPORT.md](docs/PHASE_5_REPORT.md)
 dan [docs/SMMS_DEVELOPMENT_PLAN.md](docs/SMMS_DEVELOPMENT_PLAN.md).
 
-TV menampilkan jadwal harian, countdown, Hijriah, petugas, jadwal Jumat berikutnya, pengumuman,
+TV menampilkan jadwal harian, countdown, Hijriah, petugas, dua jadwal Jumat berikutnya, pengumuman,
 rotasi slide, priority azan/iqamah, dan overlay QR/status dari remote. Dashboard takmir berjalan dari TV yang
 sama untuk mengelola jadwal, petugas, pengumuman, tampilan, dan sinkronisasi.
 

@@ -165,7 +165,7 @@ Detail konvensi:
 - Countdown dari `eventInstant - now`, tick 500 ms, tanpa decrement counter; target lewat → event berikutnya.
 - Hijriah: `IslamicCalendar` Umm al-Qura + offset; fallback `HijrahDate`; dihilangkan bila tidak tersedia.
 - `ClockMonitor`: deteksi pergeseran jam > 5 detik → peringatan visual, tanpa koreksi senyap.
-- Jadwal Jumat berikutnya tampil sebagai slide rotasi setiap hari; petugas kosong → "Belum ditentukan".
+- Dua jadwal Jumat berikutnya tampil sebagai slide rotasi setiap hari; petugas kosong → "Belum ditentukan".
 - Overlay TV (remote OK/Info): URL, QR, status server/jaringan, port, peringatan jam, PIN setup.
 
 ## 8. Server dan keamanan

@@ -7,6 +7,9 @@ import com.alhikmah.smms.domain.model.FridayService
  * rotation on any day; the date is rendered explicitly by the TV slide.
  */
 object FridayDisplaySelector {
-    fun next(services: List<FridayService>): FridayService? =
-        services.minWithOrNull(compareBy<FridayService> { it.date }.thenBy { it.id })
+    fun upcoming(services: List<FridayService>, limit: Int = 2): List<FridayService> =
+        services.sortedWith(compareBy<FridayService> { it.date }.thenBy { it.id })
+            .take(limit.coerceAtLeast(0))
+
+    fun next(services: List<FridayService>): FridayService? = upcoming(services, 1).firstOrNull()
 }

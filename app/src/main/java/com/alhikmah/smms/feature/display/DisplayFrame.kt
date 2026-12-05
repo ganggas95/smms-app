@@ -66,14 +66,16 @@ data class DisplayFrame(
     val priority: PriorityMoment = PriorityMoment(PriorityState.NORMAL_ROTATION),
     val currentSlide: SlideType = SlideType.PRAYER,
     val officerRows: List<OfficerRow> = emptyList(),
-    val friday: FridayDisplay? = null,
+    val fridays: List<FridayDisplay> = emptyList(),
     val announcements: List<AnnouncementDisplay> = emptyList(),
     val missingPrayers: Set<PrayerName> = emptySet(),
     val hasData: Boolean = false,
     val attribution: String? = null,
     val planSignature: String = "",
     val clockWarning: Boolean = false,
-)
+) {
+    val friday: FridayDisplay? get() = fridays.firstOrNull()
+}
 
 /**
  * Pure mapping from stored data to the TV frame. Timers/rotation state stay in the ViewModel.
@@ -90,8 +92,8 @@ object DisplayFrameBuilder {
         overrides: List<IqamahOverride>,
         assignments: List<OfficerAssignment>,
         officers: List<Officer>,
-        fridayService: FridayService?,
-        fridayAssignments: List<FridayAssignment>,
+        fridayServices: List<FridayService>,
+        fridayAssignments: Map<String, List<FridayAssignment>>,
         announcements: List<Announcement>,
         configs: List<DisplayConfig>,
         thresholds: PriorityThresholds,
@@ -130,19 +132,20 @@ object DisplayFrameBuilder {
             )
         }
 
-        val friday = fridayService?.let { service ->
+        val fridays = fridayServices.map { service ->
+            val serviceAssignments = fridayAssignments[service.id].orEmpty()
             FridayDisplay(
                 date = service.date,
                 topic = service.khutbahTopic,
                 roles = FridayRole.entries.associateWith { role ->
-                    fridayAssignments.firstOrNull { it.role == role }?.let { officerNames[it.officerId] }
+                    serviceAssignments.firstOrNull { it.role == role }?.let { officerNames[it.officerId] }
                 },
             )
         }
 
         val availability = SlideAvailability(
             hasOfficers = assignments.any { it.imamId != null || it.muazinId != null },
-            hasFriday = friday != null,
+            hasFriday = fridays.isNotEmpty(),
             hasAnnouncements = activeAnnouncements.isNotEmpty(),
         )
         val plan: SlidePlan = RotationEngine.plan(
@@ -181,7 +184,7 @@ object DisplayFrameBuilder {
             priority = priority,
             currentSlide = currentSlide,
             officerRows = officerRows,
-            friday = friday,
+            fridays = fridays,
             announcements = activeAnnouncements.map { AnnouncementDisplay(it.title, it.content) },
             missingPrayers = timeline.missing,
             hasData = todaySchedules.isNotEmpty(),

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -308,53 +309,90 @@ private fun OfficerName(name: String?, modifier: Modifier) {
 
 @Composable
 private fun FridaySlide(frame: DisplayFrame) {
-    val friday = frame.friday
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(CARD, RoundedCornerShape(28.dp))
-            .padding(34.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+            .padding(horizontal = 28.dp, vertical = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         SlideTitle("INFORMASI JUMAT")
-        if (friday == null) {
+        if (frame.fridays.isEmpty()) {
             Text("Belum ada jadwal Jumat.", style = MaterialTheme.typography.headlineSmall, color = MUTED)
             return@Column
         }
+        Row(
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            frame.fridays.take(2).forEachIndexed { index, friday ->
+                FridayCard(
+                    friday = friday,
+                    label = if (index == 0) "JUMAT TERDEKAT" else "JUMAT BERIKUTNYA",
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FridayCard(friday: FridayDisplay, label: String, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .background(Color(0x88061A24), RoundedCornerShape(18.dp))
+            .padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp),
+    ) {
+        Text(label, style = MaterialTheme.typography.labelLarge, color = TEAL)
         Text(
             text = friday.date.format(DATE_FORMAT),
-            style = MaterialTheme.typography.headlineMedium,
+            style = MaterialTheme.typography.headlineSmall,
             color = AMBER,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
         friday.topic?.takeIf { it.isNotBlank() }?.let {
             Text(
                 text = "Tema: $it",
-                style = MaterialTheme.typography.headlineSmall,
+                style = MaterialTheme.typography.bodyLarge,
                 color = Color.White,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            FridayRole.entries.forEach { role ->
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .background(Color(0x66061A24), RoundedCornerShape(16.dp))
-                        .padding(18.dp),
+        Spacer(Modifier.weight(1f))
+        val roles = FridayRole.entries
+        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            roles.chunked(2).forEach { row ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
                 ) {
-                    Text(role.label, style = MaterialTheme.typography.bodySmall, color = MUTED)
-                    Text(
-                        text = friday.roles[role] ?: "Belum ditentukan",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = if (friday.roles[role] != null) Color.White else AMBER,
-                    )
+                    row.forEach { role ->
+                        FridayRoleCell(role = role, name = friday.roles[role], modifier = Modifier.weight(1f))
+                    }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun FridayRoleCell(role: FridayRole, name: String?, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .background(Color(0x66061A24), RoundedCornerShape(10.dp))
+            .padding(horizontal = 10.dp, vertical = 7.dp),
+    ) {
+        Text(role.label, style = MaterialTheme.typography.bodySmall, color = MUTED)
+        Text(
+            text = name ?: "Belum ditentukan",
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (name != null) Color.White else AMBER,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

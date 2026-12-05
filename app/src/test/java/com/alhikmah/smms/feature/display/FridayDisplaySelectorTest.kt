@@ -18,6 +18,7 @@ class FridayDisplaySelectorTest {
 
         assertEquals(nextFriday, selected)
         assertEquals(saturday.plusDays(6), selected?.date)
+        assertEquals(listOf(nextFriday, laterFriday), FridayDisplaySelector.upcoming(listOf(laterFriday, nextFriday)))
     }
 
     @Test

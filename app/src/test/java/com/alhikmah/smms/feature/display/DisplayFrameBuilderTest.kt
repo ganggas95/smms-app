@@ -144,6 +144,7 @@ class DisplayFrameBuilderTest {
             announcements = announcements,
         )
 
+        assertEquals(1, frame.fridays.size)
         assertEquals("Sabar", frame.friday?.topic)
         assertEquals("Ustaz Ahmad", frame.friday?.roles?.get(FridayRole.KHATIB))
         assertEquals(listOf("Aktif"), frame.announcements.map { it.title })
@@ -176,8 +177,8 @@ class DisplayFrameBuilderTest {
         overrides = emptyList(),
         assignments = assignments,
         officers = officers,
-        fridayService = friday,
-        fridayAssignments = fridayAssignments,
+        fridayServices = listOfNotNull(friday),
+        fridayAssignments = if (friday == null) emptyMap() else mapOf(friday.id to fridayAssignments),
         announcements = announcements,
         configs = configs,
         thresholds = com.alhikmah.smms.domain.display.PriorityThresholds(),

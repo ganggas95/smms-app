@@ -14,7 +14,7 @@
 - Layar TV lengkap:
   - Prayer Dashboard: jam, tanggal, Hijriah, lima waktu, shalat berikutnya, countdown.
   - Petugas: imam/muazin hari ini, "Belum ditentukan" bila kosong.
-  - Jumat: khatib/imam/muazin/bilal, tema, dan tanggal **jadwal Jumat berikutnya**; slide berputar setiap hari, bukan hanya hari Jumat.
+  - Jumat: dua jadwal Jumat berikutnya (terdekat dan setelahnya), lengkap dengan khatib/imam/muazin/bilal; slide berputar setiap hari, bukan hanya hari Jumat.
   - Pengumuman: maksimal 3 pengumuman aktif, prioritas dan periode tayang.
   - Priority overlay: PRE_AZAN, AZAN_TIME, PRE_IQAMAH, IQAMAH_TIME, RECOVERY.
   - Status overlay remote (OK/Info): QR dashboard, URL, IP, port, status jaringan, PIN setup.
@@ -70,7 +70,7 @@ Status/QR overlay dari remote:
 
 Informasi Jumat (service uji sementara, dihapus setelah verifikasi):
 
-![Friday slide](assets/phase3-friday-next.png)
+![Friday slide](assets/phase3-friday-two.png)
 
 Layout 1080p:
 
@@ -125,7 +125,7 @@ DSP traceability:
   sudah diuji unit dan screenshot manual tersedia.
 - Deteksi kepercayaan waktu hanya mendeteksi lompatan jam, bukan verifikasi NTP.
 - `screen blanking`/pixel shift belum diimplementasikan (default layar tetap menyala).
-- Friday slide menampilkan jadwal Jumat berikutnya setiap hari; belum ada daftar beberapa Jumat sekaligus.
+- Friday slide menampilkan dua jadwal Jumat berikutnya; belum ada daftar lebih dari dua.
 - Pengumuman panjang dipotong maksimal 3 baris; maksimal 3 pengumuman tampil.
 - Release APK workspace masih unsigned; verifikasi memakai salinan yang di-sign debug.
 - Lint 25 warning: 20 versi dependency, 5 isu resource/manifest minor.

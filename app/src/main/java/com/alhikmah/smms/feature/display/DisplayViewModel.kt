@@ -180,8 +180,10 @@ class DisplayViewModel(
         val today = now.atZone(zone).toLocalDate()
         // Friday information is a normal rotation slide every day. The upcoming service is
         // selected from the repository flow (from today onward), not only on Friday/Thursday.
-        val service = FridayDisplaySelector.next(snapshot.friday.services)
-        val fridayAssignments = service?.let { snapshot.friday.assignments[it.id].orEmpty() }.orEmpty()
+        val services = FridayDisplaySelector.upcoming(snapshot.friday.services, limit = 2)
+        val fridayAssignments = services.associate { service ->
+            service.id to snapshot.friday.assignments[service.id].orEmpty()
+        }
         val hijri = profile?.let { HijriDateProvider.format(today, it.hijriOffsetDays) }
 
         val elapsed = rotationStartedAt?.let { Duration.between(it, now).toMillis() } ?: 0L
@@ -194,7 +196,7 @@ class DisplayViewModel(
             overrides = snapshot.friday.people.core.overrides,
             assignments = snapshot.friday.people.assignments,
             officers = snapshot.friday.people.officers,
-            fridayService = service,
+            fridayServices = services,
             fridayAssignments = fridayAssignments,
             announcements = snapshot.announcements,
             configs = snapshot.configs,
@@ -228,7 +230,7 @@ class DisplayViewModel(
                 overrides = snapshot.friday.people.core.overrides,
                 assignments = snapshot.friday.people.assignments,
                 officers = snapshot.friday.people.officers,
-                fridayService = service,
+                fridayServices = services,
                 fridayAssignments = fridayAssignments,
                 announcements = snapshot.announcements,
                 configs = snapshot.configs,
