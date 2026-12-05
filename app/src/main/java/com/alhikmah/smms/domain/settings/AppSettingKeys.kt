@@ -20,6 +20,7 @@ object AppSettingKeys {
     const val SESSION_IDLE_MINUTES = "security.session.idle_minutes"
     const val ALLOWED_SUBNETS = "security.allowed_subnets"
     const val BACKUP_ENCRYPTION = "backup.encryption"
+    const val BACKUP_LAST_CREATED_AT = "backup.last_created_at"
     const val SYNC_PROVIDER = "sync.provider"
     const val SYNC_EQURAN_PROVINCE = "sync.equran.province"
     const val SYNC_EQURAN_KABKOTA = "sync.equran.kabkota"

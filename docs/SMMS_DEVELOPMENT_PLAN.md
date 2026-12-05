@@ -1,6 +1,6 @@
 # Rencana Pengembangan SMMS V1.1
 
-**Status:** Disetujui — Phase 0–4 selesai + background TV, menunggu review Phase 5
+**Status:** Disetujui — Phase 0–5 selesai
 **Acuan:** [SMMS_V1_1.md](SMMS_V1_1.md) (SRS, TDD, QA Test Specification)  
 **Baseline repo:** commit `725812f` (sample Leanback Android TV)  
 **Tanggal rencana:** 2026-12-05  
@@ -387,3 +387,17 @@ Hasil lengkap ada di [PHASE_4_REPORT.md](PHASE_4_REPORT.md).
 - [x] Test unit/instrumented/API; build debug/release/lint.
 
 Detail: [DISPLAY_BACKGROUND.md](DISPLAY_BACKGROUND.md).
+
+## 24. Checklist Phase 5 — Reliability, Backup, CSV
+
+- [x] Backup `.smmsbackup` (manifest, SQLite snapshot, file background, checksum).
+- [x] Enkripsi AES-GCM opsional + PBKDF2; passphrase tidak disimpan.
+- [x] Restore validasi, safety backup, transaksi ATTACH, foreign key check, rollback.
+- [x] Sesi dihapus setelah restore; dashboard login ulang.
+- [x] Retensi 10 backup; `backup.last_created_at`.
+- [x] CSV dry-run/import all-or-nothing/export bulanan.
+- [x] Audit backup/restore/import.
+- [x] BootReceiver/foreground service tetap tersedia.
+- [x] 134 unit + 25 instrumented test; lint 0 error; debug/release R8.
+
+Detail: [PHASE_5_REPORT.md](PHASE_5_REPORT.md).

@@ -233,3 +233,41 @@ export interface DisplayBackground {
   imageVersion: number | null;
   imageUrl: string | null;
 }
+
+export interface BackupInfo {
+  name: string;
+  sizeBytes: number;
+  createdAt: number;
+  encrypted: boolean;
+  schemaVersion?: number | null;
+}
+
+export interface BackupList {
+  items: BackupInfo[];
+}
+
+export interface RestoreResult {
+  tablesRestored: number;
+  safetyBackup: string | null;
+  filesRestored: number;
+}
+
+export interface CsvPreviewRow {
+  line: number;
+  date: string;
+  prayer: string;
+  time: string;
+}
+
+export interface CsvImportIssue {
+  line: number;
+  message: string;
+}
+
+export interface CsvImportResult {
+  ok: boolean;
+  dryRun: boolean;
+  imported: number;
+  preview: CsvPreviewRow[];
+  issues: CsvImportIssue[];
+}

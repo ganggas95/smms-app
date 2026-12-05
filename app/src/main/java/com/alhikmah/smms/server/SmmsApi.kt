@@ -1,5 +1,6 @@
 package com.alhikmah.smms.server
 
+import com.alhikmah.smms.domain.backup.BackupService
 import com.alhikmah.smms.domain.repository.AdminRepository
 import com.alhikmah.smms.domain.repository.AnnouncementRepository
 import com.alhikmah.smms.domain.repository.AssignmentRepository
@@ -44,6 +45,7 @@ class SmmsApi(
     val announcements: AnnouncementRepository,
     val display: DisplayConfigRepository,
     val background: DisplayBackgroundRepository,
+    val backup: BackupService,
     val settings: SettingsRepository,
     val sync: SyncService,
     val admins: AdminRepository,

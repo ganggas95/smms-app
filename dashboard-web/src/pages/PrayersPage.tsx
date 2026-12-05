@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { apiDelete, apiGet, apiPost, apiPut, errorMessage } from "../lib/api";
 import { useAsyncData, useNotice } from "../lib/hooks";
-import type { Prayer, PrayerList } from "../lib/types";
+import type { CsvImportResult, Prayer, PrayerList } from "../lib/types";
 import {
   PRAYERS,
   PRAYER_LABEL,
@@ -32,6 +32,11 @@ export function PrayersPage() {
   );
   const [editor, setEditor] = useState<Editor | null>(null);
   const [busy, setBusy] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [importCsv, setImportCsv] = useState("");
+  const [importFileName, setImportFileName] = useState("");
+  const [importResult, setImportResult] = useState<CsvImportResult | null>(null);
+  const [importBusy, setImportBusy] = useState(false);
 
   const byKey = useMemo(() => {
     const map = new Map<string, Prayer>();
@@ -101,6 +106,46 @@ export function PrayersPage() {
     }
   }
 
+  async function chooseCsvFile(file: File | null) {
+    setImportResult(null);
+    if (!file) {
+      setImportCsv("");
+      setImportFileName("");
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      show("error", "Ukuran CSV maksimal 2 MB.");
+      return;
+    }
+    try {
+      const text = await file.text();
+      setImportCsv(text);
+      setImportFileName(file.name);
+    } catch {
+      show("error", "File CSV tidak dapat dibaca.");
+    }
+  }
+
+  async function importPrayers(dryRun: boolean) {
+    if (!importCsv.trim()) {
+      show("error", "Pilih file CSV atau tempel isi CSV terlebih dahulu.");
+      return;
+    }
+    setImportBusy(true);
+    try {
+      const result = await apiPost<CsvImportResult>("/prayers/import", { csv: importCsv, dryRun });
+      setImportResult(result);
+      if (result.ok && !dryRun) {
+        show("success", `${result.imported} jadwal diimpor.`);
+        reload();
+      }
+    } catch (cause) {
+      show("error", errorMessage(cause));
+    } finally {
+      setImportBusy(false);
+    }
+  }
+
   function shiftMonth(delta: number) {
     const [year, monthNumber] = month.split("-").map(Number);
     const next = new Date(year, monthNumber - 1 + delta, 1);
@@ -112,7 +157,13 @@ export function PrayersPage() {
       <PageHeader
         title="Jadwal Shalat"
         description="Kelola lima waktu shalat per hari. Data sync dan manual dapat diedit, tetapi konflik di TV tetap memerlukan perhatian."
-        actions={<Button variant="secondary" onClick={() => setMonth(currentMonth())}>Bulan ini</Button>}
+        actions={
+          <>
+            <a className="button secondary" href={`/api/v1/prayers/export.csv?month=${month}`}>Ekspor CSV</a>
+            <Button onClick={() => { setImportOpen(true); setImportResult(null); setImportCsv(""); setImportFileName(""); }}>Impor CSV</Button>
+            <Button variant="secondary" onClick={() => setMonth(currentMonth())}>Bulan ini</Button>
+          </>
+        }
       />
       <Notice notice={notice} onClose={clear} />
 
@@ -209,6 +260,70 @@ export function PrayersPage() {
               <Button variant="ghost" onClick={() => setEditor(null)}>Batal</Button>
             </div>
           </form>
+        </Modal>
+      ) : null}
+
+      {importOpen ? (
+        <Modal title="Impor jadwal CSV" onClose={() => setImportOpen(false)} wide>
+          <div className="stack">
+            <div className="notice info inline">
+              Format: <span className="mono">prayer_date,prayer_name,prayer_time</span>. Maksimal 2 MB,
+              1000 baris, tanggal YYYY-MM-DD, waktu HH:mm. Impor bersifat all-or-nothing dan
+              mengganti baris dengan tanggal + shalat yang sama.
+            </div>
+            <Field label="File CSV">
+              <input
+                className="input file-input"
+                type="file"
+                accept=".csv,text/csv"
+                onChange={(event) => void chooseCsvFile(event.target.files?.[0] ?? null)}
+              />
+              {importFileName ? <span className="field-hint">{importFileName}</span> : null}
+            </Field>
+            <div className="form-actions">
+              <Button variant="secondary" onClick={() => importPrayers(true)} disabled={importBusy || !importCsv}>
+                {importBusy ? "Memeriksa..." : "Periksa (dry-run)"}
+              </Button>
+              <Button onClick={() => importPrayers(false)} disabled={importBusy || !importResult?.ok || !importResult.dryRun}>
+                Impor sekarang
+              </Button>
+              <Button variant="ghost" onClick={() => setImportOpen(false)}>Tutup</Button>
+            </div>
+
+            {importResult ? (
+              <div className="csv-result">
+                <div className="inline-group">
+                  <Badge tone={importResult.ok ? "teal" : "amber"}>{importResult.ok ? "Valid" : "Ada masalah"}</Badge>
+                  <span className="muted small">{importResult.preview.length} baris terbaca</span>
+                  {importResult.imported > 0 ? <span className="muted small">{importResult.imported} diimpor</span> : null}
+                </div>
+                {importResult.issues.length > 0 ? (
+                  <ul className="csv-issues">
+                    {importResult.issues.map((issue) => (
+                      <li key={`${issue.line}-${issue.message}`}>Baris {issue.line}: {issue.message}</li>
+                    ))}
+                  </ul>
+                ) : null}
+                {importResult.preview.length > 0 ? (
+                  <div className="table-scroll csv-preview">
+                    <table className="data-table">
+                      <thead><tr><th>Baris</th><th>Tanggal</th><th>Shalat</th><th>Waktu</th></tr></thead>
+                      <tbody>
+                        {importResult.preview.slice(0, 20).map((row) => (
+                          <tr key={`${row.line}-${row.date}-${row.prayer}`}>
+                            <td>{row.line}</td>
+                            <td>{row.date}</td>
+                            <td>{PRAYER_LABEL[row.prayer] ?? row.prayer}</td>
+                            <td>{row.time}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
         </Modal>
       ) : null}
     </div>

@@ -4,9 +4,9 @@ Aplikasi Android TV local-first untuk digital signage dan pengelolaan masjid. An
 host tunggal: display Compose for TV, embedded Ktor server, database Room/SQLite, dan dashboard web
 yang disajikan langsung dari APK. Fungsi inti tetap berjalan tanpa internet.
 
-**Status saat ini:** Phase 0–4 selesai (foundation, data core, server/auth, sync EQuran.id,
-TV display, dashboard web). Lihat [docs/PHASE_4_REPORT.md](docs/PHASE_4_REPORT.md) dan
-[docs/SMMS_DEVELOPMENT_PLAN.md](docs/SMMS_DEVELOPMENT_PLAN.md).
+**Status saat ini:** Phase 0–5 selesai (foundation, data core, server/auth, sync EQuran.id,
+TV display, dashboard web, backup/restore, CSV). Lihat [docs/PHASE_5_REPORT.md](docs/PHASE_5_REPORT.md)
+dan [docs/SMMS_DEVELOPMENT_PLAN.md](docs/SMMS_DEVELOPMENT_PLAN.md).
 
 TV menampilkan jadwal harian, countdown, Hijriah, petugas, Jumat, pengumuman, rotasi slide,
 priority azan/iqamah, dan overlay QR/status dari remote. Dashboard takmir berjalan dari TV yang
@@ -86,7 +86,8 @@ Latar belakang TV dapat diatur di halaman **Tampilan TV** (tema, warna solid, at
 dengan peredup agar teks tetap terbaca. Detail ada di
 [docs/DISPLAY_BACKGROUND.md](docs/DISPLAY_BACKGROUND.md).
 
-Backup/restore masih berupa halaman status dan dikerjakan pada Phase 5.
+Backup/restore tersedia di halaman **Backup**: ZIP `.smmsbackup`, enkripsi passphrase opsional,
+retensi 10 file, safety backup sebelum restore. Impor/ekspor CSV tersedia di halaman **Jadwal Shalat**.
 
 ## Struktur repo
 
@@ -134,8 +135,8 @@ pnpm --dir dashboard-web run build
 ```
 
 Test plan lengkap dan traceability ke ID QA ada di [docs/TEST_PLAN.md](docs/TEST_PLAN.md).
-Saat ini: 124 unit test JVM (termasuk auth/CSRF/CRUD/sync/display/background) dan 21 instrumented test
-(migrasi + repository + sync + background) lulus. Dashboard: `pnpm --dir dashboard-web run typecheck` dan
+Saat ini: 134 unit test JVM (termasuk auth/CSRF/CRUD/sync/display/background/backup/CSV) dan 25 instrumented
+test (migrasi + repository + sync + background + backup) lulus. Dashboard: `pnpm --dir dashboard-web run typecheck` dan
 `pnpm --dir dashboard-web run build`.
 
 ## Dokumentasi
@@ -151,3 +152,4 @@ Saat ini: 124 unit test JVM (termasuk auth/CSRF/CRUD/sync/display/background) da
 - [Laporan Phase 4 — Dashboard Web](docs/PHASE_4_REPORT.md)
 - [Catatan API EQuran.id](docs/EQURAN_INTEGRATION.md)
 - [Panduan background TV](docs/DISPLAY_BACKGROUND.md)
+- [Laporan Phase 5 — Reliability, Backup, CSV](docs/PHASE_5_REPORT.md)

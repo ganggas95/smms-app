@@ -88,6 +88,54 @@ class RoomPrayerRepository(
         }
     }
 
+    override suspend fun upsertAll(
+        schedules: List<PrayerSchedule>,
+        adminId: String?,
+        ip: String?,
+    ): Outcome<List<PrayerSchedule>> {
+        if (schedules.isEmpty()) {
+            return Outcome.Failure(DomainError.Validation("rows", "Tidak ada jadwal untuk diimpor"))
+        }
+        if (schedules.map { it.date to it.prayer }.distinct().size != schedules.size) {
+            return Outcome.Failure(DomainError.Validation("rows", "Baris CSV duplikat"))
+        }
+        schedules.forEach { schedule ->
+            Validators.prayerSchedule(schedule)?.let { return Outcome.Failure(it) }
+        }
+        return dbOutcome {
+            val now = clock.nowMillis()
+            database.withTransaction {
+                val saved = schedules.map { schedule ->
+                    val date = DbFormats.formatDate(schedule.date)
+                    val existing = dao.find(date, schedule.prayer.id)
+                    val entity = schedule.copy(
+                        id = existing?.id ?: schedule.id.ifBlank { newId() },
+                        source = com.alhikmah.smms.domain.model.PrayerSource.CSV,
+                        createdAt = existing?.createdAt
+                            ?: schedule.createdAt.takeIf { it > 0 }
+                            ?: now,
+                        updatedAt = now,
+                    ).toEntity()
+                    dao.upsert(entity)
+                    entity.toDomain()
+                }
+                audit.record(
+                    adminId = adminId,
+                    action = "PRAYER_CSV_IMPORT",
+                    entityType = "prayer_schedule",
+                    entityId = null,
+                    summary = mapOf(
+                        "rows" to saved.size.toString(),
+                        "from" to schedules.minOfOrNull { it.date }?.toString(),
+                        "to" to schedules.maxOfOrNull { it.date }?.toString(),
+                    ),
+                    ip = ip,
+                )
+                saved
+            }
+        }
+    }
+
     override suspend fun delete(
         id: String,
         adminId: String?,

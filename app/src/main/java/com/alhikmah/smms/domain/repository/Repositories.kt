@@ -39,6 +39,11 @@ interface PrayerRepository {
         adminId: String? = null,
         ip: String? = null,
     ): Outcome<PrayerSchedule>
+    suspend fun upsertAll(
+        schedules: List<PrayerSchedule>,
+        adminId: String? = null,
+        ip: String? = null,
+    ): Outcome<List<PrayerSchedule>>
     suspend fun delete(
         id: String,
         adminId: String? = null,

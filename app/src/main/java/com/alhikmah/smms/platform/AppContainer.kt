@@ -5,6 +5,7 @@ import android.util.Log
 import com.alhikmah.smms.BuildConfig
 import com.alhikmah.smms.data.db.AppDatabase
 import com.alhikmah.smms.data.db.DatabaseGate
+import com.alhikmah.smms.data.backup.BackupServiceImpl
 import com.alhikmah.smms.data.repository.AuditWriter
 import com.alhikmah.smms.data.repository.DatabaseSeeder
 import com.alhikmah.smms.data.repository.DisplayBackgroundRepositoryImpl
@@ -152,6 +153,18 @@ class AppContainer(context: Context) {
         WorkManagerSyncScheduler(appContext)
     }
 
+    val backupService: BackupServiceImpl by lazy {
+        BackupServiceImpl(
+            database = database,
+            filesDir = appContext.filesDir,
+            cacheDir = appContext.cacheDir,
+            clock = clock,
+            audit = auditWriter,
+            databaseGate = databaseGate,
+            appVersion = BuildConfig.VERSION_NAME,
+        )
+    }
+
     val syncService: EquranSyncService by lazy {
         EquranSyncService(
             database = database,
@@ -185,6 +198,7 @@ class AppContainer(context: Context) {
             announcements = announcementRepository,
             display = displayConfigRepository,
             background = displayBackgroundRepository,
+            backup = backupService,
             settings = settingsRepository,
             sync = syncService,
             admins = adminRepository,

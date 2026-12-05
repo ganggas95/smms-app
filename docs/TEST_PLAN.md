@@ -310,3 +310,14 @@ Rincian ada di [PHASE_4_REPORT.md](PHASE_4_REPORT.md).
 - [x] 124 unit + 21 instrumented test, lint 0 error.
 
 Rincian ada di [DISPLAY_BACKGROUND.md](DISPLAY_BACKGROUND.md).
+
+## 15. Status Phase 5 — Reliability, Backup, CSV (selesai)
+
+- [x] Backup ZIP + manifest/checksum + enkripsi passphrase opsional.
+- [x] Restore tervalidasi, safety backup, 16 tabel, file background, sesi dihapus.
+- [x] CSV parser/header/batas/duplikat; dry-run dan impor atomik; ekspor bulanan.
+- [x] Audit `BACKUP_CREATE`, `BACKUP_RESTORE`, `PRAYER_CSV_IMPORT`.
+- [x] Runtime backup/download/CSV/restore nyata; sesi lama 401.
+- [x] 134 unit + 25 instrumented test, lint 0 error.
+
+Rincian ada di [PHASE_5_REPORT.md](PHASE_5_REPORT.md).

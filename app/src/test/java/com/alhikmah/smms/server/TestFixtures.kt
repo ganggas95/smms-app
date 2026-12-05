@@ -1,6 +1,9 @@
 package com.alhikmah.smms.server
 
 import com.alhikmah.smms.domain.DomainError
+import com.alhikmah.smms.domain.backup.BackupInfo
+import com.alhikmah.smms.domain.backup.BackupService
+import com.alhikmah.smms.domain.backup.RestoreResult
 import com.alhikmah.smms.domain.Outcome
 import com.alhikmah.smms.domain.model.AdminAccount
 import com.alhikmah.smms.domain.model.AdminSession
@@ -164,6 +167,21 @@ class FakePrayerRepository(private val store: FakeStore, private val clock: AppC
         )
         store.prayers.removeAll { it.id == saved.id }
         store.prayers += saved
+        return Outcome.Success(saved)
+    }
+
+    override suspend fun upsertAll(
+        schedules: List<PrayerSchedule>,
+        adminId: String?,
+        ip: String?,
+    ): Outcome<List<PrayerSchedule>> {
+        val saved = mutableListOf<PrayerSchedule>()
+        for (schedule in schedules) {
+            when (val result = upsert(schedule, adminId, ip)) {
+                is Outcome.Failure -> return result
+                is Outcome.Success -> saved += result.value
+            }
+        }
         return Outcome.Success(saved)
     }
 
@@ -420,6 +438,39 @@ class FakeAnnouncementRepository(private val store: FakeStore, private val clock
         )
         return Outcome.Success(Unit)
     }
+}
+
+class FakeBackupService : BackupService {
+    var created: BackupInfo? = null
+
+    override suspend fun create(
+        passphrase: String?,
+        adminId: String?,
+        ip: String?,
+    ): Outcome<BackupInfo> {
+        val info = BackupInfo(
+            name = "smms-test.smmsbackup",
+            sizeBytes = 1024,
+            createdAt = 1_800_000_000_000L,
+            encrypted = !passphrase.isNullOrBlank(),
+            schemaVersion = 3,
+        )
+        created = info
+        return Outcome.Success(info)
+    }
+
+    override suspend fun list(): List<BackupInfo> = listOfNotNull(created)
+
+    override suspend fun restore(
+        bytes: ByteArray,
+        passphrase: String?,
+        adminId: String?,
+        ip: String?,
+    ): Outcome<RestoreResult> = Outcome.Success(
+        RestoreResult(tablesRestored = 16, safetyBackup = "safety.smmsbackup", filesRestored = 1),
+    )
+
+    override fun file(name: String): java.io.File? = null
 }
 
 class FakeDisplayBackgroundRepository : DisplayBackgroundRepository {
@@ -690,6 +741,7 @@ class TestFixture(
     val hasher = PasswordHasher(cost = 4)
     val settings = FakeSettingsRepository(store)
     val background = FakeDisplayBackgroundRepository()
+    val backup = FakeBackupService()
     val adminRepository = FakeAdminRepository(store, clock)
     val sessionRepository = FakeSessionRepository(store)
     val auditRepository = FakeAuditRepository(store, clock)
@@ -733,6 +785,7 @@ class TestFixture(
         announcements = announcementRepository,
         display = displayConfigRepository,
         background = background,
+        backup = backup,
         settings = settings,
         sync = sync,
         admins = adminRepository,

@@ -12,12 +12,19 @@ import com.alhikmah.smms.domain.model.IqamahOverride
 import com.alhikmah.smms.domain.model.IqamahRule
 import com.alhikmah.smms.domain.model.Officer
 import com.alhikmah.smms.domain.model.OfficerAssignment
+import com.alhikmah.smms.domain.csv.CsvPrayerParser
+import com.alhikmah.smms.domain.csv.CsvPrayerRow
 import com.alhikmah.smms.domain.model.PrayerName
 import com.alhikmah.smms.domain.model.PrayerSchedule
+import com.alhikmah.smms.domain.model.PrayerSource
 import com.alhikmah.smms.server.SmmsApi
 import com.alhikmah.smms.server.authPrincipal
 import com.alhikmah.smms.server.clientIp
 import com.alhikmah.smms.server.dto.AnnouncementDto
+import com.alhikmah.smms.server.dto.CsvImportIssueDto
+import com.alhikmah.smms.server.dto.CsvImportRequest
+import com.alhikmah.smms.server.dto.CsvImportResultDto
+import com.alhikmah.smms.server.dto.CsvPreviewRowDto
 import com.alhikmah.smms.server.dto.AnnouncementRequest
 import com.alhikmah.smms.server.dto.AssignmentDto
 import com.alhikmah.smms.server.dto.AssignmentRequest
@@ -56,6 +63,7 @@ import io.ktor.server.request.receiveMultipart
 import io.ktor.server.response.header
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondBytes
+import io.ktor.server.response.respondText
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.delete
 import io.ktor.server.routing.get
@@ -78,6 +86,7 @@ private suspend fun ApplicationCall.validationFailure(field: String, message: St
 private fun newId(): String = UUID.randomUUID().toString()
 
 private const val MAX_MULTIPART_BYTES = 9 * 1024 * 1024L
+private const val CSV_MAX_BODY_BYTES = 2 * 1024 * 1024
 
 fun Route.configurationRoutes(api: SmmsApi) {
     mosqueRoutes(api)
@@ -177,6 +186,94 @@ private fun Route.prayerRoutes(api: SmmsApi) {
             is Outcome.Failure -> call.respondError(outcome.error)
             is Outcome.Success -> call.respond(outcome.value.toDto())
         }
+    }
+
+    post("/prayers/import") {
+        val contentLength = call.request.contentLength()
+        if (contentLength != null && contentLength > CSV_MAX_BODY_BYTES) {
+            call.respondError(DomainError.PayloadTooLarge("Ukuran CSV maksimal 2 MB."))
+            return@post
+        }
+        val body = call.receiveJson<CsvImportRequest>() ?: return@post
+        if (body.csv.toByteArray(Charsets.UTF_8).size > CSV_MAX_BODY_BYTES) {
+            call.respondError(DomainError.PayloadTooLarge("Ukuran CSV maksimal 2 MB."))
+            return@post
+        }
+        val parsed = CsvPrayerParser.parse(body.csv)
+        val issues = parsed.issues.map { CsvImportIssueDto(it.line, it.message) }
+        val preview = parsed.rows.map {
+            CsvPreviewRowDto(it.line, it.date.toString(), it.prayer.id, it.time.toString())
+        }
+        if (!parsed.ok) {
+            call.respond(
+                CsvImportResultDto(
+                    ok = false,
+                    dryRun = body.dryRun,
+                    preview = preview,
+                    issues = issues,
+                ),
+            )
+            return@post
+        }
+        if (body.dryRun) {
+            call.respond(
+                CsvImportResultDto(
+                    ok = true,
+                    dryRun = true,
+                    preview = preview,
+                ),
+            )
+            return@post
+        }
+        val schedules = parsed.rows.map { row ->
+            PrayerSchedule(
+                id = newId(),
+                date = row.date,
+                prayer = row.prayer,
+                time = row.time,
+                source = PrayerSource.CSV,
+                isApproved = true,
+            )
+        }
+        when (
+            val outcome = api.prayers.upsertAll(
+                schedules = schedules,
+                adminId = call.authPrincipal().admin.id,
+                ip = call.clientIp(),
+            )
+        ) {
+            is Outcome.Failure -> call.respondError(outcome.error)
+            is Outcome.Success -> call.respond(
+                CsvImportResultDto(
+                    ok = true,
+                    dryRun = false,
+                    imported = outcome.value.size,
+                    preview = preview,
+                ),
+            )
+        }
+    }
+
+    get("/prayers/export.csv") {
+        val month = runCatching { YearMonth.parse(call.request.queryParameters["month"]) }.getOrNull()
+        if (month == null) {
+            call.validationFailure("month", "Format bulan harus YYYY-MM")
+            return@get
+        }
+        val rows = api.prayers.getRange(month.atDay(1), month.atEndOfMonth())
+            .map {
+                CsvPrayerRow(
+                    line = 0,
+                    date = it.date,
+                    prayer = it.prayer,
+                    time = it.time,
+                )
+            }
+        call.response.header(
+            HttpHeaders.ContentDisposition,
+            "attachment; filename=\"smms-prayers-$month.csv\"",
+        )
+        call.respondText(CsvPrayerParser.toCsv(rows), ContentType.Text.CSV)
     }
 
     delete("/prayers/{id}") {

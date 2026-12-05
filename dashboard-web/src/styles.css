@@ -489,3 +489,8 @@ select.input { appearance: auto; }
   .background-modes { grid-template-columns: 1fr; }
   .tv-preview { min-height: 180px; }
 }
+
+/* ---------- CSV import ---------- */
+.csv-result { display: flex; flex-direction: column; gap: 10px; }
+.csv-issues { margin: 0; padding: 10px 12px 10px 26px; border-radius: 10px; background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.28); color: #fecaca; font-size: 0.82rem; max-height: 200px; overflow-y: auto; }
+.csv-preview { max-height: 260px; overflow-y: auto; }

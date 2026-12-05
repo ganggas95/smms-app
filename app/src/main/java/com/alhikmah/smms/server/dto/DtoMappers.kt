@@ -3,6 +3,8 @@ package com.alhikmah.smms.server.dto
 import com.alhikmah.smms.domain.model.AdminAccount
 import com.alhikmah.smms.domain.model.Announcement
 import com.alhikmah.smms.domain.model.AuditEntry
+import com.alhikmah.smms.domain.backup.BackupInfo
+import com.alhikmah.smms.domain.backup.RestoreResult
 import com.alhikmah.smms.domain.model.DisplayBackground
 import com.alhikmah.smms.domain.model.DisplayConfig
 import com.alhikmah.smms.domain.model.FridayAssignment
@@ -238,4 +240,18 @@ fun DisplayBackground.toDto(): DisplayBackgroundDto = DisplayBackgroundDto(
     dimPercent = dimPercent,
     imageVersion = imageVersion,
     imageUrl = imageVersion?.let { "/api/v1/display/background/image?v=$it" },
+)
+
+fun BackupInfo.toDto(): BackupInfoDto = BackupInfoDto(
+    name = name,
+    sizeBytes = sizeBytes,
+    createdAt = createdAt,
+    encrypted = encrypted,
+    schemaVersion = schemaVersion,
+)
+
+fun RestoreResult.toDto(): RestoreResultDto = RestoreResultDto(
+    tablesRestored = tablesRestored,
+    safetyBackup = safetyBackup,
+    filesRestored = filesRestored,
 )

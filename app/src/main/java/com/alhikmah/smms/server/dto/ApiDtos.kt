@@ -292,3 +292,51 @@ data class DisplayBackgroundRequest(
     val color: String,
     val dimPercent: Int,
 )
+
+@Serializable
+data class CsvImportRequest(
+    val csv: String,
+    val dryRun: Boolean = true,
+)
+
+@Serializable
+data class CsvPreviewRowDto(
+    val line: Int,
+    val date: String,
+    val prayer: String,
+    val time: String,
+)
+
+@Serializable
+data class CsvImportIssueDto(val line: Int, val message: String)
+
+@Serializable
+data class CsvImportResultDto(
+    val ok: Boolean,
+    val dryRun: Boolean,
+    val imported: Int = 0,
+    val preview: List<CsvPreviewRowDto> = emptyList(),
+    val issues: List<CsvImportIssueDto> = emptyList(),
+)
+
+@Serializable
+data class BackupCreateRequest(val passphrase: String? = null)
+
+@Serializable
+data class BackupInfoDto(
+    val name: String,
+    val sizeBytes: Long,
+    val createdAt: Long,
+    val encrypted: Boolean,
+    val schemaVersion: Int? = null,
+)
+
+@Serializable
+data class BackupListDto(val items: List<BackupInfoDto>)
+
+@Serializable
+data class RestoreResultDto(
+    val tablesRestored: Int,
+    val safetyBackup: String? = null,
+    val filesRestored: Int,
+)

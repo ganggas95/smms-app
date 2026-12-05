@@ -145,9 +145,9 @@ JPEG privat, `Cache-Control: public, max-age=31536000, immutable`, ETag versi.
   downscale, file rusak, oversize, file hilang → fallback.
 - Runtime: upload PNG 1920×1080 → tersimpan 1920×1080 JPEG 19 KB; TV menampilkan gambar;
   hapus → kembali ke tema.
-- Total saat ini: **124 unit test**, **21 instrumented test**, lint 0 error.
+- Total saat ini: **134 unit test**, **25 instrumented test**, lint 0 error.
 
 ## 9. Catatan backup
 
-File background dan setting terkait belum masuk backup karena backup ZIP masih Phase 5.
-Saat backup diimplementasikan, `filesDir/display/` dan empat setting di atas wajib ikut.
+File background dan setting terkait sudah ikut backup `.smmsbackup` Phase 5. Saat restore,
+file background dipulihkan bersama database; jika file hilang, TV kembali ke tema.

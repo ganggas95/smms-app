@@ -100,11 +100,9 @@ export function apiDelete<T = void>(path: string): Promise<T> {
   return request<T>(path, { method: "DELETE" });
 }
 
-export async function apiUpload<T>(path: string, file: File): Promise<T> {
+export async function apiUploadForm<T>(path: string, form: FormData): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json" };
   if (csrfToken) headers["X-CSRF-Token"] = csrfToken;
-  const body = new FormData();
-  body.append("file", file, file.name);
 
   let response: Response;
   try {
@@ -112,7 +110,7 @@ export async function apiUpload<T>(path: string, file: File): Promise<T> {
       method: "POST",
       headers,
       credentials: "same-origin",
-      body,
+      body: form,
     });
   } catch {
     throw new ApiError("Tidak dapat menghubungi server SMMS.", 0, "NETWORK_ERROR");
@@ -144,6 +142,12 @@ export async function apiUpload<T>(path: string, file: File): Promise<T> {
     csrfToken = data.csrfToken;
   }
   return payload as T;
+}
+
+export async function apiUpload<T>(path: string, file: File): Promise<T> {
+  const form = new FormData();
+  form.append("file", file, file.name);
+  return apiUploadForm<T>(path, form);
 }
 
 export function errorMessage(error: unknown): string {
