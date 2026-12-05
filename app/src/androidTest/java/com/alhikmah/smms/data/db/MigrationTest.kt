@@ -19,7 +19,7 @@ class MigrationTest {
     )
 
     @Test
-    fun migrate1To3_preservesExistingRowsAndAddsSyncTables() {
+    fun migrate1To4_preservesExistingRowsAndAddsSyncTables() {
         helper.createDatabase(TEST_DB_1, 1).apply {
             execSQL(
                 "INSERT INTO mosques " +
@@ -41,10 +41,11 @@ class MigrationTest {
 
         val migrated = helper.runMigrationsAndValidate(
             TEST_DB_1,
-            3,
+            4,
             true,
             DatabaseMigrations.MIGRATION_1_2,
             DatabaseMigrations.MIGRATION_2_3,
+            DatabaseMigrations.MIGRATION_3_4,
         )
 
         migrated.query("SELECT name, village, hijri_offset_days, created_at FROM mosques").use { cursor ->
@@ -75,17 +76,18 @@ class MigrationTest {
                 "('officers', 'officer_assignments', 'iqamah_rules', 'iqamah_overrides', " +
                 "'friday_services', 'friday_assignments', 'announcements', 'display_configs', " +
                 "'admin_sessions', 'audit_logs', 'sync_metadata', 'sync_candidates', " +
-                "'sync_month_cache')",
+                "'sync_month_cache', 'inspiration_items', 'media_assets', 'audio_events', " +
+                "'media_slides')",
         ).use { cursor ->
             assertTrue(cursor.moveToFirst())
-            assertEquals(13, cursor.getInt(0))
+            assertEquals(17, cursor.getInt(0))
         }
 
         migrated.close()
     }
 
     @Test
-    fun migrate2To3_addsOldSourceAndCacheTable() {
+    fun migrate2To4_addsOldSourceAndCacheTable() {
         helper.createDatabase(TEST_DB_2, 2).apply {
             execSQL(
                 "INSERT INTO sync_candidates " +
@@ -99,9 +101,10 @@ class MigrationTest {
 
         val migrated = helper.runMigrationsAndValidate(
             TEST_DB_2,
-            3,
+            4,
             true,
             DatabaseMigrations.MIGRATION_2_3,
+            DatabaseMigrations.MIGRATION_3_4,
         )
 
         migrated.query("SELECT old_time, old_source, new_time FROM sync_candidates WHERE id = 'c1'")
@@ -116,10 +119,41 @@ class MigrationTest {
             assertEquals(0, cursor.getInt(0))
         }
 
+        migrated.query("SELECT COUNT(*) FROM inspiration_items").use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals(0, cursor.getInt(0))
+        }
+        migrated.query("SELECT COUNT(*) FROM media_slides").use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals(0, cursor.getInt(0))
+        }
+
+        migrated.close()
+    }
+
+    @Test
+    fun migrate3To4_addsContentTables() {
+        helper.createDatabase(TEST_DB_3, 3).apply { close() }
+
+        val migrated = helper.runMigrationsAndValidate(
+            TEST_DB_3,
+            4,
+            true,
+            DatabaseMigrations.MIGRATION_3_4,
+        )
+
+        migrated.query(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name IN " +
+                "('inspiration_items', 'media_assets', 'audio_events', 'media_slides')",
+        ).use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals(4, cursor.getInt(0))
+        }
         migrated.close()
     }
 
     private companion object {
+        const val TEST_DB_3 = "smms-migration-3-4-test.db"
         const val TEST_DB_1 = "smms-migration-1-3-test.db"
         const val TEST_DB_2 = "smms-migration-2-3-test.db"
     }

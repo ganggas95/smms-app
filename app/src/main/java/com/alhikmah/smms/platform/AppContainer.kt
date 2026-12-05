@@ -9,11 +9,14 @@ import com.alhikmah.smms.data.backup.BackupServiceImpl
 import com.alhikmah.smms.data.repository.AuditWriter
 import com.alhikmah.smms.data.repository.DatabaseSeeder
 import com.alhikmah.smms.data.repository.DisplayBackgroundRepositoryImpl
+import com.alhikmah.smms.data.repository.MediaFileStore
 import com.alhikmah.smms.data.repository.RoomAdminRepository
 import com.alhikmah.smms.data.repository.RoomAnnouncementRepository
 import com.alhikmah.smms.data.repository.RoomAssignmentRepository
 import com.alhikmah.smms.data.repository.RoomAuditRepository
 import com.alhikmah.smms.data.repository.RoomDisplayConfigRepository
+import com.alhikmah.smms.data.repository.RoomInspirationRepository
+import com.alhikmah.smms.data.repository.RoomMediaRepository
 import com.alhikmah.smms.data.repository.RoomFridayRepository
 import com.alhikmah.smms.data.repository.RoomIqamahRepository
 import com.alhikmah.smms.data.repository.RoomMosqueRepository
@@ -28,6 +31,7 @@ import com.alhikmah.smms.server.security.AuthService
 import com.alhikmah.smms.server.security.CsrfService
 import com.alhikmah.smms.server.security.IpAllowlist
 import com.alhikmah.smms.server.security.LoginRateLimiter
+import com.alhikmah.smms.platform.media.TvMediaController
 import com.alhikmah.smms.server.security.SetupPinManager
 import com.alhikmah.smms.sync.EquranSyncService
 import com.alhikmah.smms.sync.SyncScheduler
@@ -85,6 +89,15 @@ class AppContainer(context: Context) {
     }
     val displayConfigRepository: RoomDisplayConfigRepository by lazy {
         RoomDisplayConfigRepository(database, clock, auditWriter)
+    }
+    val inspirationRepository: RoomInspirationRepository by lazy {
+        RoomInspirationRepository(database, clock, auditWriter)
+    }
+    val mediaFileStore: MediaFileStore by lazy {
+        MediaFileStore(File(appContext.filesDir, "media"))
+    }
+    val mediaRepository: RoomMediaRepository by lazy {
+        RoomMediaRepository(database, mediaFileStore, clock, auditWriter)
     }
     val displayBackgroundRepository: DisplayBackgroundRepositoryImpl by lazy {
         DisplayBackgroundRepositoryImpl(
@@ -198,6 +211,8 @@ class AppContainer(context: Context) {
             announcements = announcementRepository,
             display = displayConfigRepository,
             background = displayBackgroundRepository,
+            inspirations = inspirationRepository,
+            media = mediaRepository,
             backup = backupService,
             settings = settingsRepository,
             sync = syncService,
@@ -207,6 +222,8 @@ class AppContainer(context: Context) {
             startedAtMillis = startedAtMillis,
         )
     }
+
+    val mediaController: TvMediaController by lazy { TvMediaController(appContext) }
 
     val networkAddressProvider: NetworkAddressProvider =
         NetworkAddressProvider(appContext, BuildConfig.DEFAULT_SERVER_PORT)
@@ -222,6 +239,7 @@ class AppContainer(context: Context) {
                 // failures are visible in logcat instead of during the first dashboard request.
                 database.openHelper.writableDatabase
                 seeder.seedIfNeeded()
+                seeder.ensureContentDefaults()
                 setupPinManager.initialize()
                 val syncConfig = syncService.config()
                 syncScheduler.update(syncConfig.isEquran && syncConfig.autoSync)
@@ -235,6 +253,7 @@ class AppContainer(context: Context) {
     fun close() {
         networkAddressProvider.close()
         webServer.stop()
+        mediaController.close()
         httpClient.close()
         database.close()
         appScope.cancel()

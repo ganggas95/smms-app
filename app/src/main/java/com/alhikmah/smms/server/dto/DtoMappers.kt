@@ -2,6 +2,10 @@ package com.alhikmah.smms.server.dto
 
 import com.alhikmah.smms.domain.model.AdminAccount
 import com.alhikmah.smms.domain.model.Announcement
+import com.alhikmah.smms.domain.model.AudioEvent
+import com.alhikmah.smms.domain.model.InspirationItem
+import com.alhikmah.smms.domain.model.MediaAsset
+import com.alhikmah.smms.domain.model.MediaSlide
 import com.alhikmah.smms.domain.model.AuditEntry
 import com.alhikmah.smms.domain.backup.BackupInfo
 import com.alhikmah.smms.domain.backup.RestoreResult
@@ -254,4 +258,53 @@ fun RestoreResult.toDto(): RestoreResultDto = RestoreResultDto(
     tablesRestored = tablesRestored,
     safetyBackup = safetyBackup,
     filesRestored = filesRestored,
+)
+
+fun InspirationItem.toDto(): InspirationDto = InspirationDto(
+    id = id,
+    category = category.id,
+    arabicText = arabicText,
+    text = text,
+    source = source,
+    sortOrder = sortOrder,
+    isActive = isActive,
+    createdAt = createdAt,
+    updatedAt = updatedAt,
+)
+
+fun MediaAsset.toDto(): MediaAssetDto = MediaAssetDto(
+    id = id,
+    kind = kind.id,
+    category = category?.id,
+    title = title,
+    sourceType = sourceType.id,
+    url = url,
+    mimeType = mimeType,
+    sizeBytes = sizeBytes,
+    durationMs = durationMs,
+    createdAt = createdAt,
+)
+
+fun AudioEvent.toDto(): AudioEventDto = AudioEventDto(
+    prayer = prayer.id,
+    assetId = assetId,
+    leadMinutes = leadMinutes,
+    loop = loop,
+    enabled = enabled,
+)
+
+fun MediaSlide.toDto(): MediaSlideDto = MediaSlideDto(
+    id = id,
+    title = title,
+    sourceType = sourceType.id,
+    url = url,
+    assetId = assetId,
+    presentation = presentation.id,
+    durationSeconds = durationSeconds,
+    activeFrom = activeFrom,
+    activeUntil = activeUntil,
+    priority = priority,
+    enabled = enabled,
+    createdAt = createdAt,
+    updatedAt = updatedAt,
 )

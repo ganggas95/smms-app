@@ -8,6 +8,8 @@ import com.alhikmah.smms.domain.repository.AuditRepository
 import com.alhikmah.smms.domain.repository.DisplayBackgroundRepository
 import com.alhikmah.smms.domain.repository.DisplayConfigRepository
 import com.alhikmah.smms.domain.repository.FridayRepository
+import com.alhikmah.smms.domain.repository.InspirationRepository
+import com.alhikmah.smms.domain.repository.MediaRepository
 import com.alhikmah.smms.domain.repository.IqamahRepository
 import com.alhikmah.smms.domain.repository.MosqueRepository
 import com.alhikmah.smms.domain.repository.OfficerRepository
@@ -45,6 +47,8 @@ class SmmsApi(
     val announcements: AnnouncementRepository,
     val display: DisplayConfigRepository,
     val background: DisplayBackgroundRepository,
+    val inspirations: InspirationRepository,
+    val media: MediaRepository,
     val backup: BackupService,
     val settings: SettingsRepository,
     val sync: SyncService,

@@ -7,12 +7,16 @@ import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.alhikmah.smms.data.db.dao.AdminDao
 import com.alhikmah.smms.data.db.dao.AnnouncementDao
+import com.alhikmah.smms.data.db.dao.AudioEventDao
 import com.alhikmah.smms.data.db.dao.AppSettingDao
 import com.alhikmah.smms.data.db.dao.AssignmentDao
 import com.alhikmah.smms.data.db.dao.AuditLogDao
 import com.alhikmah.smms.data.db.dao.DisplayConfigDao
 import com.alhikmah.smms.data.db.dao.FridayDao
 import com.alhikmah.smms.data.db.dao.IqamahDao
+import com.alhikmah.smms.data.db.dao.InspirationDao
+import com.alhikmah.smms.data.db.dao.MediaAssetDao
+import com.alhikmah.smms.data.db.dao.MediaSlideDao
 import com.alhikmah.smms.data.db.dao.MosqueDao
 import com.alhikmah.smms.data.db.dao.OfficerDao
 import com.alhikmah.smms.data.db.dao.PrayerScheduleDao
@@ -21,12 +25,16 @@ import com.alhikmah.smms.data.db.dao.SyncDao
 import com.alhikmah.smms.data.db.entity.AdminEntity
 import com.alhikmah.smms.data.db.entity.AdminSessionEntity
 import com.alhikmah.smms.data.db.entity.AnnouncementEntity
+import com.alhikmah.smms.data.db.entity.AudioEventEntity
 import com.alhikmah.smms.data.db.entity.AppSettingEntity
 import com.alhikmah.smms.data.db.entity.AuditLogEntity
 import com.alhikmah.smms.data.db.entity.DisplayConfigEntity
 import com.alhikmah.smms.data.db.entity.FridayAssignmentEntity
 import com.alhikmah.smms.data.db.entity.FridayServiceEntity
 import com.alhikmah.smms.data.db.entity.IqamahOverrideEntity
+import com.alhikmah.smms.data.db.entity.InspirationEntity
+import com.alhikmah.smms.data.db.entity.MediaAssetEntity
+import com.alhikmah.smms.data.db.entity.MediaSlideEntity
 import com.alhikmah.smms.data.db.entity.IqamahRuleEntity
 import com.alhikmah.smms.data.db.entity.MosqueEntity
 import com.alhikmah.smms.data.db.entity.OfficerAssignmentEntity
@@ -55,8 +63,12 @@ import com.alhikmah.smms.data.db.entity.SyncMonthCacheEntity
         SyncMetadataEntity::class,
         SyncCandidateEntity::class,
         SyncMonthCacheEntity::class,
+        InspirationEntity::class,
+        MediaAssetEntity::class,
+        AudioEventEntity::class,
+        MediaSlideEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -73,6 +85,10 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun appSettingDao(): AppSettingDao
     abstract fun auditLogDao(): AuditLogDao
     abstract fun syncDao(): SyncDao
+    abstract fun inspirationDao(): InspirationDao
+    abstract fun mediaAssetDao(): MediaAssetDao
+    abstract fun audioEventDao(): AudioEventDao
+    abstract fun mediaSlideDao(): MediaSlideDao
 
     companion object {
         const val NAME = "smms.db"

@@ -179,6 +179,66 @@ interface DisplayBackgroundRepository {
     ): Outcome<com.alhikmah.smms.domain.model.DisplayBackground>
 }
 
+interface InspirationRepository {
+    fun observeActive(): Flow<List<com.alhikmah.smms.domain.model.InspirationItem>>
+    fun observeAll(): Flow<List<com.alhikmah.smms.domain.model.InspirationItem>>
+    suspend fun getAll(): List<com.alhikmah.smms.domain.model.InspirationItem>
+    suspend fun create(
+        item: com.alhikmah.smms.domain.model.InspirationItem,
+        adminId: String? = null,
+        ip: String? = null,
+    ): Outcome<com.alhikmah.smms.domain.model.InspirationItem>
+    suspend fun update(
+        item: com.alhikmah.smms.domain.model.InspirationItem,
+        adminId: String? = null,
+        ip: String? = null,
+    ): Outcome<com.alhikmah.smms.domain.model.InspirationItem>
+    suspend fun delete(
+        id: String,
+        adminId: String? = null,
+        ip: String? = null,
+    ): Outcome<Unit>
+}
+
+interface MediaRepository {
+    fun observeAssets(): Flow<List<com.alhikmah.smms.domain.model.MediaAsset>>
+    fun observeAudioEvents(): Flow<List<com.alhikmah.smms.domain.model.AudioEvent>>
+    fun observeMediaSlides(): Flow<List<com.alhikmah.smms.domain.model.MediaSlide>>
+    suspend fun getAssets(): List<com.alhikmah.smms.domain.model.MediaAsset>
+    suspend fun getAsset(id: String): com.alhikmah.smms.domain.model.MediaAsset?
+    suspend fun getAudioEvents(): List<com.alhikmah.smms.domain.model.AudioEvent>
+    suspend fun getMediaSlides(): List<com.alhikmah.smms.domain.model.MediaSlide>
+    suspend fun createAsset(
+        kind: com.alhikmah.smms.domain.model.MediaKind,
+        category: com.alhikmah.smms.domain.model.MediaCategory?,
+        title: String,
+        extension: String,
+        bytes: ByteArray,
+        adminId: String? = null,
+        ip: String? = null,
+    ): Outcome<com.alhikmah.smms.domain.model.MediaAsset>
+    suspend fun deleteAsset(
+        id: String,
+        adminId: String? = null,
+        ip: String? = null,
+    ): Outcome<Unit>
+    suspend fun replaceAudioEvents(
+        events: List<com.alhikmah.smms.domain.model.AudioEvent>,
+        adminId: String? = null,
+        ip: String? = null,
+    ): Outcome<List<com.alhikmah.smms.domain.model.AudioEvent>>
+    suspend fun saveMediaSlide(
+        slide: com.alhikmah.smms.domain.model.MediaSlide,
+        adminId: String? = null,
+        ip: String? = null,
+    ): Outcome<com.alhikmah.smms.domain.model.MediaSlide>
+    suspend fun deleteMediaSlide(
+        id: String,
+        adminId: String? = null,
+        ip: String? = null,
+    ): Outcome<Unit>
+}
+
 interface SettingsRepository {
     suspend fun get(key: String): String?
     suspend fun put(key: String, value: String)

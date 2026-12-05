@@ -1,0 +1,364 @@
+package com.alhikmah.smms.data.repository
+
+import androidx.room.withTransaction
+import com.alhikmah.smms.data.db.AppDatabase
+import com.alhikmah.smms.data.db.entity.MediaAssetEntity
+import com.alhikmah.smms.data.db.toDomain
+import com.alhikmah.smms.data.db.toEntity
+import com.alhikmah.smms.domain.DomainError
+import com.alhikmah.smms.domain.Outcome
+import com.alhikmah.smms.domain.media.YouTubeUrlParser
+import com.alhikmah.smms.domain.model.AudioEvent
+import com.alhikmah.smms.domain.model.InspirationCategory
+import com.alhikmah.smms.domain.model.InspirationItem
+import com.alhikmah.smms.domain.model.MediaAsset
+import com.alhikmah.smms.domain.model.MediaCategory
+import com.alhikmah.smms.domain.model.MediaKind
+import com.alhikmah.smms.domain.model.MediaPresentation
+import com.alhikmah.smms.domain.model.MediaSlide
+import com.alhikmah.smms.domain.model.MediaSourceType
+import com.alhikmah.smms.domain.model.PrayerName
+import com.alhikmah.smms.domain.repository.InspirationRepository
+import com.alhikmah.smms.domain.repository.MediaRepository
+import com.alhikmah.smms.platform.AppClock
+import java.net.URI
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+
+class RoomInspirationRepository(
+    private val database: AppDatabase,
+    private val clock: AppClock,
+    private val audit: AuditWriter,
+) : InspirationRepository {
+    private val dao = database.inspirationDao()
+
+    override fun observeActive(): Flow<List<InspirationItem>> =
+        dao.observeActive().map { rows -> rows.map { it.toDomain() } }
+
+    override fun observeAll(): Flow<List<InspirationItem>> =
+        dao.observeAll().map { rows -> rows.map { it.toDomain() } }
+
+    override suspend fun getAll(): List<InspirationItem> =
+        dao.observeAll().first().map { it.toDomain() }
+
+    override suspend fun create(
+        item: InspirationItem,
+        adminId: String?,
+        ip: String?,
+    ): Outcome<InspirationItem> = dbOutcome {
+        validate(item)?.let { throw it }
+        val now = clock.nowMillis()
+        val saved = item.copy(
+            id = item.id.ifBlank { newId() },
+            text = item.text.trim(),
+            arabicText = item.arabicText?.trim()?.takeIf { it.isNotEmpty() },
+            source = item.source?.trim()?.takeIf { it.isNotEmpty() },
+            createdAt = item.createdAt.takeIf { it > 0 } ?: now,
+            updatedAt = now,
+        )
+        database.withTransaction {
+            dao.upsert(saved.toEntity())
+            audit.record(
+                adminId = adminId,
+                action = "INSPIRATION_CREATE",
+                entityType = "inspiration",
+                entityId = saved.id,
+                summary = mapOf("category" to saved.category.id),
+                ip = ip,
+            )
+        }
+        saved
+    }
+
+    override suspend fun update(
+        item: InspirationItem,
+        adminId: String?,
+        ip: String?,
+    ): Outcome<InspirationItem> = dbOutcome {
+        validate(item)?.let { throw it }
+        val existing = dao.getById(item.id) ?: throw DomainError.NotFound("Inspirasi tidak ditemukan")
+        val saved = item.copy(
+            text = item.text.trim(),
+            arabicText = item.arabicText?.trim()?.takeIf { it.isNotEmpty() },
+            source = item.source?.trim()?.takeIf { it.isNotEmpty() },
+            createdAt = existing.createdAt,
+            updatedAt = clock.nowMillis(),
+        )
+        database.withTransaction {
+            dao.upsert(saved.toEntity())
+            audit.record(
+                adminId = adminId,
+                action = "INSPIRATION_UPDATE",
+                entityType = "inspiration",
+                entityId = saved.id,
+                summary = mapOf("category" to saved.category.id),
+                ip = ip,
+            )
+        }
+        saved
+    }
+
+    override suspend fun delete(id: String, adminId: String?, ip: String?): Outcome<Unit> = dbOutcome {
+        database.withTransaction {
+            val existing = dao.getById(id) ?: throw DomainError.NotFound("Inspirasi tidak ditemukan")
+            dao.delete(id)
+            audit.record(
+                adminId = adminId,
+                action = "INSPIRATION_DELETE",
+                entityType = "inspiration",
+                entityId = id,
+                summary = mapOf("category" to existing.category),
+                ip = ip,
+            )
+        }
+    }
+
+    private fun validate(item: InspirationItem): DomainError? {
+        if (item.text.trim().isEmpty()) return DomainError.Validation("text", "Teks wajib diisi.")
+        if (item.text.length > 1000) return DomainError.Validation("text", "Teks maksimal 1000 karakter.")
+        if ((item.arabicText?.length ?: 0) > 2000) {
+            return DomainError.Validation("arabicText", "Teks Arab maksimal 2000 karakter.")
+        }
+        if ((item.source?.length ?: 0) > 200) {
+            return DomainError.Validation("source", "Sumber maksimal 200 karakter.")
+        }
+        if (item.sortOrder < 0) return DomainError.Validation("sortOrder", "Urutan tidak boleh negatif.")
+        return null
+    }
+}
+
+class RoomMediaRepository(
+    private val database: AppDatabase,
+    private val fileStore: MediaFileStore,
+    private val clock: AppClock,
+    private val audit: AuditWriter,
+) : MediaRepository {
+    private val assetDao = database.mediaAssetDao()
+    private val audioDao = database.audioEventDao()
+    private val slideDao = database.mediaSlideDao()
+
+    override fun observeAssets(): Flow<List<MediaAsset>> =
+        assetDao.observeAll().map { rows -> rows.map { it.toDomain() } }
+
+    override fun observeAudioEvents(): Flow<List<AudioEvent>> =
+        audioDao.observeAll().map { rows -> rows.map { it.toDomain() } }
+
+    override fun observeMediaSlides(): Flow<List<MediaSlide>> =
+        slideDao.observeAll().map { rows -> rows.map { it.toDomain() } }
+
+    override suspend fun getAssets(): List<MediaAsset> =
+        assetDao.observeAll().first().map { it.toDomain() }
+
+    override suspend fun getAsset(id: String): MediaAsset? =
+        assetDao.getById(id)?.toDomain()
+
+    override suspend fun getAudioEvents(): List<AudioEvent> = audioDao.getAll().map { it.toDomain() }
+
+    override suspend fun getMediaSlides(): List<MediaSlide> =
+        slideDao.getAll().map { it.toDomain() }
+
+    override suspend fun createAsset(
+        kind: MediaKind,
+        category: MediaCategory?,
+        title: String,
+        extension: String,
+        bytes: ByteArray,
+        adminId: String?,
+        ip: String?,
+    ): Outcome<MediaAsset> = dbOutcome {
+        if (title.trim().isEmpty()) throw DomainError.Validation("title", "Judul wajib diisi.")
+        if (kind == MediaKind.VIDEO && category != null) {
+            throw DomainError.Validation("category", "Kategori audio tidak berlaku untuk video.")
+        }
+        val stored = try {
+            fileStore.store(kind, extension, bytes)
+        } catch (error: MediaFileException) {
+            throw DomainError.Validation("file", error.message ?: "File media tidak valid.")
+        }
+        val now = clock.nowMillis()
+        val asset = MediaAsset(
+            id = newId(),
+            kind = kind,
+            category = category,
+            title = title.trim(),
+            sourceType = MediaSourceType.FILE,
+            filePath = stored.path,
+            mimeType = stored.mimeType,
+            sizeBytes = stored.sizeBytes,
+            durationMs = stored.durationMs,
+            createdAt = now,
+            updatedAt = now,
+        )
+        try {
+            database.withTransaction {
+                assetDao.upsert(asset.toEntity())
+                audit.record(
+                    adminId = adminId,
+                    action = "MEDIA_ASSET_UPLOAD",
+                    entityType = "media_asset",
+                    entityId = asset.id,
+                    summary = mapOf("kind" to kind.id, "bytes" to asset.sizeBytes.toString()),
+                    ip = ip,
+                )
+            }
+        } catch (error: Throwable) {
+            fileStore.delete(stored.path)
+            throw error
+        }
+        asset
+    }
+
+    override suspend fun deleteAsset(id: String, adminId: String?, ip: String?): Outcome<Unit> = dbOutcome {
+        database.withTransaction {
+            val asset = assetDao.getById(id) ?: throw DomainError.NotFound("Media tidak ditemukan")
+            if (assetDao.countAudioReferences(id) > 0 || assetDao.countSlideReferences(id) > 0) {
+                throw DomainError.Conflict("Media masih dipakai oleh event atau slide.")
+            }
+            assetDao.delete(id)
+            fileStore.delete(asset.filePath)
+            audit.record(
+                adminId = adminId,
+                action = "MEDIA_ASSET_DELETE",
+                entityType = "media_asset",
+                entityId = id,
+                summary = mapOf("kind" to asset.kind),
+                ip = ip,
+            )
+        }
+    }
+
+    override suspend fun replaceAudioEvents(
+        events: List<AudioEvent>,
+        adminId: String?,
+        ip: String?,
+    ): Outcome<List<AudioEvent>> = dbOutcome {
+        if (events.map { it.prayer }.distinct().size != events.size) {
+            throw DomainError.Validation("events", "Setiap shalat hanya boleh memiliki satu event.")
+        }
+        val byPrayer = events.associateBy { it.prayer }
+        PrayerName.entries.forEach { prayer ->
+            if (!byPrayer.containsKey(prayer)) {
+                throw DomainError.Validation("events", "Event untuk ${prayer.label} wajib ada.")
+            }
+        }
+        events.forEach { event ->
+            if (event.leadMinutes !in 1..60) {
+                throw DomainError.Validation("leadMinutes", "Offset harus 1–60 menit.")
+            }
+            if (event.enabled) {
+                val asset = event.assetId?.let { assetDao.getById(it) }
+                    ?: throw DomainError.Validation("assetId", "Pilih audio untuk ${event.prayer.label}.")
+                if (asset.kind != MediaKind.AUDIO.id) {
+                    throw DomainError.Validation("assetId", "Asset harus berupa audio.")
+                }
+            }
+        }
+        val now = clock.nowMillis()
+        database.withTransaction {
+            audioDao.upsertAll(events.map { it.copy(updatedAt = now).toEntity() })
+            audit.record(
+                adminId = adminId,
+                action = "AUDIO_EVENT_UPDATE",
+                entityType = "audio_event",
+                entityId = null,
+                summary = mapOf("events" to events.count { it.enabled }.toString()),
+                ip = ip,
+            )
+        }
+        audioDao.getAll().map { it.toDomain() }
+    }
+
+    override suspend fun saveMediaSlide(
+        slide: MediaSlide,
+        adminId: String?,
+        ip: String?,
+    ): Outcome<MediaSlide> = dbOutcome {
+        if (slide.title.trim().isEmpty()) throw DomainError.Validation("title", "Judul wajib diisi.")
+        if (slide.durationSeconds !in 5..3600) {
+            throw DomainError.Validation("durationSeconds", "Durasi harus 5–3600 detik.")
+        }
+        if (slide.activeFrom != null && slide.activeUntil != null &&
+            slide.activeUntil <= slide.activeFrom
+        ) {
+            throw DomainError.Validation("activeUntil", "Waktu selesai harus setelah waktu mulai.")
+        }
+        if (slide.priority < 0) throw DomainError.Validation("priority", "Prioritas tidak boleh negatif.")
+
+        val normalized = when (slide.sourceType) {
+            MediaSourceType.URL -> {
+                val url = slide.url?.trim().orEmpty()
+                validateDirectUrl(url)?.let { throw it }
+                slide.copy(url = url, assetId = null)
+            }
+            MediaSourceType.YOUTUBE -> {
+                val embed = YouTubeUrlParser.parse(slide.url.orEmpty())
+                    ?: throw DomainError.Validation(
+                        "url",
+                        "Gunakan URL YouTube watch/live/embed yang valid atau ID video.",
+                    )
+                slide.copy(url = embed.canonicalUrl, assetId = null)
+            }
+            MediaSourceType.FILE -> {
+                val asset = slide.assetId?.let { assetDao.getById(it) }
+                    ?: throw DomainError.Validation("assetId", "Pilih video yang diunggah.")
+                if (asset.kind != MediaKind.VIDEO.id) {
+                    throw DomainError.Validation("assetId", "Asset harus berupa video.")
+                }
+                slide.copy(url = null)
+            }
+        }
+        val now = clock.nowMillis()
+        val existing = slideDao.getById(normalized.id)
+        val saved = normalized.copy(
+            id = normalized.id.ifBlank { newId() },
+            title = normalized.title.trim(),
+            createdAt = existing?.createdAt ?: normalized.createdAt.takeIf { it > 0 } ?: now,
+            updatedAt = now,
+        )
+        database.withTransaction {
+            slideDao.upsert(saved.toEntity())
+            audit.record(
+                adminId = adminId,
+                action = if (existing == null) "MEDIA_SLIDE_CREATE" else "MEDIA_SLIDE_UPDATE",
+                entityType = "media_slide",
+                entityId = saved.id,
+                summary = mapOf(
+                    "source" to saved.sourceType.id,
+                    "presentation" to saved.presentation.id,
+                ),
+                ip = ip,
+            )
+        }
+        saved
+    }
+
+    override suspend fun deleteMediaSlide(id: String, adminId: String?, ip: String?): Outcome<Unit> = dbOutcome {
+        database.withTransaction {
+            slideDao.getById(id) ?: throw DomainError.NotFound("Slide media tidak ditemukan")
+            slideDao.delete(id)
+            audit.record(
+                adminId = adminId,
+                action = "MEDIA_SLIDE_DELETE",
+                entityType = "media_slide",
+                entityId = id,
+                ip = ip,
+            )
+        }
+    }
+
+    private fun validateDirectUrl(url: String): DomainError? {
+        val uri = runCatching { URI(url) }.getOrNull()
+        if (uri?.scheme?.lowercase() != "https" || uri.host.isNullOrBlank()) {
+            return DomainError.Validation("url", "URL media harus HTTPS yang valid.")
+        }
+        val host = uri.host.lowercase()
+        if (host == "youtube.com" || host.endsWith(".youtube.com") || host == "youtu.be") {
+            return DomainError.Validation(
+                "url",
+                "Gunakan jenis sumber YouTube Embed untuk URL YouTube.",
+            )
+        }
+        return null
+    }
+}

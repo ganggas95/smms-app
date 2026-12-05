@@ -22,7 +22,17 @@ object BackupTables {
         "sync_metadata",
         "sync_candidates",
         "sync_month_cache",
+        "inspiration_items",
+        "media_assets",
+        "audio_events",
+        "media_slides",
     )
 
-    const val SCHEMA_VERSION = 3
+    const val SCHEMA_VERSION = 4
+    val CONTENT_TABLES: List<String> = listOf(
+        "inspiration_items",
+        "media_assets",
+        "audio_events",
+        "media_slides",
+    )
 }

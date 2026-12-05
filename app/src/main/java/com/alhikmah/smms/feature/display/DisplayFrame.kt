@@ -1,5 +1,9 @@
 package com.alhikmah.smms.feature.display
 
+import com.alhikmah.smms.domain.display.AudioCue
+import com.alhikmah.smms.domain.display.InspirationFormatter
+import com.alhikmah.smms.domain.display.MediaSlideSelector
+import com.alhikmah.smms.domain.media.MediaDisplay
 import com.alhikmah.smms.domain.display.PrayerPriorityPolicy
 import com.alhikmah.smms.domain.display.PriorityMoment
 import com.alhikmah.smms.domain.display.PriorityState
@@ -9,6 +13,7 @@ import com.alhikmah.smms.domain.display.SlideAvailability
 import com.alhikmah.smms.domain.display.SlideConfig
 import com.alhikmah.smms.domain.display.SlidePlan
 import com.alhikmah.smms.domain.model.Announcement
+import com.alhikmah.smms.domain.model.InspirationItem
 import com.alhikmah.smms.domain.model.DisplayConfig
 import com.alhikmah.smms.domain.model.FridayAssignment
 import com.alhikmah.smms.domain.model.FridayRole
@@ -18,9 +23,11 @@ import com.alhikmah.smms.domain.model.IqamahRule
 import com.alhikmah.smms.domain.model.MosqueProfile
 import com.alhikmah.smms.domain.model.Officer
 import com.alhikmah.smms.domain.model.OfficerAssignment
+import com.alhikmah.smms.domain.model.MediaPresentation
 import com.alhikmah.smms.domain.model.PrayerName
 import com.alhikmah.smms.domain.model.PrayerSchedule
 import com.alhikmah.smms.domain.model.PrayerSource
+import com.alhikmah.smms.domain.model.MediaSlide
 import com.alhikmah.smms.domain.model.SlideType
 import com.alhikmah.smms.domain.schedule.IqamahSettings
 import com.alhikmah.smms.domain.schedule.PrayerTimelineResolver
@@ -56,6 +63,7 @@ data class AnnouncementDisplay(
     val content: String,
 )
 
+
 data class DisplayFrame(
     val mosqueName: String = "SMMS",
     val now: ZonedDateTime = ZonedDateTime.now(),
@@ -68,6 +76,9 @@ data class DisplayFrame(
     val officerRows: List<OfficerRow> = emptyList(),
     val fridays: List<FridayDisplay> = emptyList(),
     val announcements: List<AnnouncementDisplay> = emptyList(),
+    val runningText: String? = null,
+    val media: MediaDisplay? = null,
+    val audioCue: AudioCue? = null,
     val missingPrayers: Set<PrayerName> = emptySet(),
     val hasData: Boolean = false,
     val attribution: String? = null,
@@ -95,6 +106,10 @@ object DisplayFrameBuilder {
         fridayServices: List<FridayService>,
         fridayAssignments: Map<String, List<FridayAssignment>>,
         announcements: List<Announcement>,
+        inspirations: List<InspirationItem>,
+        mediaSlides: List<MediaSlide>,
+        mediaAssets: Map<String, com.alhikmah.smms.domain.model.MediaAsset>,
+        audioCue: AudioCue?,
         configs: List<DisplayConfig>,
         thresholds: PriorityThresholds,
         rotationElapsedMillis: Long,
@@ -143,19 +158,39 @@ object DisplayFrameBuilder {
             )
         }
 
+        val activeMedia = MediaSlideSelector.active(mediaSlides, mediaAssets, now)
+        val mediaConfig = configs.firstOrNull { it.slide == SlideType.MEDIA }
+        val media = activeMedia?.takeIf { mediaConfig?.enabled == true }?.let { active ->
+            MediaDisplay(
+                title = active.slide.title,
+                source = active.source,
+                youtube = active.youtube,
+                file = active.file,
+                presentation = active.slide.presentation,
+                durationSeconds = active.slide.durationSeconds,
+            )
+        }
+        val planConfigs = configs.map { config ->
+            if (config.slide == SlideType.MEDIA && activeMedia != null) {
+                config.copy(durationSeconds = activeMedia.slide.durationSeconds)
+            } else {
+                config
+            }
+        }
         val availability = SlideAvailability(
             hasOfficers = assignments.any { it.imamId != null || it.muazinId != null },
             hasFriday = fridays.isNotEmpty(),
             hasAnnouncements = activeAnnouncements.isNotEmpty(),
+            hasMedia = media != null,
         )
         val plan: SlidePlan = RotationEngine.plan(
-            configs = configs.map { SlideConfig(it.slide, it.durationSeconds, it.enabled, it.order) },
+            configs = planConfigs.map { SlideConfig(it.slide, it.durationSeconds, it.enabled, it.order) },
             availability = availability,
         )
-        val currentSlide = if (priority.isPriority) {
-            SlideType.PRAYER
-        } else {
-            RotationEngine.current(plan, rotationElapsedMillis)?.type ?: SlideType.PRAYER
+        val currentSlide = when {
+            priority.isPriority -> SlideType.PRAYER
+            media?.presentation == MediaPresentation.TAKEOVER -> SlideType.MEDIA
+            else -> RotationEngine.current(plan, rotationElapsedMillis)?.type ?: SlideType.PRAYER
         }
 
         val upcoming = timeline.upcoming
@@ -186,10 +221,14 @@ object DisplayFrameBuilder {
             officerRows = officerRows,
             fridays = fridays,
             announcements = activeAnnouncements.map { AnnouncementDisplay(it.title, it.content) },
+            runningText = InspirationFormatter.ticker(inspirations),
+            media = media,
+            audioCue = audioCue,
             missingPrayers = timeline.missing,
             hasData = todaySchedules.isNotEmpty(),
             attribution = if (todaySchedules.any { it.source == PrayerSource.SYNC }) ATTRIBUTION else null,
-            planSignature = plan.slides.joinToString("|") { "${it.type.id}:${it.durationSeconds}" },
+            planSignature = plan.slides.joinToString("|") { "${it.type.id}:${it.durationSeconds}" } +
+                "|media:${media?.source ?: "-"}:${media?.durationSeconds ?: 0}",
         )
     }
 }

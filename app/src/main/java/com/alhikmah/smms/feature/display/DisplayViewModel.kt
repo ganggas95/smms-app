@@ -3,15 +3,20 @@ package com.alhikmah.smms.feature.display
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.alhikmah.smms.domain.display.AudioEventScheduler
 import com.alhikmah.smms.domain.display.FridayDisplaySelector
 import com.alhikmah.smms.domain.display.PriorityThresholds
 import com.alhikmah.smms.domain.model.Announcement
+import com.alhikmah.smms.domain.model.AudioEvent
 import com.alhikmah.smms.domain.model.DisplayBackground
 import com.alhikmah.smms.domain.model.DisplayConfig
 import com.alhikmah.smms.domain.model.FridayAssignment
 import com.alhikmah.smms.domain.model.FridayService
 import com.alhikmah.smms.domain.model.IqamahOverride
 import com.alhikmah.smms.domain.model.IqamahRule
+import com.alhikmah.smms.domain.model.InspirationItem
+import com.alhikmah.smms.domain.model.MediaAsset
+import com.alhikmah.smms.domain.model.MediaSlide
 import com.alhikmah.smms.domain.model.MosqueProfile
 import com.alhikmah.smms.domain.model.Officer
 import com.alhikmah.smms.domain.model.OfficerAssignment
@@ -21,7 +26,9 @@ import com.alhikmah.smms.domain.repository.AssignmentRepository
 import com.alhikmah.smms.domain.repository.DisplayBackgroundRepository
 import com.alhikmah.smms.domain.repository.DisplayConfigRepository
 import com.alhikmah.smms.domain.repository.FridayRepository
+import com.alhikmah.smms.domain.repository.InspirationRepository
 import com.alhikmah.smms.domain.repository.IqamahRepository
+import com.alhikmah.smms.domain.repository.MediaRepository
 import com.alhikmah.smms.domain.repository.MosqueRepository
 import com.alhikmah.smms.domain.repository.OfficerRepository
 import com.alhikmah.smms.domain.repository.PrayerRepository
@@ -60,6 +67,8 @@ class DisplayViewModel(
     private val announcements: AnnouncementRepository,
     private val displayConfigs: DisplayConfigRepository,
     private val backgrounds: DisplayBackgroundRepository,
+    private val inspirations: InspirationRepository,
+    private val mediaRepository: MediaRepository,
     private val settings: SettingsRepository,
     private val clock: AppClock,
 ) : ViewModel() {
@@ -145,12 +154,30 @@ class DisplayViewModel(
         FridayData(people, services, assignmentsByService)
     }
 
-    private val dataFlow: Flow<DisplayData> = combine(
+    private val baseDataFlow: Flow<DisplayData> = combine(
         fridayDataFlow,
         announcements.observeAll(),
         displayConfigs.observeAll(),
     ) { fridayData, allAnnouncements, configs ->
         DisplayData(fridayData, allAnnouncements, configs)
+    }
+
+    private val contentFlow = combine(
+        inspirations.observeAll(),
+        mediaRepository.observeAssets(),
+        mediaRepository.observeMediaSlides(),
+        mediaRepository.observeAudioEvents(),
+    ) { allInspirations, allAssets, allSlides, allAudioEvents ->
+        ContentData(allInspirations, allAssets, allSlides, allAudioEvents)
+    }
+
+    private val dataFlow: Flow<DisplayData> = combine(baseDataFlow, contentFlow) { base, content ->
+        base.copy(
+            inspirations = content.inspirations,
+            assets = content.assets,
+            mediaSlides = content.mediaSlides,
+            audioEvents = content.audioEvents,
+        )
     }
 
     init {
@@ -184,6 +211,18 @@ class DisplayViewModel(
         val fridayAssignments = services.associate { service ->
             service.id to snapshot.friday.assignments[service.id].orEmpty()
         }
+        val assets = snapshot.assets.associateBy { it.id }
+        val prayerTimes = snapshot.friday.people.core.schedules
+            .filter { it.date == today }
+            .associate { it.prayer to it.time }
+        val audioCue = AudioEventScheduler.resolve(
+            now = now,
+            zone = zone,
+            date = today,
+            prayerTimes = prayerTimes,
+            events = snapshot.audioEvents,
+            assets = assets,
+        )
         val hijri = profile?.let { HijriDateProvider.format(today, it.hijriOffsetDays) }
 
         val elapsed = rotationStartedAt?.let { Duration.between(it, now).toMillis() } ?: 0L
@@ -199,6 +238,10 @@ class DisplayViewModel(
             fridayServices = services,
             fridayAssignments = fridayAssignments,
             announcements = snapshot.announcements,
+            inspirations = snapshot.inspirations,
+            mediaSlides = snapshot.mediaSlides,
+            mediaAssets = assets,
+            audioCue = audioCue,
             configs = snapshot.configs,
             thresholds = thresholds,
             rotationElapsedMillis = elapsed,
@@ -233,6 +276,10 @@ class DisplayViewModel(
                 fridayServices = services,
                 fridayAssignments = fridayAssignments,
                 announcements = snapshot.announcements,
+                inspirations = snapshot.inspirations,
+                mediaSlides = snapshot.mediaSlides,
+                mediaAssets = assets,
+                audioCue = audioCue,
                 configs = snapshot.configs,
                 thresholds = thresholds,
                 rotationElapsedMillis = 0L,
@@ -278,10 +325,21 @@ class DisplayViewModel(
         val assignments: Map<String, List<FridayAssignment>> = emptyMap(),
     )
 
+    private data class ContentData(
+        val inspirations: List<InspirationItem> = emptyList(),
+        val assets: List<MediaAsset> = emptyList(),
+        val mediaSlides: List<MediaSlide> = emptyList(),
+        val audioEvents: List<AudioEvent> = emptyList(),
+    )
+
     private data class DisplayData(
         val friday: FridayData = FridayData(),
         val announcements: List<Announcement> = emptyList(),
         val configs: List<DisplayConfig> = emptyList(),
+        val inspirations: List<InspirationItem> = emptyList(),
+        val assets: List<MediaAsset> = emptyList(),
+        val mediaSlides: List<MediaSlide> = emptyList(),
+        val audioEvents: List<AudioEvent> = emptyList(),
     )
 }
 
@@ -301,6 +359,8 @@ class DisplayViewModelFactory(
                 announcements = container.announcementRepository,
                 displayConfigs = container.displayConfigRepository,
                 backgrounds = container.displayBackgroundRepository,
+                inspirations = container.inspirationRepository,
+                mediaRepository = container.mediaRepository,
                 settings = container.settingsRepository,
                 clock = container.clock,
             ) as T

@@ -85,6 +85,8 @@ class BackupServiceImplTest {
         )
         val display = File(filesDir, "display").apply { mkdirs() }
         File(display, "background-1.jpg").writeBytes(byteArrayOf(1, 2, 3))
+        val media = File(filesDir, "media/audio").apply { mkdirs() }
+        File(media, "tarhim.mp3").writeBytes(byteArrayOf(4, 5, 6, 7))
 
         val created = service.create(passphrase = null)
         assertIs<Outcome.Success<BackupInfo>>(created)
@@ -105,13 +107,15 @@ class BackupServiceImplTest {
             ),
         )
         File(display, "background-1.jpg").delete()
+        File(media, "tarhim.mp3").delete()
 
         val restored = service.restore(backupBytes, passphrase = null)
         assertIs<Outcome.Success<RestoreResult>>(restored)
         assertEquals("before", database.appSettingDao().get("test.key"))
         assertEquals("04:45", database.prayerScheduleDao().find("2026-12-05", "SUBUH")?.prayerTime)
         assertTrue(File(display, "background-1.jpg").isFile)
-        assertEquals(1, restored.value.filesRestored)
+        assertTrue(File(filesDir, "media/audio/tarhim.mp3").isFile)
+        assertEquals(2, restored.value.filesRestored)
     }
 
     @Test

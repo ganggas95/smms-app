@@ -10,6 +10,7 @@ const DEFAULT_DURATIONS: Record<string, number> = {
   OFFICERS: 15,
   FRIDAY: 15,
   ANNOUNCEMENTS: 20,
+  MEDIA: 30,
 };
 
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;

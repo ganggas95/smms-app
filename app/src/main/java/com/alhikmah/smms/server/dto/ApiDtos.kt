@@ -340,3 +340,92 @@ data class RestoreResultDto(
     val safetyBackup: String? = null,
     val filesRestored: Int,
 )
+
+@Serializable
+data class InspirationDto(
+    val id: String,
+    val category: String,
+    val arabicText: String? = null,
+    val text: String,
+    val source: String? = null,
+    val sortOrder: Int = 0,
+    val isActive: Boolean = true,
+    val createdAt: Long = 0L,
+    val updatedAt: Long = 0L,
+)
+
+@Serializable
+data class InspirationRequest(
+    val category: String,
+    val arabicText: String? = null,
+    val text: String,
+    val source: String? = null,
+    val sortOrder: Int = 0,
+    val isActive: Boolean = true,
+)
+
+@Serializable
+data class InspirationListDto(val items: List<InspirationDto>)
+
+@Serializable
+data class MediaAssetDto(
+    val id: String,
+    val kind: String,
+    val category: String? = null,
+    val title: String,
+    val sourceType: String,
+    val url: String? = null,
+    val mimeType: String? = null,
+    val sizeBytes: Long,
+    val durationMs: Long? = null,
+    val createdAt: Long = 0L,
+)
+
+@Serializable
+data class MediaAssetListDto(val items: List<MediaAssetDto>)
+
+@Serializable
+data class AudioEventDto(
+    val prayer: String,
+    val assetId: String? = null,
+    val leadMinutes: Int = 15,
+    val loop: Boolean = false,
+    val enabled: Boolean = false,
+)
+
+@Serializable
+data class AudioEventsDto(val events: List<AudioEventDto>)
+
+@Serializable
+data class MediaSlideDto(
+    val id: String,
+    val title: String,
+    val sourceType: String,
+    val url: String? = null,
+    val assetId: String? = null,
+    val presentation: String,
+    val durationSeconds: Int,
+    val activeFrom: Long? = null,
+    val activeUntil: Long? = null,
+    val priority: Int = 0,
+    val enabled: Boolean = true,
+    val createdAt: Long = 0L,
+    val updatedAt: Long = 0L,
+)
+
+@Serializable
+data class MediaSlideListDto(val items: List<MediaSlideDto>)
+
+@Serializable
+data class MediaSlideRequest(
+    val title: String,
+    val sourceType: String,
+    val url: String? = null,
+    val assetId: String? = null,
+    val presentation: String = "ROTATION",
+    val durationSeconds: Int = 30,
+    val activeFrom: Long? = null,
+    val activeUntil: Long? = null,
+    val priority: Int = 0,
+    val enabled: Boolean = true,
+)

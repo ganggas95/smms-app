@@ -6,6 +6,7 @@ import com.alhikmah.smms.server.dto.ErrorResponse
 import com.alhikmah.smms.server.dto.HealthResponse
 import com.alhikmah.smms.server.routes.authenticatedSessionRoutes
 import com.alhikmah.smms.server.routes.backupRoutes
+import com.alhikmah.smms.server.routes.contentRoutes
 import com.alhikmah.smms.server.routes.configurationRoutes
 import com.alhikmah.smms.server.routes.publicAuthRoutes
 import com.alhikmah.smms.server.routes.syncRoutes
@@ -127,6 +128,7 @@ fun Application.smmsApiModule(api: SmmsApi) {
             configurationRoutes(api)
             systemRoutes(api)
             backupRoutes(api)
+            contentRoutes(api)
             syncRoutes(api)
         }
     }

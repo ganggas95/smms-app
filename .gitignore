@@ -32,3 +32,6 @@ keystore.properties
 # pnpm local store
 .pnpm-store/
 dashboard-web/.pnpm-store/
+
+# IDE
+/.idea/

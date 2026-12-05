@@ -28,7 +28,7 @@ import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.io.readByteArray
 
-private const val MAX_BACKUP_UPLOAD_BYTES = 65L * 1024 * 1024
+private const val MAX_BACKUP_UPLOAD_BYTES = 513L * 1024 * 1024
 
 fun Route.backupRoutes(api: SmmsApi) {
     post("/backup") {
@@ -69,7 +69,7 @@ fun Route.backupRoutes(api: SmmsApi) {
     post("/backup/restore") {
         val contentLength = call.request.contentLength()
         if (contentLength != null && contentLength > MAX_BACKUP_UPLOAD_BYTES) {
-            call.respondError(DomainError.PayloadTooLarge("Ukuran upload maksimal 64 MB."))
+            call.respondError(DomainError.PayloadTooLarge("Ukuran upload maksimal 512 MB."))
             return@post
         }
         val multipart = try {
@@ -114,7 +114,7 @@ fun Route.backupRoutes(api: SmmsApi) {
         }
 
         if (tooLarge) {
-            call.respondError(DomainError.PayloadTooLarge("Ukuran file backup maksimal 64 MB."))
+            call.respondError(DomainError.PayloadTooLarge("Ukuran file backup maksimal 512 MB."))
             return@post
         }
         val fileBytes = bytes

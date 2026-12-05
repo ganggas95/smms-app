@@ -4,6 +4,8 @@ import android.database.sqlite.SQLiteDatabase
 import com.alhikmah.smms.data.db.AppDatabase
 import com.alhikmah.smms.data.db.DatabaseGate
 import com.alhikmah.smms.data.db.entity.AppSettingEntity
+import com.alhikmah.smms.data.db.entity.AudioEventEntity
+import com.alhikmah.smms.data.db.entity.DisplayConfigEntity
 import com.alhikmah.smms.data.repository.AuditWriter
 import com.alhikmah.smms.data.repository.dbOutcome
 import com.alhikmah.smms.domain.DomainError
@@ -11,6 +13,7 @@ import com.alhikmah.smms.domain.Outcome
 import com.alhikmah.smms.domain.backup.BackupInfo
 import com.alhikmah.smms.domain.backup.BackupService
 import com.alhikmah.smms.domain.backup.RestoreResult
+import com.alhikmah.smms.domain.model.SlideType
 import com.alhikmah.smms.domain.settings.AppSettingKeys
 import com.alhikmah.smms.platform.AppClock
 import java.io.ByteArrayInputStream
@@ -61,6 +64,7 @@ class BackupServiceImpl(
 ) : BackupService {
     private val backupDir = File(filesDir, "backups")
     private val displayDir = File(filesDir, "display")
+    private val mediaDir = File(filesDir, "media")
     private val mutex = Mutex()
     private val json = Json { prettyPrint = true; encodeDefaults = true }
 
@@ -94,7 +98,7 @@ class BackupServiceImpl(
     ): Outcome<RestoreResult> = mutex.withLock {
         if (bytes.size > MAX_BACKUP_BYTES) {
             return@withLock Outcome.Failure(
-                DomainError.PayloadTooLarge("Ukuran file backup maksimal 64 MB."),
+                DomainError.PayloadTooLarge("Ukuran file backup maksimal 512 MB."),
             )
         }
         val staging = File(cacheDir, "restore-${UUID.randomUUID()}")
@@ -117,9 +121,13 @@ class BackupServiceImpl(
                 )
 
             databaseGate.exclusive {
-                restoreDatabase(extracted.databaseFile)
+                restoreDatabase(extracted.databaseFile, extracted.manifest)
             }
-            val filesRestored = restoreFiles(extracted.displayFiles)
+            val filesRestored = restoreFiles(
+                extracted.displayFiles,
+                extracted.mediaFiles,
+                extracted.databaseFile.parentFile ?: staging,
+            )
             database.appSettingDao().put(
                 AppSettingEntity(
                     key = AppSettingKeys.BACKUP_LAST_CREATED_AT,
@@ -172,7 +180,7 @@ class BackupServiceImpl(
             val snapshot = snapshotDatabase()
             try {
                 val databaseBytes = snapshot.readBytes()
-                val files = displayFiles()
+                val files = contentFiles()
                 val manifestFiles = buildList {
                     add(BackupFileChecksum("database.db", databaseBytes.size.toLong(), sha256(databaseBytes)))
                     files.forEach { (entry, bytes) ->
@@ -192,7 +200,7 @@ class BackupServiceImpl(
                     files = files,
                 )
                 if (zipBytes.size > MAX_BACKUP_BYTES) {
-                    throw DomainError.PayloadTooLarge("Backup terlalu besar (maksimal 64 MB).")
+                    throw DomainError.PayloadTooLarge("Backup terlalu besar (maksimal 512 MB).")
                 }
                 val payload = if (passphrase.isNullOrBlank()) {
                     zipBytes
@@ -236,12 +244,20 @@ class BackupServiceImpl(
         return snapshot
     }
 
-    private fun displayFiles(): Map<String, ByteArray> {
-        if (!displayDir.isDirectory) return emptyMap()
-        return displayDir.listFiles { file -> file.isFile }
-            ?.filter { it.length() <= MAX_FILE_BYTES }
-            ?.associate { file -> "files/display/${file.name}" to file.readBytes() }
-            .orEmpty()
+    private fun contentFiles(): Map<String, ByteArray> = buildMap {
+        if (displayDir.isDirectory) {
+            displayDir.listFiles { file -> file.isFile }
+                ?.filter { it.length() <= MAX_FILE_BYTES }
+                ?.forEach { file -> put("files/display/${file.name}", file.readBytes()) }
+        }
+        if (mediaDir.isDirectory) {
+            mediaDir.walkTopDown()
+                .filter { it.isFile && it.length() <= MAX_FILE_BYTES }
+                .forEach { file ->
+                    val relative = file.relativeTo(mediaDir).invariantSeparatorsPath
+                    put("files/media/$relative", file.readBytes())
+                }
+        }
     }
 
     private fun buildZip(
@@ -308,6 +324,7 @@ class BackupServiceImpl(
         val manifest: BackupManifest,
         val databaseFile: File,
         val displayFiles: List<File>,
+        val mediaFiles: List<File>,
     )
 
     private fun extractArchive(zipBytes: ByteArray, staging: File): ExtractedBackup {
@@ -332,7 +349,8 @@ class BackupServiceImpl(
                         throw DomainError.PayloadTooLarge("Isi backup terlalu besar.")
                     }
                     if (entry.name.endsWith(".db") || entry.name == "manifest.json" ||
-                        entry.name.startsWith("files/display/")
+                        entry.name.startsWith("files/display/") ||
+                        entry.name.startsWith("files/media/")
                     ) {
                         destination.parentFile?.mkdirs()
                         destination.writeBytes(bytes)
@@ -355,7 +373,7 @@ class BackupServiceImpl(
         if (manifest.format != "smms-backup" || manifest.formatVersion != 1) {
             throw DomainError.Validation("file", "Format backup tidak didukung.")
         }
-        if (manifest.schemaVersion != BackupTables.SCHEMA_VERSION) {
+        if (manifest.schemaVersion !in 3..BackupTables.SCHEMA_VERSION) {
             throw DomainError.Validation("file", "Versi skema backup tidak didukung.")
         }
         val checksums = manifest.files.associateBy { it.path }
@@ -371,15 +389,19 @@ class BackupServiceImpl(
         val displayFiles = File(root, "files/display").listFiles { file -> file.isFile }
             ?.toList()
             .orEmpty()
-        displayFiles.forEach { file ->
-            val expected = checksums["files/display/${file.name}"]
+        val mediaFiles = File(root, "files/media").walkTopDown()
+            .filter { it.isFile }
+            .toList()
+        (displayFiles + mediaFiles).forEach { file ->
+            val relative = file.relativeTo(File(root, "files")).invariantSeparatorsPath
+            val expected = checksums["files/$relative"]
                 ?: throw DomainError.Validation("file", "Checksum file tidak ditemukan.")
             val bytes = file.readBytes()
             if (bytes.size.toLong() != expected.size || sha256(bytes) != expected.sha256) {
                 throw DomainError.Validation("file", "Checksum file ${file.name} tidak cocok.")
             }
         }
-        return ExtractedBackup(manifest, databaseFile, displayFiles)
+        return ExtractedBackup(manifest, databaseFile, displayFiles, mediaFiles)
     }
 
     private fun validateDatabase(file: File) {
@@ -388,7 +410,7 @@ class BackupServiceImpl(
             val version = db.rawQuery("PRAGMA user_version", null).use { cursor ->
                 if (cursor.moveToFirst()) cursor.getInt(0) else -1
             }
-            if (version != BackupTables.SCHEMA_VERSION) {
+            if (version !in 3..BackupTables.SCHEMA_VERSION) {
                 throw DomainError.Validation("file", "Versi database backup tidak didukung.")
             }
             val integrity = db.rawQuery("PRAGMA integrity_check", null).use { cursor ->
@@ -402,14 +424,18 @@ class BackupServiceImpl(
         }
     }
 
-    private fun restoreDatabase(backupFile: File) {
+    private suspend fun restoreDatabase(backupFile: File, manifest: BackupManifest) {
         val db = database.openHelper.writableDatabase
+        val tablesToCopy = manifest.tables.filter { it in BackupTables.DATA_TABLES }.distinct()
         db.execSQL("PRAGMA foreign_keys = OFF")
         try {
             db.execSQL("ATTACH DATABASE ? AS restore_db", arrayOf(backupFile.absolutePath))
             try {
                 database.runInTransaction {
-                    BackupTables.DATA_TABLES.forEach { table ->
+                    (BackupTables.CONTENT_TABLES - tablesToCopy.toSet()).forEach { table ->
+                        db.execSQL("DELETE FROM `$table`")
+                    }
+                    tablesToCopy.forEach { table ->
                         db.execSQL("DELETE FROM `$table`")
                         db.execSQL("INSERT INTO `$table` SELECT * FROM restore_db.`$table`")
                     }
@@ -420,6 +446,7 @@ class BackupServiceImpl(
                         }
                     }
                 }
+                ensureContentDefaults()
             } finally {
                 db.execSQL("DETACH DATABASE restore_db")
             }
@@ -428,13 +455,56 @@ class BackupServiceImpl(
         }
     }
 
-    private fun restoreFiles(staged: List<File>): Int {
-        displayDir.mkdirs()
-        displayDir.listFiles()?.forEach { it.delete() }
-        staged.forEach { source ->
-            source.copyTo(File(displayDir, source.name), overwrite = true)
+    private suspend fun ensureContentDefaults() {
+        val display = database.displayConfigDao().getAll()
+        if (display.none { it.slideType == SlideType.MEDIA.id }) {
+            database.displayConfigDao().upsertAll(
+                listOf(
+                    DisplayConfigEntity(
+                        slideType = SlideType.MEDIA.id,
+                        durationSeconds = 30,
+                        isEnabled = true,
+                        displayOrder = display.maxOfOrNull { it.displayOrder }?.plus(1) ?: 4,
+                        updatedAt = clock.nowMillis(),
+                    ),
+                ),
+            )
         }
-        return staged.size
+        if (database.audioEventDao().getAll().isEmpty()) {
+            database.audioEventDao().upsertAll(
+                com.alhikmah.smms.domain.model.PrayerName.entries.map { prayer ->
+                    AudioEventEntity(
+                        prayerName = prayer.id,
+                        leadMinutes = 15,
+                        loop = false,
+                        enabled = false,
+                        updatedAt = clock.nowMillis(),
+                    )
+                },
+            )
+        }
+    }
+
+    private fun restoreFiles(
+        displayFiles: List<File>,
+        mediaFiles: List<File>,
+        stagingRoot: File,
+    ): Int {
+        replaceDirectory(displayDir, File(stagingRoot, "files/display"))
+        replaceDirectory(mediaDir, File(stagingRoot, "files/media"))
+        return displayFiles.size + mediaFiles.size
+    }
+
+    private fun replaceDirectory(target: File, stagedRoot: File) {
+        target.mkdirs()
+        target.listFiles()?.forEach { it.deleteRecursively() }
+        if (!stagedRoot.isDirectory) return
+        stagedRoot.walkTopDown().filter { it.isFile }.forEach { source ->
+            val relative = source.relativeTo(stagedRoot)
+            val destination = File(target, relative.path)
+            destination.parentFile?.mkdirs()
+            source.copyTo(destination, overwrite = true)
+        }
     }
 
     private fun sha256(bytes: ByteArray): String {
@@ -445,9 +515,9 @@ class BackupServiceImpl(
     private companion object {
         const val EXTENSION = ".smmsbackup"
         const val MAX_BACKUPS = 10
-        const val MAX_FILE_BYTES = 16L * 1024 * 1024
-        const val MAX_EXTRACTED_BYTES = 64L * 1024 * 1024
-        const val MAX_BACKUP_BYTES = 64L * 1024 * 1024
+        const val MAX_FILE_BYTES = 128L * 1024 * 1024
+        const val MAX_EXTRACTED_BYTES = 512L * 1024 * 1024
+        const val MAX_BACKUP_BYTES = 512L * 1024 * 1024
         val FILE_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")
         val NAME_PATTERN = Regex("^[A-Za-z0-9._-]+\\.smmsbackup$")
     }

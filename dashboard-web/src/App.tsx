@@ -15,6 +15,9 @@ import { AssignmentsPage } from "./pages/AssignmentsPage";
 import { FridayPage } from "./pages/FridayPage";
 import { AnnouncementsPage } from "./pages/AnnouncementsPage";
 import { DisplayPage } from "./pages/DisplayPage";
+import { InspirationsPage } from "./pages/InspirationsPage";
+import { AudioPage } from "./pages/AudioPage";
+import { MediaPage } from "./pages/MediaPage";
 import { SyncPage } from "./pages/SyncPage";
 import { SystemPage } from "./pages/SystemPage";
 import { BackupPage } from "./pages/BackupPage";
@@ -164,6 +167,12 @@ function renderPage(path: string, admin: Admin, logout: () => void) {
       return <AnnouncementsPage />;
     case "/display":
       return <DisplayPage />;
+    case "/inspirations":
+      return <InspirationsPage />;
+    case "/audio":
+      return <AudioPage />;
+    case "/media":
+      return <MediaPage />;
     case "/sync":
       return <SyncPage />;
     case "/system":

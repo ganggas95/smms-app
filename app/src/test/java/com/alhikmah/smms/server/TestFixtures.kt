@@ -8,6 +8,14 @@ import com.alhikmah.smms.domain.Outcome
 import com.alhikmah.smms.domain.model.AdminAccount
 import com.alhikmah.smms.domain.model.AdminSession
 import com.alhikmah.smms.domain.model.Announcement
+import com.alhikmah.smms.domain.model.AudioEvent
+import com.alhikmah.smms.domain.model.InspirationItem
+import com.alhikmah.smms.domain.model.MediaAsset
+import com.alhikmah.smms.domain.model.MediaCategory
+import com.alhikmah.smms.domain.model.MediaKind
+import com.alhikmah.smms.domain.model.MediaSlide
+import com.alhikmah.smms.domain.model.MediaSourceType
+import com.alhikmah.smms.domain.model.PrayerName
 import com.alhikmah.smms.domain.model.AuditEntry
 import com.alhikmah.smms.domain.model.BackgroundMode
 import com.alhikmah.smms.domain.model.DisplayBackground
@@ -19,7 +27,6 @@ import com.alhikmah.smms.domain.model.IqamahRule
 import com.alhikmah.smms.domain.model.MosqueProfile
 import com.alhikmah.smms.domain.model.Officer
 import com.alhikmah.smms.domain.model.OfficerAssignment
-import com.alhikmah.smms.domain.model.PrayerName
 import com.alhikmah.smms.domain.model.PrayerSchedule
 import com.alhikmah.smms.domain.model.SlideType
 import com.alhikmah.smms.domain.repository.AdminRepository
@@ -29,6 +36,8 @@ import com.alhikmah.smms.domain.repository.AuditRepository
 import com.alhikmah.smms.domain.repository.DisplayBackgroundRepository
 import com.alhikmah.smms.domain.repository.DisplayConfigRepository
 import com.alhikmah.smms.domain.repository.FridayRepository
+import com.alhikmah.smms.domain.repository.InspirationRepository
+import com.alhikmah.smms.domain.repository.MediaRepository
 import com.alhikmah.smms.domain.repository.IqamahRepository
 import com.alhikmah.smms.domain.repository.MosqueRepository
 import com.alhikmah.smms.domain.repository.OfficerRepository
@@ -56,6 +65,7 @@ import java.time.ZoneId
 import java.util.UUID
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 
 class TestClock(var current: Instant) : AppClock {
     override fun now(): Instant = current
@@ -440,6 +450,112 @@ class FakeAnnouncementRepository(private val store: FakeStore, private val clock
     }
 }
 
+class FakeInspirationRepository : InspirationRepository {
+    private val state = kotlinx.coroutines.flow.MutableStateFlow<List<InspirationItem>>(emptyList())
+
+    override fun observeActive() = state.map { rows -> rows.filter { it.isActive } }
+    override fun observeAll() = state
+    override suspend fun getAll() = state.value
+
+    override suspend fun create(item: InspirationItem, adminId: String?, ip: String?): Outcome<InspirationItem> {
+        if (item.text.isBlank()) return Outcome.Failure(DomainError.Validation("text", "Teks wajib diisi"))
+        val saved = item.copy(id = item.id.ifBlank { "i-${state.value.size + 1}" })
+        state.value = state.value + saved
+        return Outcome.Success(saved)
+    }
+
+    override suspend fun update(item: InspirationItem, adminId: String?, ip: String?): Outcome<InspirationItem> {
+        if (state.value.none { it.id == item.id }) return Outcome.Failure(DomainError.NotFound("Tidak ditemukan"))
+        state.value = state.value.map { if (it.id == item.id) item else it }
+        return Outcome.Success(item)
+    }
+
+    override suspend fun delete(id: String, adminId: String?, ip: String?): Outcome<Unit> {
+        if (state.value.none { it.id == id }) return Outcome.Failure(DomainError.NotFound("Tidak ditemukan"))
+        state.value = state.value.filterNot { it.id == id }
+        return Outcome.Success(Unit)
+    }
+}
+
+class FakeMediaRepository : MediaRepository {
+    private val assets = kotlinx.coroutines.flow.MutableStateFlow<List<MediaAsset>>(emptyList())
+    private val audio = kotlinx.coroutines.flow.MutableStateFlow<List<AudioEvent>>(emptyList())
+    private val slides = kotlinx.coroutines.flow.MutableStateFlow<List<MediaSlide>>(emptyList())
+
+    override fun observeAssets() = assets
+    override fun observeAudioEvents() = audio
+    override fun observeMediaSlides() = slides
+    override suspend fun getAssets() = assets.value
+    override suspend fun getAsset(id: String) = assets.value.firstOrNull { it.id == id }
+    override suspend fun getAudioEvents() = audio.value
+    override suspend fun getMediaSlides() = slides.value
+
+    override suspend fun createAsset(
+        kind: MediaKind,
+        category: MediaCategory?,
+        title: String,
+        extension: String,
+        bytes: ByteArray,
+        adminId: String?,
+        ip: String?,
+    ): Outcome<MediaAsset> {
+        if (title.isBlank()) return Outcome.Failure(DomainError.Validation("title", "Judul wajib diisi"))
+        if (bytes.isEmpty()) return Outcome.Failure(DomainError.Validation("file", "File kosong"))
+        val asset = MediaAsset(
+            id = "asset-${assets.value.size + 1}",
+            kind = kind,
+            category = category,
+            title = title,
+            sourceType = MediaSourceType.FILE,
+            filePath = null,
+            sizeBytes = bytes.size.toLong(),
+            durationMs = 1000,
+        )
+        assets.value = assets.value + asset
+        return Outcome.Success(asset)
+    }
+
+    override suspend fun deleteAsset(id: String, adminId: String?, ip: String?): Outcome<Unit> {
+        if (assets.value.none { it.id == id }) return Outcome.Failure(DomainError.NotFound("Tidak ditemukan"))
+        if (audio.value.any { it.assetId == id } || slides.value.any { it.assetId == id }) {
+            return Outcome.Failure(DomainError.Conflict("Media masih dipakai"))
+        }
+        assets.value = assets.value.filterNot { it.id == id }
+        return Outcome.Success(Unit)
+    }
+
+    override suspend fun replaceAudioEvents(
+        events: List<AudioEvent>,
+        adminId: String?,
+        ip: String?,
+    ): Outcome<List<AudioEvent>> {
+        if (events.map { it.prayer }.distinct().size != events.size) {
+            return Outcome.Failure(DomainError.Validation("events", "Duplikat"))
+        }
+        if (events.map { it.prayer }.toSet() != PrayerName.entries.toSet()) {
+            return Outcome.Failure(DomainError.Validation("events", "Semua shalat wajib diisi"))
+        }
+        if (events.any { it.leadMinutes !in 1..60 }) {
+            return Outcome.Failure(DomainError.Validation("leadMinutes", "Offset harus 1–60 menit"))
+        }
+        audio.value = events
+        return Outcome.Success(events)
+    }
+
+    override suspend fun saveMediaSlide(slide: MediaSlide, adminId: String?, ip: String?): Outcome<MediaSlide> {
+        if (slide.title.isBlank()) return Outcome.Failure(DomainError.Validation("title", "Judul wajib diisi"))
+        val saved = slide.copy(id = slide.id.ifBlank { "slide-${slides.value.size + 1}" })
+        slides.value = slides.value.filterNot { it.id == saved.id } + saved
+        return Outcome.Success(saved)
+    }
+
+    override suspend fun deleteMediaSlide(id: String, adminId: String?, ip: String?): Outcome<Unit> {
+        if (slides.value.none { it.id == id }) return Outcome.Failure(DomainError.NotFound("Tidak ditemukan"))
+        slides.value = slides.value.filterNot { it.id == id }
+        return Outcome.Success(Unit)
+    }
+}
+
 class FakeBackupService : BackupService {
     var created: BackupInfo? = null
 
@@ -742,6 +858,8 @@ class TestFixture(
     val settings = FakeSettingsRepository(store)
     val background = FakeDisplayBackgroundRepository()
     val backup = FakeBackupService()
+    val inspirations = FakeInspirationRepository()
+    val media = FakeMediaRepository()
     val adminRepository = FakeAdminRepository(store, clock)
     val sessionRepository = FakeSessionRepository(store)
     val auditRepository = FakeAuditRepository(store, clock)
@@ -785,6 +903,8 @@ class TestFixture(
         announcements = announcementRepository,
         display = displayConfigRepository,
         background = background,
+        inspirations = inspirations,
+        media = media,
         backup = backup,
         settings = settings,
         sync = sync,

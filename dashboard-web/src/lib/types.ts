@@ -271,3 +271,68 @@ export interface CsvImportResult {
   preview: CsvPreviewRow[];
   issues: CsvImportIssue[];
 }
+
+export interface Inspiration {
+  id: string;
+  category: string;
+  arabicText: string | null;
+  text: string;
+  source: string | null;
+  sortOrder: number;
+  isActive: boolean;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface InspirationList {
+  items: Inspiration[];
+}
+
+export interface MediaAsset {
+  id: string;
+  kind: string;
+  category: string | null;
+  title: string;
+  sourceType: string;
+  url: string | null;
+  mimeType: string | null;
+  sizeBytes: number;
+  durationMs: number | null;
+  createdAt: number;
+}
+
+export interface MediaAssetList {
+  items: MediaAsset[];
+}
+
+export interface AudioEvent {
+  prayer: string;
+  assetId: string | null;
+  leadMinutes: number;
+  loop: boolean;
+  enabled: boolean;
+}
+
+export interface AudioEvents {
+  events: AudioEvent[];
+}
+
+export interface MediaSlide {
+  id: string;
+  title: string;
+  sourceType: string;
+  url: string | null;
+  assetId: string | null;
+  presentation: string;
+  durationSeconds: number;
+  activeFrom: number | null;
+  activeUntil: number | null;
+  priority: number;
+  enabled: boolean;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface MediaSlideList {
+  items: MediaSlide[];
+}

@@ -1,0 +1,112 @@
+package com.alhikmah.smms.domain.model
+
+enum class InspirationCategory(val id: String, val label: String) {
+    QUOTE("QUOTE", "Kata Mutiara"),
+    HADITH("HADITH", "Hadis"),
+    QURAN("QURAN", "Ayat Qur'an"),
+    ;
+
+    companion object {
+        fun fromId(value: String?): InspirationCategory? =
+            entries.firstOrNull { it.id.equals(value.orEmpty(), ignoreCase = true) }
+    }
+}
+
+data class InspirationItem(
+    val id: String,
+    val category: InspirationCategory,
+    val arabicText: String? = null,
+    val text: String,
+    val source: String? = null,
+    val sortOrder: Int = 0,
+    val isActive: Boolean = true,
+    val createdAt: Long = 0L,
+    val updatedAt: Long = 0L,
+)
+
+enum class MediaKind(val id: String) {
+    AUDIO("AUDIO"),
+    VIDEO("VIDEO"),
+    ;
+
+    companion object {
+        fun fromId(value: String?): MediaKind? =
+            entries.firstOrNull { it.id.equals(value.orEmpty(), ignoreCase = true) }
+    }
+}
+
+enum class MediaCategory(val id: String, val label: String) {
+    QURAN("QURAN", "Qur'an"),
+    TILAWAH("TILAWAH", "Tilawah"),
+    TARHIM("TARHIM", "Tarhim"),
+    SHOLAWAT("SHOLAWAT", "Sholawat"),
+    ;
+
+    companion object {
+        fun fromId(value: String?): MediaCategory? =
+            entries.firstOrNull { it.id.equals(value.orEmpty(), ignoreCase = true) }
+    }
+}
+
+enum class MediaSourceType(val id: String) {
+    URL("URL"),
+    FILE("FILE"),
+    YOUTUBE("YOUTUBE"),
+    ;
+
+    companion object {
+        fun fromId(value: String?): MediaSourceType? =
+            entries.firstOrNull { it.id.equals(value.orEmpty(), ignoreCase = true) }
+    }
+}
+
+enum class MediaPresentation(val id: String) {
+    ROTATION("ROTATION"),
+    TAKEOVER("TAKEOVER"),
+    ;
+
+    companion object {
+        fun fromId(value: String?): MediaPresentation? =
+            entries.firstOrNull { it.id.equals(value.orEmpty(), ignoreCase = true) }
+    }
+}
+
+data class MediaAsset(
+    val id: String,
+    val kind: MediaKind,
+    val category: MediaCategory? = null,
+    val title: String,
+    val sourceType: MediaSourceType = MediaSourceType.FILE,
+    val url: String? = null,
+    val filePath: String? = null,
+    val mimeType: String? = null,
+    val sizeBytes: Long = 0L,
+    val durationMs: Long? = null,
+    val createdAt: Long = 0L,
+    val updatedAt: Long = 0L,
+)
+
+data class AudioEvent(
+    val prayer: PrayerName,
+    val assetId: String? = null,
+    val leadMinutes: Int = 15,
+    val loop: Boolean = false,
+    val enabled: Boolean = false,
+    val updatedAt: Long = 0L,
+)
+
+data class MediaSlide(
+    val id: String,
+    val title: String,
+    val sourceType: MediaSourceType,
+    val url: String? = null,
+    val assetId: String? = null,
+    val presentation: MediaPresentation = MediaPresentation.ROTATION,
+    val durationSeconds: Int = 30,
+    val activeFrom: Long? = null,
+    val activeUntil: Long? = null,
+    val priority: Int = 0,
+    val enabled: Boolean = true,
+    val createdAt: Long = 0L,
+    val updatedAt: Long = 0L,
+)

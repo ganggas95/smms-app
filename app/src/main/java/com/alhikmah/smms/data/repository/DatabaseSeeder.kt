@@ -3,6 +3,7 @@ package com.alhikmah.smms.data.repository
 import androidx.room.withTransaction
 import com.alhikmah.smms.data.db.AppDatabase
 import com.alhikmah.smms.data.db.entity.AppSettingEntity
+import com.alhikmah.smms.data.db.entity.AudioEventEntity
 import com.alhikmah.smms.data.db.entity.DisplayConfigEntity
 import com.alhikmah.smms.data.db.entity.IqamahRuleEntity
 import com.alhikmah.smms.data.db.entity.MosqueEntity
@@ -21,6 +22,42 @@ class DatabaseSeeder(
     private val clock: AppClock,
     private val defaultTimezone: String,
 ) {
+    /**
+     * Adds rows introduced after the first-run seed. Called on every warm-up; idempotent.
+     */
+    suspend fun ensureContentDefaults() {
+        database.withTransaction {
+            val now = clock.nowMillis()
+            val display = database.displayConfigDao().getAll()
+            if (display.none { it.slideType == SlideType.MEDIA.id }) {
+                database.displayConfigDao().upsertAll(
+                    listOf(
+                        DisplayConfigEntity(
+                            slideType = SlideType.MEDIA.id,
+                            durationSeconds = 30,
+                            isEnabled = true,
+                            displayOrder = display.maxOfOrNull { it.displayOrder }?.plus(1) ?: 4,
+                            updatedAt = now,
+                        ),
+                    ),
+                )
+            }
+            if (database.audioEventDao().getAll().isEmpty()) {
+                database.audioEventDao().upsertAll(
+                    PrayerName.entries.map { prayer ->
+                        AudioEventEntity(
+                            prayerName = prayer.id,
+                            leadMinutes = 15,
+                            loop = false,
+                            enabled = false,
+                            updatedAt = now,
+                        )
+                    },
+                )
+            }
+        }
+    }
+
     suspend fun seedIfNeeded() {
         database.withTransaction {
             if (database.appSettingDao().get(AppSettingKeys.SCHEMA_SEEDED) == "true") {

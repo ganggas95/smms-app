@@ -6,6 +6,7 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -47,15 +48,33 @@ class MainActivity : ComponentActivity() {
                 val setupPin by container.setupPinManager.pin.collectAsStateWithLifecycle()
                 val frame by displayViewModel.frame.collectAsStateWithLifecycle()
                 val background by displayViewModel.background.collectAsStateWithLifecycle()
+                val mediaController = container.mediaController
+                val audioCue = frame.audioCue
+                LaunchedEffect(audioCue?.key) {
+                    if (audioCue == null) mediaController.stopAudio() else mediaController.playAudio(audioCue)
+                }
+                LaunchedEffect(frame.currentSlide, frame.media?.source, audioCue?.key) {
+                    val media = frame.media
+                    val showVideo = frame.currentSlide == com.alhikmah.smms.domain.model.SlideType.MEDIA &&
+                        media != null && !media.youtube && audioCue == null
+                    if (showVideo) mediaController.playVideo(media) else mediaController.stopVideo()
+                }
                 DisplayScreen(
                     frame = frame,
                     network = network,
                     background = background,
                     setupPin = setupPin,
                     overlayVisible = overlayVisible,
+                    videoPlayer = mediaController.videoPlayer,
+                    audioActive = audioCue != null,
                 )
             }
         }
+    }
+
+    override fun onStop() {
+        runCatching { (application as SmmsApp).container.mediaController.pauseForBackground() }
+        super.onStop()
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {

@@ -1,7 +1,7 @@
 export const PRAYERS = ["SUBUH", "ZUHUR", "ASAR", "MAGRIB", "ISYA"] as const;
 export const FRIDAY_ROLES = ["KHATIB", "IMAM", "MUAZIN", "BILAL"] as const;
 export const OFFICER_CATEGORIES = ["IMAM", "MUAZIN", "KHATIB", "BILAL"] as const;
-export const DISPLAY_SLIDES = ["PRAYER", "OFFICERS", "FRIDAY", "ANNOUNCEMENTS"] as const;
+export const DISPLAY_SLIDES = ["PRAYER", "OFFICERS", "FRIDAY", "ANNOUNCEMENTS", "MEDIA"] as const;
 
 export const PRAYER_LABEL: Record<string, string> = {
   SUBUH: "Subuh",
@@ -30,6 +30,7 @@ export const SLIDE_LABEL: Record<string, string> = {
   OFFICERS: "Petugas",
   FRIDAY: "Informasi Jumat",
   ANNOUNCEMENTS: "Pengumuman",
+  MEDIA: "Video / Live",
 };
 
 export const SOURCE_LABEL: Record<string, string> = {
