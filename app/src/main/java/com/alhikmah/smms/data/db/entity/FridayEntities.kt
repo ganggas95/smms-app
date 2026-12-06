@@ -20,6 +20,30 @@ data class FridayServiceEntity(
 )
 
 @Entity(
+    tableName = "friday_config",
+    foreignKeys = [
+        ForeignKey(
+            entity = MediaAssetEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["audio_asset_id"],
+            onDelete = ForeignKey.RESTRICT,
+        ),
+    ],
+    indices = [Index(value = ["audio_asset_id"])],
+)
+data class FridayConfigEntity(
+    @PrimaryKey val id: String = "default",
+    val enabled: Boolean = true,
+    @ColumnInfo(name = "audio_enabled") val audioEnabled: Boolean = false,
+    @ColumnInfo(name = "audio_asset_id") val audioAssetId: String? = null,
+    @ColumnInfo(name = "audio_lead_minutes") val audioLeadMinutes: Int = 15,
+    @ColumnInfo(name = "audio_loop") val audioLoop: Boolean = false,
+    @ColumnInfo(name = "khutbah_minutes") val khutbahMinutes: Int = 20,
+    @ColumnInfo(name = "shalat_minutes") val shalatMinutes: Int = 15,
+    @ColumnInfo(name = "updated_at") val updatedAt: Long = 0L,
+)
+
+@Entity(
     tableName = "friday_assignments",
     foreignKeys = [
         ForeignKey(

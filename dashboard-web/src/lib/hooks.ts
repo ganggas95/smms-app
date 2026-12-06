@@ -45,3 +45,30 @@ export function useNotice() {
   const clear = useCallback(() => setNotice(null), []);
   return { notice, show, clear };
 }
+
+export function usePagination<T>(items: T[], initialPageSize = 10) {
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(initialPageSize);
+
+  const totalItems = items.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+  const safePage = Math.min(Math.max(1, page), totalPages);
+  const startIndex = (safePage - 1) * pageSize;
+  const pageItems = items.slice(startIndex, startIndex + pageSize);
+
+  const changePageSize = useCallback((nextSize: number) => {
+    setPageSize(nextSize);
+    setPage(1);
+  }, []);
+
+  return {
+    page: safePage,
+    setPage,
+    pageSize,
+    setPageSize: changePageSize,
+    totalItems,
+    totalPages,
+    startIndex,
+    pageItems,
+  };
+}

@@ -4,7 +4,9 @@ import androidx.room.Dao
 import androidx.room.Query
 import androidx.room.Upsert
 import com.alhikmah.smms.data.db.entity.AudioEventEntity
+import com.alhikmah.smms.data.db.entity.AudioMarkerEntity
 import com.alhikmah.smms.data.db.entity.AudioPriorityEventEntity
+import com.alhikmah.smms.data.db.entity.FridayInspirationFlagEntity
 import com.alhikmah.smms.data.db.entity.InspirationEntity
 import com.alhikmah.smms.data.db.entity.MediaAssetEntity
 import com.alhikmah.smms.data.db.entity.MediaSlideEntity
@@ -32,6 +34,24 @@ interface InspirationDao {
 }
 
 @Dao
+interface FridayInspirationFlagDao {
+    @Query("SELECT * FROM friday_inspiration_flags")
+    fun observeAll(): Flow<List<FridayInspirationFlagEntity>>
+
+    @Query("SELECT * FROM friday_inspiration_flags")
+    suspend fun getAll(): List<FridayInspirationFlagEntity>
+
+    @Query("SELECT * FROM friday_inspiration_flags WHERE inspiration_id = :id LIMIT 1")
+    suspend fun getById(id: String): FridayInspirationFlagEntity?
+
+    @Upsert
+    suspend fun upsert(entity: FridayInspirationFlagEntity)
+
+    @Query("DELETE FROM friday_inspiration_flags WHERE inspiration_id = :id")
+    suspend fun delete(id: String)
+}
+
+@Dao
 interface MediaAssetDao {
     @Query("SELECT * FROM media_assets ORDER BY created_at DESC")
     fun observeAll(): Flow<List<MediaAssetEntity>>
@@ -47,6 +67,12 @@ interface MediaAssetDao {
 
     @Query("SELECT COUNT(*) FROM audio_priority_events WHERE asset_id = :id")
     suspend fun countAudioPriorityReferences(id: String): Int
+
+    @Query("SELECT COUNT(*) FROM audio_markers WHERE asset_id = :id")
+    suspend fun countAudioMarkerReferences(id: String): Int
+
+    @Query("SELECT COUNT(*) FROM friday_config WHERE audio_asset_id = :id")
+    suspend fun countFridayAudioReferences(id: String): Int
 
     @Upsert
     suspend fun upsert(entity: MediaAssetEntity)
@@ -95,4 +121,16 @@ interface MediaSlideDao {
 
     @Query("DELETE FROM media_slides WHERE id = :id")
     suspend fun delete(id: String)
+}
+
+@Dao
+interface AudioMarkerDao {
+    @Query("SELECT * FROM audio_markers ORDER BY marker_slot")
+    fun observeAll(): Flow<List<AudioMarkerEntity>>
+
+    @Query("SELECT * FROM audio_markers ORDER BY marker_slot")
+    suspend fun getAll(): List<AudioMarkerEntity>
+
+    @Upsert
+    suspend fun upsertAll(entities: List<AudioMarkerEntity>)
 }

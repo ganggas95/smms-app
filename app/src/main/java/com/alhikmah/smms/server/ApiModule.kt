@@ -55,6 +55,9 @@ fun Application.smmsApiModule(api: SmmsApi) {
     }
     install(CallLogging) {
         level = Level.INFO
+        // Jansi has no native TTY implementation on Android; colored logging only adds
+        // "No implementation found" errors to logcat, so keep call logs plain.
+        disableDefaultColors()
     }
     install(Compression) {
         gzip()

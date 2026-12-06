@@ -1,8 +1,10 @@
 package com.alhikmah.smms.domain.display
 
+import com.alhikmah.smms.domain.model.FridayConfig
 import com.alhikmah.smms.domain.model.PrayerName
 import com.alhikmah.smms.domain.schedule.PrayerTimeline
 import com.alhikmah.smms.domain.schedule.UpcomingPrayer
+import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 
@@ -13,6 +15,8 @@ enum class PriorityState {
     PRE_IQAMAH,
     IQAMAH_TIME,
     RECOVERY,
+    FRIDAY_KHUTBAH,
+    FRIDAY_SHALAT,
 }
 
 data class PriorityThresholds(
@@ -36,6 +40,7 @@ data class PriorityMoment(
     val windowStart: Instant? = null,
     val windowEnd: Instant? = null,
     val upcoming: UpcomingPrayer? = null,
+    val friday: Boolean = false,
 ) {
     val isPriority: Boolean get() = state != PriorityState.NORMAL_ROTATION
 }
@@ -47,9 +52,14 @@ data class PriorityMoment(
 class PrayerPriorityPolicy(
     private val thresholds: PriorityThresholds = PriorityThresholds(),
 ) {
-    fun evaluate(now: Instant, timeline: PrayerTimeline): PriorityMoment {
+    fun evaluate(
+        now: Instant,
+        timeline: PrayerTimeline,
+        fridayConfig: FridayConfig = FridayConfig(),
+    ): PriorityMoment {
         for (event in timeline.events) {
-            val moment = evaluateEvent(now, event)
+            val friday = isFridayEvent(event, fridayConfig)
+            val moment = evaluateEvent(now, event, fridayConfig, friday)
             if (moment != null) {
                 return PriorityMoment(
                     state = moment.first,
@@ -58,6 +68,7 @@ class PrayerPriorityPolicy(
                     windowStart = moment.second,
                     windowEnd = moment.third,
                     upcoming = timeline.upcoming,
+                    friday = friday,
                 )
             }
         }
@@ -70,6 +81,8 @@ class PrayerPriorityPolicy(
     private fun evaluateEvent(
         now: Instant,
         event: UpcomingPrayer,
+        fridayConfig: FridayConfig,
+        friday: Boolean,
     ): Triple<PriorityState, Instant, Instant>? {
         val preAzanStart = event.azan.minusSeconds(thresholds.preAzanMinutes * 60L)
         val azanEnd = event.azan.plusSeconds(thresholds.azanMinutes * 60L)
@@ -79,15 +92,34 @@ class PrayerPriorityPolicy(
         val windows = buildList {
             add(Triple(PriorityState.PRE_AZAN, preAzanStart, event.azan))
             add(Triple(PriorityState.AZAN_TIME, event.azan, azanEnd))
-            if (event.iqamah.isAfter(azanEnd)) {
-                add(Triple(PriorityState.PRE_IQAMAH, azanEnd, event.iqamah))
+            if (friday) {
+                val khutbahEnd = azanEnd.plusSeconds(fridayConfig.khutbahMinutes * 60L)
+                val shalatEnd = khutbahEnd.plusSeconds(fridayConfig.shalatMinutes * 60L)
+                add(Triple(PriorityState.FRIDAY_KHUTBAH, azanEnd, khutbahEnd))
+                add(Triple(PriorityState.FRIDAY_SHALAT, khutbahEnd, shalatEnd))
+                add(
+                    Triple(
+                        PriorityState.RECOVERY,
+                        shalatEnd,
+                        shalatEnd.plusSeconds(thresholds.recoveryMinutes * 60L),
+                    ),
+                )
+            } else {
+                if (event.iqamah.isAfter(azanEnd)) {
+                    add(Triple(PriorityState.PRE_IQAMAH, azanEnd, event.iqamah))
+                }
+                add(Triple(PriorityState.IQAMAH_TIME, event.iqamah, iqamahEnd))
+                add(Triple(PriorityState.RECOVERY, iqamahEnd, recoveryEnd))
             }
-            add(Triple(PriorityState.IQAMAH_TIME, event.iqamah, iqamahEnd))
-            add(Triple(PriorityState.RECOVERY, iqamahEnd, recoveryEnd))
         }
 
         return windows.firstOrNull { (_, start, end) ->
             !now.isBefore(start) && now.isBefore(end)
         }
     }
+
+    private fun isFridayEvent(event: UpcomingPrayer, config: FridayConfig): Boolean =
+        config.enabled &&
+            event.prayer == PrayerName.ZUHUR &&
+            event.date.dayOfWeek == DayOfWeek.FRIDAY
 }

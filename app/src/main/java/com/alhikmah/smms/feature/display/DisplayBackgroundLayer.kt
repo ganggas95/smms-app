@@ -27,30 +27,31 @@ private val DEFAULT_BOTTOM = Color(0xFF0A1F2A)
 fun DisplayBackgroundLayer(
     background: DisplayBackground,
     modifier: Modifier = Modifier,
+    theme: DisplayThemeSpec = LocalDisplayTheme.current,
 ) {
     Box(modifier = modifier.fillMaxSize()) {
         when (background.mode) {
-            BackgroundMode.THEME -> ThemeBackground()
+            BackgroundMode.THEME -> ThemeBackground(theme)
             BackgroundMode.COLOR -> {
                 Box(Modifier.fillMaxSize().background(parseColor(background.colorHex)))
                 DimOverlay(background.dimPercent)
             }
-            BackgroundMode.IMAGE -> ImageBackground(background)
+            BackgroundMode.IMAGE -> ImageBackground(background, theme)
         }
     }
 }
 
 @Composable
-private fun ThemeBackground() {
+private fun ThemeBackground(theme: DisplayThemeSpec) {
     Box(
         Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(DEFAULT_TOP, DEFAULT_BOTTOM))),
+            .background(Brush.verticalGradient(listOf(theme.backgroundTop, theme.backgroundBottom))),
     )
 }
 
 @Composable
-private fun ImageBackground(background: DisplayBackground) {
+private fun ImageBackground(background: DisplayBackground, theme: DisplayThemeSpec) {
     val path = background.imagePath
     val version = background.imageVersion
     val image by produceState<ImageBitmap?>(initialValue = null, path, version) {
@@ -63,7 +64,7 @@ private fun ImageBackground(background: DisplayBackground) {
 
     val bitmap = image
     if (bitmap == null) {
-        ThemeBackground()
+        ThemeBackground(theme)
     } else {
         Image(
             bitmap = bitmap,
@@ -103,4 +104,4 @@ private fun decodeSampled(path: String): ImageBitmap? = runCatching {
     bitmap.asImageBitmap()
 }.getOrNull()
 
-private const val TARGET_MAX_EDGE = 2560
+private const val TARGET_MAX_EDGE = 1920

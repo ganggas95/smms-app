@@ -35,3 +35,10 @@ dashboard-web/.pnpm-store/
 
 # IDE
 /.idea/
+
+# Raw font source packages (generated/static fonts live in dashboard-web/public/fonts
+# and app/src/main/assets/fonts)
+/assets/
+
+# Distribution artifacts (APK copies, checksums)
+/dist/

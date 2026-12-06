@@ -136,10 +136,14 @@ Semua ID `TEXT` UUID; tanggal `TEXT YYYY-MM-DD`; jam `TEXT HH:mm`; waktu operasi
 | `admin_sessions` | token_hash (PK), admin_id, created_at, expires_at, last_seen_at, ip, user_agent | index expires_at |
 | `officers` | name, category, phone, notes, is_active, archived_at | kategori deskriptif |
 | `prayer_schedules` | prayer_date, prayer_name, prayer_time, source, is_approved, updated_by | UNIQUE(prayer_date, prayer_name); index tanggal |
+| `auxiliary_times` | prayer_date, time_name, prayer_time, source | UNIQUE(prayer_date, time_name); opsional |
+| `audio_markers` | marker_slot, asset_id, enabled | 5 penanda azan + 1 iqamah |
+| `friday_config` | audio Jumat, lead, loop, durasi khutbah/shalat | satu baris |
+| `friday_inspiration_flags` | inspiration_id | konten Jumat-saja |
 | `iqamah_rules` | prayer_name, interval_minutes | prayer_name unik |
 | `iqamah_overrides` | prayer_date, prayer_name, interval_minutes, note | UNIQUE(date, prayer) |
 | `officer_assignments` | assignment_date, prayer_name, imam_id, muazin_id, notes | UNIQUE(date, prayer); FK RESTRICT |
-| `friday_services` | service_date, khutbah_topic, notes | service_date unik |
+| `friday_services` | service_date, khutbah_topic, notes | service_date unik; waktu memakai jadwal Zuhur |
 | `friday_assignments` | friday_service_id, officer_id, role | UNIQUE(service, role); CASCADE/RESTRICT |
 | `announcements` | title, content, priority, start_at, end_at, is_active, archived_at | index aktif + waktu |
 | `display_configs` | slide_type, duration_seconds, is_enabled, display_order | slide_type unik |
@@ -194,9 +198,11 @@ Base `/api/v1`.
 | Iqamah | `GET /iqamah-rules`, `PUT /iqamah-rules`, `GET/POST/DELETE /iqamah-overrides` |
 | Officers | `GET /officers`, `POST /officers`, `PATCH /officers/{id}`, `DELETE /officers/{id}` (arsip) |
 | Assignments | `GET /assignments?date=`, `POST /assignments`, `PUT /assignments/{id}`, `DELETE /assignments/{id}` |
-| Friday | `GET /friday-services`, `POST /friday-services`, `PUT /friday-services/{id}`, `DELETE /friday-services/{id}` |
+| Friday | `GET /friday-services`, `POST /friday-services`, `PUT /friday-services/{id}`, `DELETE /friday-services/{id}`, `GET/PUT /friday/config` |
+| Audio markers | `GET/PUT /audio-markers` |
+| Waktu tambahan | `GET /auxiliary-times/month`, `POST/PUT/DELETE /auxiliary-times`, `GET/PUT /display/auxiliary-times` |
 | Announcements | `GET /announcements`, `POST /announcements`, `PUT /announcements/{id}`, `DELETE /announcements/{id}` |
-| Display | `GET /display/config`, `PUT /display/config` |
+| Display | `GET /display/config`, `PUT /display/config`, `GET/PUT /display/low-power` |
 | System | `GET /system/status`, `GET /system/network`, `GET /system/version`, `GET /system/qr.png`, `GET /health` |
 | Sync | `GET/PUT /sync/config`, `GET /sync/status`, `GET /sync/equran/provinces`, `POST /sync/equran/kabkota`, `POST /sync/schedules`, `GET /sync/preview`, `POST /sync/approve`, `POST /sync/reject` |
 | Backup | `POST /backup`, `GET /backup/list`, `GET /backup/download/{name}`, `POST /backup/restore` |

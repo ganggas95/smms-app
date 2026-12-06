@@ -16,63 +16,78 @@ import java.io.File
  * YouTube is handled by WebView, not this controller.
  */
 class TvMediaController(context: Context) {
+    private val appContext = context.applicationContext
+
     private val audioAttributes = AudioAttributes.Builder()
         .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
         .setUsage(C.USAGE_MEDIA)
         .build()
 
-    private val audioPlayer: ExoPlayer = ExoPlayer.Builder(context).build().apply {
-        setAudioAttributes(audioAttributes, true)
-        repeatMode = Player.REPEAT_MODE_OFF
-    }
-
-    val videoPlayer: ExoPlayer = ExoPlayer.Builder(context).build().apply {
-        setAudioAttributes(audioAttributes, true)
-    }
+    private var audioPlayerInstance: ExoPlayer? = null
+    private var videoPlayerInstance: ExoPlayer? = null
 
     private var audioKey: String? = null
     private var videoSource: String? = null
 
+    private fun getOrCreateAudioPlayer(): ExoPlayer =
+        audioPlayerInstance ?: ExoPlayer.Builder(appContext).build().apply {
+            setAudioAttributes(audioAttributes, true)
+            repeatMode = Player.REPEAT_MODE_OFF
+        }.also { audioPlayerInstance = it }
+
+    fun getOrCreateVideoPlayer(): ExoPlayer =
+        videoPlayerInstance ?: ExoPlayer.Builder(appContext).build().apply {
+            setAudioAttributes(audioAttributes, true)
+        }.also { videoPlayerInstance = it }
+
     fun playAudio(cue: AudioCue) {
-        if (audioKey == cue.key && audioPlayer.isPlaying) return
+        val player = getOrCreateAudioPlayer()
+        if (audioKey == cue.key && player.isPlaying) return
         // Hard cut: a priority cue must replace the current cue immediately, not overlap it.
-        audioPlayer.stop()
-        audioPlayer.clearMediaItems()
+        player.stop()
+        player.clearMediaItems()
         audioKey = cue.key
-        audioPlayer.repeatMode = if (cue.loop) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
-        audioPlayer.setMediaItem(MediaItem.fromUri(toUri(cue.source)))
-        audioPlayer.prepare()
-        audioPlayer.play()
+        player.repeatMode = if (cue.loop) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
+        player.setMediaItem(MediaItem.fromUri(toUri(cue.source)))
+        player.prepare()
+        player.play()
     }
 
     fun stopAudio() {
+        val player = audioPlayerInstance
+        if (audioKey == null && player == null) return
         audioKey = null
-        audioPlayer.stop()
-        audioPlayer.clearMediaItems()
+        player?.stop()
+        player?.clearMediaItems()
     }
 
     fun playVideo(media: MediaDisplay) {
-        if (videoSource == media.source && videoPlayer.isPlaying) return
+        val player = getOrCreateVideoPlayer()
+        if (videoSource == media.source && player.isPlaying) return
         videoSource = media.source
-        videoPlayer.setMediaItem(MediaItem.fromUri(toUri(media.source)))
-        videoPlayer.prepare()
-        videoPlayer.play()
+        player.setMediaItem(MediaItem.fromUri(toUri(media.source)))
+        player.prepare()
+        player.play()
     }
 
     fun stopVideo() {
+        val player = videoPlayerInstance
+        if (videoSource == null && player == null) return
         videoSource = null
-        videoPlayer.stop()
-        videoPlayer.clearMediaItems()
+        player?.stop()
+        player?.clearMediaItems()
     }
 
     fun pauseForBackground() {
-        audioPlayer.pause()
-        videoPlayer.pause()
+        audioPlayerInstance?.pause()
+        videoPlayerInstance?.pause()
     }
 
     fun close() {
-        audioPlayer.release()
-        videoPlayer.release()
+        audioPlayerInstance?.release()
+        audioPlayerInstance = null
+        videoPlayerInstance?.release()
+        videoPlayerInstance = null
     }
 
     private fun toUri(source: String): Uri =

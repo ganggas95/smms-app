@@ -113,7 +113,7 @@ berbeda tidak tertinggal di APK.
 - Backup/restore, unduh ZIP, dan restore belum diimplementasikan (Phase 5). Halaman `/backup`
   hanya menampilkan status dan rencana.
 - Impor CSV belum memiliki UI; endpoint CSV belum ada (Phase 5).
-- Logo masjid baru berupa path metadata, belum ada upload file.
+- Logo masjid diunggah sebagai file gambar dan tampil di kiri nama/alamat pada header TV.
 - Threshold priority display belum punya halaman pengaturan; nilai dibaca dari settings.
 - Preview sync menampilkan seluruh kandidat dalam satu tabel; untuk 310 baris masih nyaman,
   tetapi virtualization belum diperlukan.

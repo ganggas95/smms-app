@@ -1,8 +1,10 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { apiDelete, apiGet, apiPost, apiPut, errorMessage } from "../lib/api";
-import { useAsyncData, useNotice } from "../lib/hooks";
-import type { CsvImportResult, Prayer, PrayerList } from "../lib/types";
+import { useAsyncData, useNotice, usePagination } from "../lib/hooks";
+import type { AuxiliaryTime, AuxiliaryTimeList, AuxiliaryVisibility, CsvImportResult, Prayer, PrayerList } from "../lib/types";
 import {
+  AUXILIARY_LABEL,
+  AUXILIARY_TIMES,
   PRAYERS,
   PRAYER_LABEL,
   SOURCE_LABEL,
@@ -12,7 +14,9 @@ import {
   monthLabel,
   todayIso,
 } from "../lib/format";
-import { Badge, Button, Card, ErrorState, Field, Loading, Modal, Notice, PageHeader, Toolbar } from "../components/ui";
+import { Badge, Button, Card, ErrorState, Field, Loading, Modal, Notice, PageHeader, Pagination, Tabs, Toolbar } from "../components/ui";
+
+type PrayerTab = "mandatory" | "auxiliary";
 
 interface Editor {
   date: string;
@@ -23,12 +27,34 @@ interface Editor {
   isApproved: boolean;
 }
 
+interface AuxiliaryEditor {
+  date: string;
+  timeName: string;
+  item: AuxiliaryTime | null;
+  time: string;
+  source: string;
+}
+
 export function PrayersPage() {
   const [month, setMonth] = useState(currentMonth());
   const { notice, show, clear } = useNotice();
   const { data, error, loading, reload } = useAsyncData<PrayerList>(
     () => apiGet(`/prayers/month?month=${month}`),
     [month],
+  );
+  const {
+    data: auxiliaryData,
+    reload: reloadAuxiliary,
+  } = useAsyncData<AuxiliaryTimeList>(
+    () => apiGet(`/auxiliary-times/month?month=${month}`),
+    [month],
+  );
+  const {
+    data: auxiliaryVisibility,
+    reload: reloadVisibility,
+  } = useAsyncData<AuxiliaryVisibility>(
+    () => apiGet("/display/auxiliary-times"),
+    [],
   );
   const [editor, setEditor] = useState<Editor | null>(null);
   const [busy, setBusy] = useState(false);
@@ -37,6 +63,10 @@ export function PrayersPage() {
   const [importFileName, setImportFileName] = useState("");
   const [importResult, setImportResult] = useState<CsvImportResult | null>(null);
   const [importBusy, setImportBusy] = useState(false);
+  const [auxEditor, setAuxEditor] = useState<AuxiliaryEditor | null>(null);
+  const [auxBusy, setAuxBusy] = useState(false);
+  const [auxEnabled, setAuxEnabled] = useState<string[]>([]);
+  const [tab, setTab] = useState<PrayerTab>("mandatory");
 
   const byKey = useMemo(() => {
     const map = new Map<string, Prayer>();
@@ -44,9 +74,35 @@ export function PrayersPage() {
     return map;
   }, [data]);
 
-  const days = daysOfMonth(month);
+  const days = useMemo(() => daysOfMonth(month), [month]);
+  const prayerPagination = usePagination(days, 10);
+  const auxPagination = usePagination(days, 10);
+  const csvPagination = usePagination(importResult?.preview ?? [], 10);
+
+  function jumpToToday() {
+    const today = todayIso();
+    const current = currentMonth();
+    if (month !== current) {
+      setMonth(current);
+    }
+    const currentDays = daysOfMonth(current);
+    const index = currentDays.indexOf(today);
+    if (index >= 0) {
+      prayerPagination.setPage(Math.floor(index / prayerPagination.pageSize) + 1);
+      auxPagination.setPage(Math.floor(index / auxPagination.pageSize) + 1);
+    }
+  }
   const filled = data?.items.length ?? 0;
   const expected = days.length * PRAYERS.length;
+  const auxiliaryByKey = useMemo(() => {
+    const map = new Map<string, AuxiliaryTime>();
+    auxiliaryData?.items.forEach((item) => map.set(`${item.date}:${item.timeName}`, item));
+    return map;
+  }, [auxiliaryData]);
+
+  useEffect(() => {
+    if (auxiliaryVisibility) setAuxEnabled(auxiliaryVisibility.enabled);
+  }, [auxiliaryVisibility]);
 
   function open(date: string, prayer: string, item: Prayer | null) {
     setEditor({
@@ -146,6 +202,75 @@ export function PrayersPage() {
     }
   }
 
+  function openAuxiliary(date: string, timeName: string, item: AuxiliaryTime | null) {
+    setAuxEditor({
+      date,
+      timeName,
+      item,
+      time: item?.time ?? "",
+      source: item?.source ?? "MANUAL",
+    });
+  }
+
+  async function saveAuxiliary(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!auxEditor) return;
+    if (!auxEditor.time) {
+      show("error", "Waktu tambahan wajib diisi.");
+      return;
+    }
+    setAuxBusy(true);
+    try {
+      const body = {
+        date: auxEditor.date,
+        timeName: auxEditor.timeName,
+        time: auxEditor.time,
+        source: auxEditor.source,
+      };
+      if (auxEditor.item) {
+        await apiPut<AuxiliaryTime>(`/auxiliary-times/${auxEditor.item.id}`, body);
+      } else {
+        await apiPost<AuxiliaryTime>("/auxiliary-times", body);
+      }
+      show("success", `${AUXILIARY_LABEL[auxEditor.timeName] ?? auxEditor.timeName} tersimpan.`);
+      setAuxEditor(null);
+      reloadAuxiliary();
+    } catch (cause) {
+      show("error", errorMessage(cause));
+    } finally {
+      setAuxBusy(false);
+    }
+  }
+
+  async function removeAuxiliary() {
+    if (!auxEditor?.item) return;
+    if (!window.confirm(`Hapus ${AUXILIARY_LABEL[auxEditor.timeName] ?? auxEditor.timeName} pada ${auxEditor.date}?`)) return;
+    setAuxBusy(true);
+    try {
+      await apiDelete(`/auxiliary-times/${auxEditor.item.id}`);
+      show("success", "Waktu tambahan dihapus.");
+      setAuxEditor(null);
+      reloadAuxiliary();
+    } catch (cause) {
+      show("error", errorMessage(cause));
+    } finally {
+      setAuxBusy(false);
+    }
+  }
+
+  async function saveVisibility() {
+    setAuxBusy(true);
+    try {
+      await apiPut<AuxiliaryVisibility>("/display/auxiliary-times", { enabled: auxEnabled });
+      show("success", "Tampilan waktu tambahan disimpan.");
+      reloadVisibility();
+    } catch (cause) {
+      show("error", errorMessage(cause));
+    } finally {
+      setAuxBusy(false);
+    }
+  }
+
   function shiftMonth(delta: number) {
     const [year, monthNumber] = month.split("-").map(Number);
     const next = new Date(year, monthNumber - 1 + delta, 1);
@@ -167,12 +292,23 @@ export function PrayersPage() {
       />
       <Notice notice={notice} onClose={clear} />
 
+      <Tabs<PrayerTab>
+        active={tab}
+        onChange={setTab}
+        tabs={[
+          { id: "mandatory", label: "Shalat Wajib", badge: `${filled}/${expected}` },
+          { id: "auxiliary", label: "Waktu Tambahan", badge: auxEnabled.length > 0 ? `${auxEnabled.length} aktif` : undefined },
+        ]}
+      />
+
+      {tab === "mandatory" ? (
       <Card>
         <Toolbar>
           <div className="inline-group">
             <Button variant="secondary" onClick={() => shiftMonth(-1)} aria-label="Bulan sebelumnya">←</Button>
             <input className="input month-input" type="month" value={month} onChange={(event) => setMonth(event.target.value)} />
             <Button variant="secondary" onClick={() => shiftMonth(1)} aria-label="Bulan berikutnya">→</Button>
+            <Button variant="ghost" size="small" onClick={jumpToToday}>Hari ini</Button>
           </div>
           <div className="inline-group">
             <Badge tone={filled === expected ? "teal" : "amber"}>{filled} / {expected} slot terisi</Badge>
@@ -186,45 +322,130 @@ export function PrayersPage() {
         {loading && !data ? <Loading /> : null}
         {error ? <ErrorState message={error} onRetry={reload} /> : null}
         {data ? (
-          <div className="table-scroll">
-            <table className="data-table prayer-table">
-              <thead>
-                <tr>
-                  <th>Tanggal</th>
-                  {PRAYERS.map((prayer) => <th key={prayer}>{PRAYER_LABEL[prayer]}</th>)}
-                </tr>
-              </thead>
-              <tbody>
-                {days.map((date) => (
-                  <tr key={date} className={date === todayIso() ? "today-row" : ""}>
-                    <th scope="row">
-                      <span className="day-number">{Number(date.slice(-2))}</span>
-                      <span className="day-name">{formatShortDate(date)}</span>
-                    </th>
-                    {PRAYERS.map((prayer) => {
-                      const item = byKey.get(`${date}:${prayer}`);
-                      return (
-                        <td key={prayer}>
-                          <button type="button" className={`slot ${item ? "filled" : "empty"}`} onClick={() => open(date, prayer, item ?? null)}>
-                            {item ? (
-                              <>
-                                <strong>{item.time}</strong>
-                                <span className={`slot-source ${item.source.toLowerCase()}`}>{SOURCE_LABEL[item.source] ?? item.source}</span>
-                              </>
-                            ) : (
-                              <span aria-label={`Tambah ${prayer}`}>+</span>
-                            )}
-                          </button>
-                        </td>
-                      );
-                    })}
+          <>
+            <div className="table-scroll">
+              <table className="data-table prayer-table">
+                <thead>
+                  <tr>
+                    <th>Tanggal</th>
+                    {PRAYERS.map((prayer) => <th key={prayer}>{PRAYER_LABEL[prayer]}</th>)}
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {prayerPagination.pageItems.map((date) => (
+                    <tr key={date} className={date === todayIso() ? "today-row" : ""}>
+                      <th scope="row">
+                        <span className="day-number">{Number(date.slice(-2))}</span>
+                        <span className="day-name">{formatShortDate(date)}</span>
+                      </th>
+                      {PRAYERS.map((prayer) => {
+                        const item = byKey.get(`${date}:${prayer}`);
+                        return (
+                          <td key={prayer}>
+                            <button type="button" className={`slot ${item ? "filled" : "empty"}`} onClick={() => open(date, prayer, item ?? null)}>
+                              {item ? (
+                                <>
+                                  <strong>{item.time}</strong>
+                                  <span className={`slot-source ${item.source.toLowerCase()}`}>{SOURCE_LABEL[item.source] ?? item.source}</span>
+                                </>
+                              ) : (
+                                <span aria-label={`Tambah ${prayer}`}>+</span>
+                              )}
+                            </button>
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <Pagination
+              page={prayerPagination.page}
+              totalPages={prayerPagination.totalPages}
+              totalItems={prayerPagination.totalItems}
+              pageSize={prayerPagination.pageSize}
+              onPageChange={prayerPagination.setPage}
+              onPageSizeChange={prayerPagination.setPageSize}
+              pageSizeOptions={[10, 15, 31]}
+            />
+          </>
         ) : null}
       </Card>
+      ) : null}
+
+      {tab === "auxiliary" ? (
+      <Card
+        title="Waktu Tambahan (opsional)"
+        description="Imsak, Terbit, dan Dhuha hanya informasi. Tidak memengaruhi countdown, iqamah, atau audio shalat."
+      >
+        <Toolbar>
+          <div className="inline-group">
+            <Button variant="secondary" onClick={() => shiftMonth(-1)} aria-label="Bulan sebelumnya">←</Button>
+            <input className="input month-input" type="month" value={month} onChange={(event) => setMonth(event.target.value)} />
+            <Button variant="secondary" onClick={() => shiftMonth(1)} aria-label="Bulan berikutnya">→</Button>
+            <Button variant="ghost" size="small" onClick={jumpToToday}>Hari ini</Button>
+          </div>
+          <div className="inline-group">
+            {AUXILIARY_TIMES.map((name) => (
+              <label className="checkbox-row" key={name} style={{ paddingTop: 0 }}>
+                <input
+                  type="checkbox"
+                  checked={auxEnabled.includes(name)}
+                  onChange={(event) => setAuxEnabled((current) => (
+                    event.target.checked ? [...current, name] : current.filter((item) => item !== name)
+                  ))}
+                />
+                <span>{AUXILIARY_LABEL[name]}</span>
+              </label>
+            ))}
+            <Button variant="secondary" size="small" onClick={saveVisibility} disabled={auxBusy}>Simpan visibilitas</Button>
+          </div>
+        </Toolbar>
+        <p className="muted small">
+          Default nonaktif. Baris yang aktif tetapi belum punya waktu tidak akan ditampilkan di TV.
+        </p>
+        <div className="table-scroll">
+          <table className="data-table prayer-table">
+            <thead>
+              <tr>
+                <th>Tanggal</th>
+                {AUXILIARY_TIMES.map((name) => <th key={name}>{AUXILIARY_LABEL[name]}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {auxPagination.pageItems.map((date) => (
+                <tr key={date} className={date === todayIso() ? "today-row" : ""}>
+                  <th scope="row">
+                    <span className="day-number">{Number(date.slice(-2))}</span>
+                    <span className="day-name">{formatShortDate(date)}</span>
+                  </th>
+                  {AUXILIARY_TIMES.map((name) => {
+                    const item = auxiliaryByKey.get(`${date}:${name}`);
+                    return (
+                      <td key={name}>
+                        <button type="button" className={`slot ${item ? "filled" : "empty"}`} onClick={() => openAuxiliary(date, name, item ?? null)}>
+                          {item ? <strong>{item.time}</strong> : <span aria-label={`Tambah ${name}`}>+</span>}
+                        </button>
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <Pagination
+          page={auxPagination.page}
+          totalPages={auxPagination.totalPages}
+          totalItems={auxPagination.totalItems}
+          pageSize={auxPagination.pageSize}
+          onPageChange={auxPagination.setPage}
+          onPageSizeChange={auxPagination.setPageSize}
+          pageSizeOptions={[10, 15, 31]}
+        />
+      </Card>
+      ) : null}
 
       {editor ? (
         <Modal
@@ -305,25 +526,62 @@ export function PrayersPage() {
                   </ul>
                 ) : null}
                 {importResult.preview.length > 0 ? (
-                  <div className="table-scroll csv-preview">
-                    <table className="data-table">
-                      <thead><tr><th>Baris</th><th>Tanggal</th><th>Shalat</th><th>Waktu</th></tr></thead>
-                      <tbody>
-                        {importResult.preview.slice(0, 20).map((row) => (
-                          <tr key={`${row.line}-${row.date}-${row.prayer}`}>
-                            <td>{row.line}</td>
-                            <td>{row.date}</td>
-                            <td>{PRAYER_LABEL[row.prayer] ?? row.prayer}</td>
-                            <td>{row.time}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                  <>
+                    <div className="table-scroll csv-preview">
+                      <table className="data-table">
+                        <thead><tr><th>Baris</th><th>Tanggal</th><th>Shalat</th><th>Waktu</th></tr></thead>
+                        <tbody>
+                          {csvPagination.pageItems.map((row) => (
+                            <tr key={`${row.line}-${row.date}-${row.prayer}`}>
+                              <td>{row.line}</td>
+                              <td>{row.date}</td>
+                              <td>{PRAYER_LABEL[row.prayer] ?? row.prayer}</td>
+                              <td>{row.time}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    <Pagination
+                      page={csvPagination.page}
+                      totalPages={csvPagination.totalPages}
+                      totalItems={csvPagination.totalItems}
+                      pageSize={csvPagination.pageSize}
+                      onPageChange={csvPagination.setPage}
+                      onPageSizeChange={csvPagination.setPageSize}
+                    />
+                  </>
                 ) : null}
               </div>
             ) : null}
           </div>
+        </Modal>
+      ) : null}
+
+      {auxEditor ? (
+        <Modal
+          title={`${auxEditor.item ? "Ubah" : "Tambah"} ${AUXILIARY_LABEL[auxEditor.timeName] ?? auxEditor.timeName}`}
+          onClose={() => setAuxEditor(null)}
+        >
+          <form className="stack" onSubmit={saveAuxiliary}>
+            <Field label="Tanggal">
+              <input className="input" value={auxEditor.date} disabled />
+            </Field>
+            <Field label="Waktu">
+              <input className="input" type="time" value={auxEditor.time} onChange={(event) => setAuxEditor({ ...auxEditor, time: event.target.value })} autoFocus />
+            </Field>
+            <Field label="Sumber">
+              <select className="input" value={auxEditor.source} onChange={(event) => setAuxEditor({ ...auxEditor, source: event.target.value })}>
+                <option value="MANUAL">Manual</option>
+                <option value="CSV">CSV</option>
+              </select>
+            </Field>
+            <div className="form-actions">
+              <Button type="submit" disabled={auxBusy}>{auxBusy ? "Menyimpan..." : "Simpan"}</Button>
+              {auxEditor.item ? <Button variant="danger" onClick={removeAuxiliary} disabled={auxBusy}>Hapus</Button> : null}
+              <Button variant="ghost" onClick={() => setAuxEditor(null)}>Batal</Button>
+            </div>
+          </form>
         </Modal>
       ) : null}
     </div>

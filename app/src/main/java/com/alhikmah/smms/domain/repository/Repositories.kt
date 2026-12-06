@@ -5,7 +5,10 @@ import com.alhikmah.smms.domain.model.AdminAccount
 import com.alhikmah.smms.domain.model.AdminSession
 import com.alhikmah.smms.domain.model.Announcement
 import com.alhikmah.smms.domain.model.AuditEntry
+import com.alhikmah.smms.domain.model.AudioMarker
+import com.alhikmah.smms.domain.model.AuxiliaryTime
 import com.alhikmah.smms.domain.model.DisplayConfig
+import com.alhikmah.smms.domain.model.FridayConfig
 import com.alhikmah.smms.domain.model.FridayAssignment
 import com.alhikmah.smms.domain.model.FridayRole
 import com.alhikmah.smms.domain.model.FridayService
@@ -27,6 +30,17 @@ interface MosqueRepository {
         adminId: String? = null,
         ip: String? = null,
     ): Outcome<MosqueProfile>
+
+    suspend fun saveLogo(
+        bytes: ByteArray,
+        adminId: String? = null,
+        ip: String? = null,
+    ): Outcome<MosqueProfile>
+
+    suspend fun deleteLogo(
+        adminId: String? = null,
+        ip: String? = null,
+    ): Outcome<MosqueProfile>
 }
 
 interface PrayerRepository {
@@ -45,6 +59,19 @@ interface PrayerRepository {
         ip: String? = null,
     ): Outcome<List<PrayerSchedule>>
     suspend fun delete(
+        id: String,
+        adminId: String? = null,
+        ip: String? = null,
+    ): Outcome<Unit>
+
+    fun observeAuxiliaryRange(start: LocalDate, end: LocalDate): Flow<List<AuxiliaryTime>>
+    suspend fun getAuxiliaryRange(start: LocalDate, end: LocalDate): List<AuxiliaryTime>
+    suspend fun upsertAuxiliary(
+        time: AuxiliaryTime,
+        adminId: String? = null,
+        ip: String? = null,
+    ): Outcome<AuxiliaryTime>
+    suspend fun deleteAuxiliary(
         id: String,
         adminId: String? = null,
         ip: String? = null,
@@ -127,6 +154,14 @@ interface FridayRepository {
         adminId: String? = null,
         ip: String? = null,
     ): Outcome<Unit>
+
+    fun observeConfig(): Flow<FridayConfig>
+    suspend fun getConfig(): FridayConfig
+    suspend fun updateConfig(
+        config: FridayConfig,
+        adminId: String? = null,
+        ip: String? = null,
+    ): Outcome<FridayConfig>
 }
 
 interface AnnouncementRepository {
@@ -204,11 +239,13 @@ interface MediaRepository {
     fun observeAssets(): Flow<List<com.alhikmah.smms.domain.model.MediaAsset>>
     fun observeAudioEvents(): Flow<List<com.alhikmah.smms.domain.model.AudioEvent>>
     fun observeAudioPriorityEvents(): Flow<List<com.alhikmah.smms.domain.model.AudioPriorityEvent>>
+    fun observeAudioMarkers(): Flow<List<AudioMarker>>
     fun observeMediaSlides(): Flow<List<com.alhikmah.smms.domain.model.MediaSlide>>
     suspend fun getAssets(): List<com.alhikmah.smms.domain.model.MediaAsset>
     suspend fun getAsset(id: String): com.alhikmah.smms.domain.model.MediaAsset?
     suspend fun getAudioEvents(): List<com.alhikmah.smms.domain.model.AudioEvent>
     suspend fun getAudioPriorityEvents(): List<com.alhikmah.smms.domain.model.AudioPriorityEvent>
+    suspend fun getAudioMarkers(): List<AudioMarker>
     suspend fun getMediaSlides(): List<com.alhikmah.smms.domain.model.MediaSlide>
     suspend fun createAsset(
         kind: com.alhikmah.smms.domain.model.MediaKind,
@@ -234,6 +271,11 @@ interface MediaRepository {
         adminId: String? = null,
         ip: String? = null,
     ): Outcome<List<com.alhikmah.smms.domain.model.AudioPriorityEvent>>
+    suspend fun replaceAudioMarkers(
+        markers: List<AudioMarker>,
+        adminId: String? = null,
+        ip: String? = null,
+    ): Outcome<List<AudioMarker>>
     suspend fun saveMediaSlide(
         slide: com.alhikmah.smms.domain.model.MediaSlide,
         adminId: String? = null,
@@ -247,6 +289,7 @@ interface MediaRepository {
 }
 
 interface SettingsRepository {
+    fun observe(key: String): Flow<String?>
     suspend fun get(key: String): String?
     suspend fun put(key: String, value: String)
     suspend fun isSetupCompleted(): Boolean

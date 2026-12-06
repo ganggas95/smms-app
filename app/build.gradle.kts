@@ -1,3 +1,4 @@
+import java.util.Properties
 import org.gradle.api.tasks.Exec
 import org.gradle.api.tasks.testing.Test
 
@@ -6,6 +7,25 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
+}
+
+// Release signing is supplied locally through keystore.properties (git-ignored). Without the
+// file the release build still runs but produces an unsigned APK, which cannot be sideloaded.
+val releaseKeystoreProperties = Properties().apply {
+    val file = rootProject.file("keystore.properties")
+    if (file.isFile) {
+        file.inputStream().use { load(it) }
+    }
+}
+val releaseSigningKeys = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
+val hasReleaseSigning = releaseSigningKeys.all {
+    !releaseKeystoreProperties.getProperty(it).isNullOrBlank()
+}
+if (!hasReleaseSigning) {
+    logger.warn(
+        "keystore.properties is missing: the release APK will be UNSIGNED and cannot be " +
+            "installed on a device. See docs/PRE_PRODUCTION.md.",
+    )
 }
 
 android {
@@ -18,8 +38,8 @@ android {
         applicationId = "com.alhikmah.smms"
         minSdk = 28
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 8
+        versionName = "1.2.5"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         buildConfigField("int", "DEFAULT_SERVER_PORT", "8080")
@@ -38,6 +58,14 @@ android {
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = rootProject.file(releaseKeystoreProperties.getProperty("storeFile"))
+                storePassword = releaseKeystoreProperties.getProperty("storePassword")
+                keyAlias = releaseKeystoreProperties.getProperty("keyAlias")
+                keyPassword = releaseKeystoreProperties.getProperty("keyPassword")
+            }
+        }
     }
 
     buildTypes {
@@ -48,6 +76,9 @@ android {
         release {
             optimization {
                 enable = true
+            }
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
             }
         }
     }
@@ -159,11 +190,41 @@ val skipDashboard = providers.gradleProperty("skipDashboard")
     .orElse("false")
     .map(String::toBoolean)
 
+fun resolvePnpmBin(): File? {
+    val pathDirs = System.getenv("PATH").orEmpty()
+        .split(File.pathSeparator)
+        .filter { it.isNotBlank() }
+        .map { File(it) }
+    val home = File(System.getProperty("user.home"))
+    val nvmDirs = File(home, ".nvm/versions/node")
+        .listFiles { file -> file.isDirectory }
+        ?.sortedByDescending { it.name }
+        ?.map { File(it, "bin") }
+        .orEmpty()
+    val commonDirs = listOf(
+        File(home, ".local/share/pnpm"),
+        File(home, "Library/pnpm"),
+        File("/opt/homebrew/bin"),
+        File("/usr/local/bin"),
+    )
+    return (pathDirs + nvmDirs + commonDirs)
+        .map { File(it, "pnpm") }
+        .firstOrNull { it.isFile && it.canExecute() }
+}
+
+val resolvedPnpm = resolvePnpmBin()
+val pnpmExecutable = resolvedPnpm?.absolutePath ?: "pnpm"
+val pnpmPathEnv = listOfNotNull(
+    resolvedPnpm?.parentFile?.absolutePath,
+    System.getenv("PATH"),
+).joinToString(File.pathSeparator)
+
 val pnpmInstall = tasks.register<Exec>("pnpmInstall") {
     group = "dashboard"
     description = "Install dashboard-web dependencies with pnpm."
     workingDir = dashboardProjectDir.asFile
-    commandLine("pnpm", "install", "--frozen-lockfile")
+    environment("PATH", pnpmPathEnv)
+    commandLine(pnpmExecutable, "install", "--frozen-lockfile")
     inputs.file(dashboardProjectDir.file("package.json"))
     inputs.file(dashboardProjectDir.file("pnpm-lock.yaml"))
     inputs.file(dashboardProjectDir.file("pnpm-workspace.yaml"))
@@ -176,8 +237,10 @@ val pnpmBuild = tasks.register<Exec>("pnpmBuild") {
     description = "Build the React dashboard with Vite."
     dependsOn(pnpmInstall)
     workingDir = dashboardProjectDir.asFile
-    commandLine("pnpm", "run", "build")
+    environment("PATH", pnpmPathEnv)
+    commandLine(pnpmExecutable, "run", "build")
     inputs.dir(dashboardProjectDir.dir("src"))
+    inputs.dir(dashboardProjectDir.dir("public"))
     inputs.file(dashboardProjectDir.file("index.html"))
     inputs.file(dashboardProjectDir.file("package.json"))
     inputs.file(dashboardProjectDir.file("vite.config.ts"))

@@ -5,12 +5,12 @@ import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,18 +23,32 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -47,9 +61,11 @@ import androidx.media3.ui.PlayerView
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.alhikmah.smms.BuildConfig
+import com.alhikmah.smms.domain.display.AudioCueKind
 import com.alhikmah.smms.domain.display.PriorityState
 import com.alhikmah.smms.domain.media.MediaDisplay
 import com.alhikmah.smms.domain.model.DisplayBackground
+import com.alhikmah.smms.domain.model.DisplayThemeId
 import com.alhikmah.smms.domain.model.FridayRole
 import com.alhikmah.smms.domain.model.PrayerName
 import com.alhikmah.smms.domain.model.SlideType
@@ -59,6 +75,7 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 
 private val LOCALE = Locale.forLanguageTag("id-ID")
@@ -67,192 +84,611 @@ private val DATE_FORMAT = DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", LOCAL
 private val TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm", LOCALE)
 private val SHORT_DATE_FORMAT = DateTimeFormatter.ofPattern("EEEE, d MMM", LOCALE)
 
-private val TEAL = Color(0xFF2DD4BF)
-private val AMBER = Color(0xFFFFD166)
-private val MUTED = Color(0xFF8FB3BC)
-private val CARD = Color(0xCC0B2230)
-private val CARD_BORDER = Color(0x332DD4BF)
+// The slide content area is roughly 314dp when the 46dp running text is visible and roughly
+// 370dp without it on a 1080p/4K TV. Below this breakpoint the prayer and Friday slides use
+// tighter metrics so their bottom content is never clipped.
+private val COMPACT_LAYOUT_HEIGHT = 365.dp
+
+private const val SHOW_DISPLAY_FOOTER = false
+
+private fun Modifier.themeCard(theme: DisplayThemeSpec): Modifier {
+    val shape = RoundedCornerShape(theme.cardCornerDp.dp)
+    return this
+        .background(theme.card, shape)
+        .border(1.dp, theme.cardBorder, shape)
+}
 
 @Composable
 fun DisplayScreen(
     frame: DisplayFrame,
     network: NetworkState,
     modifier: Modifier = Modifier,
+    clockStateFlow: StateFlow<DisplayClockState>? = null,
     background: DisplayBackground = DisplayBackground(),
+    themeId: DisplayThemeId = DisplayThemeId.DEFAULT,
     setupPin: String? = null,
     overlayVisible: Boolean = false,
     videoPlayer: Player? = null,
     audioActive: Boolean = false,
 ) {
-    val fullBleedMedia = frame.currentSlide == SlideType.MEDIA &&
-        frame.media?.presentation == com.alhikmah.smms.domain.model.MediaPresentation.TAKEOVER &&
-        !frame.priority.isPriority
-    Box(modifier = modifier.fillMaxSize()) {
-        DisplayBackgroundLayer(background = background, modifier = Modifier.fillMaxSize())
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(
-                    horizontal = if (fullBleedMedia) 0.dp else 44.dp,
-                    vertical = if (fullBleedMedia) 0.dp else 28.dp,
-                ),
-        ) {
-            if (!fullBleedMedia) {
-                Header(frame = frame)
-                Spacer(Modifier.height(18.dp))
-            }
-            Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
-                if (frame.priority.isPriority) {
-                    PriorityView(frame)
-                } else {
-                    when (frame.currentSlide) {
-                        SlideType.PRAYER -> PrayerSlide(frame)
-                        SlideType.OFFICERS -> OfficersSlide(frame)
-                        SlideType.FRIDAY -> FridaySlide(frame)
-                        SlideType.ANNOUNCEMENTS -> AnnouncementsSlide(frame)
-                        SlideType.MEDIA -> MediaSlideView(
+    ProvideDisplayTheme(themeId) {
+        val fullBleedMedia = frame.currentSlide == SlideType.MEDIA &&
+            frame.media?.presentation == com.alhikmah.smms.domain.model.MediaPresentation.TAKEOVER &&
+            !frame.priority.isPriority
+        val lowPowerActive = frame.lowPower.active && !frame.priority.isPriority
+        Box(modifier = modifier.fillMaxSize()) {
+            if (lowPowerActive) {
+                LowPowerScreen(frame = frame, setupPin = setupPin, clockStateFlow = clockStateFlow)
+            } else {
+                DisplayBackgroundLayer(background = background, modifier = Modifier.fillMaxSize())
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(
+                            horizontal = if (fullBleedMedia) 0.dp else 44.dp,
+                            vertical = if (fullBleedMedia) 0.dp else 28.dp,
+                        ),
+                ) {
+                    if (!fullBleedMedia) {
+                        Header(
                             frame = frame,
-                            player = videoPlayer,
-                            audioActive = audioActive,
+                            network = network,
+                            setupPin = setupPin,
+                            clockStateFlow = clockStateFlow,
                         )
+                        Spacer(Modifier.height(18.dp))
+                    }
+                    Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                        if (frame.priority.isPriority) {
+                            PriorityView(frame, clockStateFlow = clockStateFlow)
+                        } else {
+                            when (frame.currentSlide) {
+                                SlideType.PRAYER -> PrayerSlide(frame, clockStateFlow = clockStateFlow)
+                                SlideType.OFFICERS -> OfficersSlide(frame)
+                                SlideType.FRIDAY -> FridaySlide(frame)
+                                SlideType.ANNOUNCEMENTS -> AnnouncementsSlide(frame)
+                                SlideType.MEDIA -> MediaSlideView(
+                                    frame = frame,
+                                    player = videoPlayer,
+                                    audioActive = audioActive,
+                                )
+                            }
+                        }
+                    }
+                    if (!fullBleedMedia) {
+                        RunningTextPolicy
+                            .visibleText(
+                                slide = frame.currentSlide,
+                                text = frame.runningText,
+                                priorityActive = frame.priority.isPriority,
+                            )
+                            ?.let { text ->
+                                Spacer(Modifier.height(10.dp))
+                                RunningTextTicker(text = text)
+                            }
+                        if (SHOW_DISPLAY_FOOTER) {
+                            Spacer(Modifier.height(16.dp))
+                            Footer(frame = frame, network = network, setupPin = setupPin)
+                        }
                     }
                 }
             }
-            if (!fullBleedMedia) {
-                if (!frame.priority.isPriority && frame.currentSlide != SlideType.MEDIA) {
-                    frame.runningText?.let {
-                        Spacer(Modifier.height(10.dp))
-                        RunningTextTicker(text = it)
-                    }
-                }
-                Spacer(Modifier.height(16.dp))
-                Footer(frame = frame, network = network, setupPin = setupPin)
-            }
-        }
 
-        if (overlayVisible) {
-            StatusOverlay(network = network, setupPin = setupPin)
+            if (overlayVisible) {
+                StatusOverlay(network = network, setupPin = setupPin)
+            }
         }
     }
 }
 
 @Composable
-private fun Header(frame: DisplayFrame) {
+private fun LowPowerScreen(
+    frame: DisplayFrame,
+    setupPin: String?,
+    clockStateFlow: StateFlow<DisplayClockState>?,
+) {
+    val clockState = clockStateFlow?.collectAsStateWithLifecycle()?.value
+    val now = clockState?.now ?: frame.now
+    val countdownSeconds = clockState?.countdownSeconds ?: frame.countdownSeconds
+    val dim = frame.lowPower.dimPercent.coerceIn(0, 100)
+    val end = frame.lowPower.windowEnd?.atZone(now.zone)?.toLocalTime()
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 64.dp, vertical = 24.dp)
+                .graphicsLayer { alpha = 1f - (dim / 100f) },
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                text = "MODE HEMAT DAYA",
+                style = MaterialTheme.typography.labelLarge,
+                color = Color(0xFF8FB3BC),
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = frame.mosqueName,
+                style = MaterialTheme.typography.headlineSmall,
+                color = Color(0xFFD7E6EA),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = now.format(CLOCK_FORMAT),
+                style = MaterialTheme.typography.displayLarge.copy(fontSize = 96.sp),
+                color = Color.White,
+                fontWeight = FontWeight.Light,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = now.format(DATE_FORMAT),
+                style = MaterialTheme.typography.headlineSmall,
+                color = Color(0xFFD7E6EA),
+            )
+            frame.hijriDate?.let {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = Color(0xFF8FB3BC),
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+            val next = frame.nextPrayer
+            if (next == null) {
+                Text(
+                    text = "Jadwal shalat belum tersedia",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = Color(0xFFFFD166),
+                )
+            } else {
+                Text(
+                    text = "Shalat berikutnya",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color(0xFF8FB3BC),
+                )
+                Text(
+                    text = "${next.prayer.label} · ${formatTime(next.azan.atZone(now.zone).toLocalTime())}",
+                    style = MaterialTheme.typography.displaySmall,
+                    color = Color(0xFFFFD166),
+                )
+                Text(
+                    text = formatCountdown(countdownSeconds ?: 0),
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = Color(0xFF2DD4BF),
+                )
+            }
+            if (end != null) {
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    text = "Kembali normal pukul ${formatTime(end)}",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = Color(0xFF5E7D86),
+                )
+            }
+            setupPin?.let { pin ->
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "PIN setup: $pin",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color(0xFFFFD166),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun Header(
+    frame: DisplayFrame,
+    network: NetworkState,
+    setupPin: String?,
+    clockStateFlow: StateFlow<DisplayClockState>?,
+) {
+    val theme = LocalDisplayTheme.current
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Column {
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            MosqueLogo(path = frame.logoPath)
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 24.dp),
+            ) {
+                SmartText(
+                    text = frame.mosqueName,
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = theme.accent,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                frame.mosqueAddress?.let { address ->
+                    SmartText(
+                        text = address,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = theme.mutedText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = "OK/Info: QR",
+                        modifier = Modifier
+                            .background(theme.card, RoundedCornerShape(8.dp))
+                            .border(1.dp, theme.cardBorder, RoundedCornerShape(8.dp))
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (network.connected) theme.accent else theme.highlight,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                    )
+                    setupPin?.let { pin ->
+                        Text(
+                            text = "PIN: $pin",
+                            modifier = Modifier
+                                .background(theme.card, RoundedCornerShape(8.dp))
+                                .border(1.dp, theme.highlight, RoundedCornerShape(8.dp))
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = theme.highlight,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                        )
+                    }
+                    if (frame.clockWarning) {
+                        Text(
+                            text = "Periksa jam",
+                            modifier = Modifier
+                                .background(theme.card, RoundedCornerShape(8.dp))
+                                .border(1.dp, theme.highlight, RoundedCornerShape(8.dp))
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = theme.highlight,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
+        HeaderClockBlock(
+            clockStateFlow = clockStateFlow,
+            fallback = frame,
+            theme = theme,
+        )
+    }
+}
+
+@Composable
+private fun HeaderClockBlock(
+    clockStateFlow: StateFlow<DisplayClockState>?,
+    fallback: DisplayFrame,
+    theme: DisplayThemeSpec,
+) {
+    val now = clockStateFlow?.collectAsStateWithLifecycle()?.value?.now ?: fallback.now
+    Column(horizontalAlignment = Alignment.End) {
+        Text(
+            text = now.format(CLOCK_FORMAT),
+            style = MaterialTheme.typography.displayMedium.copy(fontSize = 52.sp),
+            color = theme.primaryText,
+            fontWeight = FontWeight.Light,
+        )
+        Text(
+            text = now.format(DATE_FORMAT),
+            style = MaterialTheme.typography.bodyLarge,
+            color = theme.mutedText,
+        )
+        fallback.hijriDate?.let {
             Text(
-                text = frame.mosqueName,
-                style = MaterialTheme.typography.headlineMedium,
-                color = TEAL,
+                text = it,
+                style = MaterialTheme.typography.bodyMedium,
+                color = theme.accent,
+            )
+        }
+    }
+}
+
+@Composable
+private fun CountdownText(
+    clockStateFlow: StateFlow<DisplayClockState>?,
+    fallbackSeconds: Long?,
+    style: TextStyle,
+    color: Color,
+    fontWeight: FontWeight = FontWeight.Bold,
+) {
+    val seconds = clockStateFlow?.collectAsStateWithLifecycle()?.value?.countdownSeconds
+        ?: fallbackSeconds
+        ?: 0L
+    Text(
+        text = formatCountdown(seconds),
+        style = style,
+        color = color,
+        fontWeight = fontWeight,
+        maxLines = 1,
+    )
+}
+
+@Composable
+private fun MosqueLogo(path: String?) {
+    if (path == null) return
+    val logo by produceState<ImageBitmap?>(initialValue = null, path) {
+        value = withContext(Dispatchers.IO) {
+            runCatching { BitmapFactory.decodeFile(path)?.asImageBitmap() }.getOrNull()
+        }
+    }
+    logo?.let { bitmap ->
+        Image(
+            bitmap = bitmap,
+            contentDescription = "Logo masjid",
+            modifier = Modifier
+                .size(76.dp)
+                .clip(RoundedCornerShape(14.dp)),
+            contentScale = ContentScale.Fit,
+        )
+        Spacer(Modifier.width(16.dp))
+    }
+}
+
+@Composable
+private fun PrayerSlide(
+    frame: DisplayFrame,
+    clockStateFlow: StateFlow<DisplayClockState>?,
+) {
+    val theme = LocalDisplayTheme.current
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val compact = maxHeight < COMPACT_LAYOUT_HEIGHT
+        when (theme.prayerLayout) {
+            PrayerLayoutStyle.SPLIT_LEFT -> Row(
+                modifier = Modifier.fillMaxSize(),
+                horizontalArrangement = Arrangement.spacedBy(28.dp),
+            ) {
+                NextPrayerCard(
+                    frame = frame,
+                    clockStateFlow = clockStateFlow,
+                    theme = theme,
+                    compact = compact,
+                    modifier = Modifier.weight(0.42f).fillMaxSize(),
+                )
+                PrayerScheduleCard(
+                    frame = frame,
+                    theme = theme,
+                    compact = compact,
+                    modifier = Modifier.weight(0.58f).fillMaxSize(),
+                )
+            }
+
+            PrayerLayoutStyle.SPLIT_RIGHT -> Row(
+                modifier = Modifier.fillMaxSize(),
+                horizontalArrangement = Arrangement.spacedBy(28.dp),
+            ) {
+                PrayerScheduleCard(
+                    frame = frame,
+                    theme = theme,
+                    compact = compact,
+                    modifier = Modifier.weight(0.58f).fillMaxSize(),
+                )
+                NextPrayerCard(
+                    frame = frame,
+                    clockStateFlow = clockStateFlow,
+                    theme = theme,
+                    compact = compact,
+                    modifier = Modifier.weight(0.42f).fillMaxSize(),
+                )
+            }
+
+            PrayerLayoutStyle.TOP_BANNER_GRID -> Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(18.dp),
+            ) {
+                NextPrayerBanner(
+                    frame = frame,
+                    clockStateFlow = clockStateFlow,
+                    theme = theme,
+                    modifier = Modifier.fillMaxWidth().weight(0.48f),
+                )
+                PrayerGridRow(
+                    frame = frame,
+                    theme = theme,
+                    compact = compact,
+                    modifier = Modifier.fillMaxWidth().weight(0.52f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun NextPrayerCard(
+    frame: DisplayFrame,
+    clockStateFlow: StateFlow<DisplayClockState>?,
+    theme: DisplayThemeSpec,
+    compact: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val cardPadding = if (compact) 22.dp else 30.dp
+    val labelGap = if (compact) 8.dp else 10.dp
+    val countdownGap = if (compact) 12.dp else 18.dp
+    val prayerFontSize = if (compact) 56.sp else 60.sp
+    val timeFontSize = if (compact) 40.sp else 44.sp
+    val countdownFontSize = if (compact) 46.sp else 50.sp
+    Column(
+        modifier = modifier
+            .themeCard(theme)
+            .padding(cardPadding),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text("SHALAT BERIKUTNYA", style = MaterialTheme.typography.labelLarge, color = theme.accent)
+        Spacer(Modifier.height(labelGap))
+        val next = frame.nextPrayer
+        if (next != null) {
+            Text(
+                text = next.prayer.label,
+                style = MaterialTheme.typography.displayLarge.copy(
+                    fontSize = prayerFontSize,
+                    lineHeight = prayerFontSize * 1.05f,
+                ),
+                color = theme.primaryText,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = "Smart Mosque Management System",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MUTED,
+                text = formatTime(next.azan.atZone(frame.now.zone).toLocalTime()),
+                style = MaterialTheme.typography.displayMedium.copy(
+                    fontSize = timeFontSize,
+                    lineHeight = timeFontSize * 1.08f,
+                ),
+                color = theme.highlight,
+                maxLines = 1,
             )
-        }
-        Column(horizontalAlignment = Alignment.End) {
-            Text(
-                text = frame.now.format(CLOCK_FORMAT),
-                style = MaterialTheme.typography.displayMedium.copy(fontSize = 52.sp),
-                color = Color.White,
-                fontWeight = FontWeight.Light,
-            )
-            Text(
-                text = frame.now.format(DATE_FORMAT),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MUTED,
-            )
-            frame.hijriDate?.let {
-                Text(
-                    text = it,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = TEAL,
-                )
+            if (next.date != frame.now.toLocalDate()) {
+                Text("Besok", style = MaterialTheme.typography.bodyLarge, color = theme.mutedText)
             }
+            Spacer(Modifier.height(countdownGap))
+            CountdownText(
+                clockStateFlow = clockStateFlow,
+                fallbackSeconds = frame.countdownSeconds,
+                style = MaterialTheme.typography.displayLarge.copy(
+                    fontSize = countdownFontSize,
+                    lineHeight = countdownFontSize * 1.05f,
+                ),
+                color = theme.accent,
+            )
+            Text("menuju azan", style = MaterialTheme.typography.bodyLarge, color = theme.mutedText)
+        } else {
+            Text(
+                text = "Jadwal shalat belum tersedia",
+                style = MaterialTheme.typography.headlineSmall,
+                color = theme.highlight,
+            )
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = "Tambahkan jadwal dari dashboard atau sinkronkan EQuran.id.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = theme.mutedText,
+            )
         }
     }
 }
 
 @Composable
-private fun PrayerSlide(frame: DisplayFrame) {
-    Row(
-        modifier = Modifier.fillMaxSize(),
-        horizontalArrangement = Arrangement.spacedBy(28.dp),
+private fun NextPrayerBanner(
+    frame: DisplayFrame,
+    clockStateFlow: StateFlow<DisplayClockState>?,
+    theme: DisplayThemeSpec,
+    modifier: Modifier = Modifier,
+) {
+    BoxWithConstraints(
+        modifier = modifier
+            .themeCard(theme)
+            .padding(horizontal = 32.dp, vertical = 14.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        Column(
-            modifier = Modifier
-                .weight(0.42f)
-                .fillMaxSize()
-                .background(CARD, RoundedCornerShape(28.dp))
-                .padding(30.dp),
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Text("SHALAT BERIKUTNYA", style = MaterialTheme.typography.labelLarge, color = TEAL)
-            Spacer(Modifier.height(10.dp))
-            val next = frame.nextPrayer
-            if (next != null) {
-                Text(
-                    text = next.prayer.label,
-                    style = MaterialTheme.typography.displayLarge.copy(fontSize = 60.sp),
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    text = formatTime(next.azan.atZone(frame.now.zone).toLocalTime()),
-                    style = MaterialTheme.typography.displayMedium.copy(fontSize = 44.sp),
-                    color = AMBER,
-                )
-                if (next.date != frame.now.toLocalDate()) {
-                    Text("Besok", style = MaterialTheme.typography.bodyLarge, color = MUTED)
+        val compactHeight = maxHeight < 150.dp
+        val compactWidth = maxWidth < 820.dp
+        val prayerFontSize = when {
+            compactHeight || compactWidth -> 42.sp
+            else -> 54.sp
+        }
+        val timeFontSize = when {
+            compactHeight || compactWidth -> 32.sp
+            else -> 40.sp
+        }
+        val countdownFontSize = when {
+            compactHeight || compactWidth -> 44.sp
+            else -> 54.sp
+        }
+        val next = frame.nextPrayer
+        if (next != null) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 20.dp),
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Text("SHALAT BERIKUTNYA", style = MaterialTheme.typography.labelLarge, color = theme.accent)
+                    Spacer(Modifier.height(4.dp))
+                    Row(
+                        verticalAlignment = Alignment.Bottom,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        Text(
+                            text = next.prayer.label,
+                            style = MaterialTheme.typography.displayLarge.copy(
+                                fontSize = prayerFontSize,
+                                lineHeight = prayerFontSize * 1.08f,
+                            ),
+                            color = theme.primaryText,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = formatTime(next.azan.atZone(frame.now.zone).toLocalTime()),
+                            style = MaterialTheme.typography.displayMedium.copy(
+                                fontSize = timeFontSize,
+                                lineHeight = timeFontSize * 1.08f,
+                            ),
+                            color = theme.highlight,
+                            maxLines = 1,
+                        )
+                        if (next.date != frame.now.toLocalDate()) {
+                            Text(
+                                text = "Besok",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = theme.mutedText,
+                                maxLines = 1,
+                            )
+                        }
+                    }
                 }
-                Spacer(Modifier.height(18.dp))
-                Text(
-                    text = formatCountdown(frame.countdownSeconds ?: 0),
-                    style = MaterialTheme.typography.displayLarge.copy(fontSize = 50.sp),
-                    color = TEAL,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text("menuju azan", style = MaterialTheme.typography.bodyLarge, color = MUTED)
-            } else {
+                Column(horizontalAlignment = Alignment.End) {
+                    CountdownText(
+                        clockStateFlow = clockStateFlow,
+                        fallbackSeconds = frame.countdownSeconds,
+                        style = MaterialTheme.typography.displayLarge.copy(
+                            fontSize = countdownFontSize,
+                            lineHeight = countdownFontSize * 1.05f,
+                        ),
+                        color = theme.accent,
+                    )
+                    Text("menuju azan", style = MaterialTheme.typography.bodyLarge, color = theme.mutedText)
+                }
+            }
+        } else {
+            Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
                     text = "Jadwal shalat belum tersedia",
                     style = MaterialTheme.typography.headlineSmall,
-                    color = AMBER,
+                    color = theme.highlight,
                 )
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(8.dp))
                 Text(
                     text = "Tambahkan jadwal dari dashboard atau sinkronkan EQuran.id.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MUTED,
-                )
-            }
-        }
-
-        Column(
-            modifier = Modifier
-                .weight(0.58f)
-                .fillMaxSize()
-                .background(CARD, RoundedCornerShape(28.dp))
-                .padding(horizontal = 30.dp, vertical = 20.dp),
-            verticalArrangement = Arrangement.SpaceEvenly,
-        ) {
-            frame.prayerRows.forEach { row ->
-                PrayerRowView(row)
-            }
-            if (frame.missingPrayers.isNotEmpty()) {
-                Text(
-                    text = "Data belum lengkap: " +
-                        frame.missingPrayers.joinToString(", ") { it.label },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = AMBER,
+                    color = theme.mutedText,
                 )
             }
         }
@@ -260,9 +696,177 @@ private fun PrayerSlide(frame: DisplayFrame) {
 }
 
 @Composable
-private fun PrayerRowView(row: PrayerRow) {
+private fun PrayerGridRow(
+    frame: DisplayFrame,
+    theme: DisplayThemeSpec,
+    compact: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val columnGap = if (compact) 12.dp else 16.dp
+    val rowGap = if (compact) 8.dp else 10.dp
+    val cardPadding = if (compact) 12.dp else 18.dp
+    val titleGap = if (compact) 4.dp else 10.dp
+    val timeFontSize = if (compact) 30.sp else 38.sp
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(rowGap),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(columnGap),
+        ) {
+            frame.prayerRows.forEach { row ->
+                val shape = RoundedCornerShape(theme.cardCornerDp.dp)
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .background(if (row.isNext) theme.nextRowBackground else theme.card, shape)
+                        .border(
+                            width = if (row.isNext) 2.dp else 1.dp,
+                            color = if (row.isNext) theme.highlight else theme.cardBorder,
+                            shape = shape,
+                        )
+                        .padding(cardPadding),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        text = row.prayer.label,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = if (row.isNext) theme.highlight else theme.mutedText,
+                        fontWeight = if (row.isNext) FontWeight.Bold else FontWeight.Medium,
+                        maxLines = 1,
+                    )
+                    Spacer(Modifier.height(titleGap))
+                    Text(
+                        text = row.time?.format(TIME_FORMAT) ?: "—",
+                        style = MaterialTheme.typography.displaySmall.copy(
+                            fontSize = timeFontSize,
+                            lineHeight = timeFontSize * 1.08f,
+                        ),
+                        color = if (row.isNext) theme.primaryText else theme.secondaryText,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+        AuxiliaryTimeStrip(frame, theme, compact)
+        if (frame.missingPrayers.isNotEmpty()) {
+            Text(
+                text = "Data belum lengkap: " + frame.missingPrayers.joinToString(", ") { it.label },
+                style = MaterialTheme.typography.bodySmall,
+                color = theme.highlight,
+            )
+        }
+    }
+}
+
+@Composable
+private fun PrayerScheduleCard(
+    frame: DisplayFrame,
+    theme: DisplayThemeSpec,
+    compact: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val horizontalPadding = if (compact) 24.dp else 30.dp
+    val verticalPadding = if (compact) 14.dp else 20.dp
+    Column(
+        modifier = modifier
+            .themeCard(theme)
+            .padding(horizontal = horizontalPadding, vertical = verticalPadding),
+        verticalArrangement = Arrangement.SpaceEvenly,
+    ) {
+        frame.prayerRows.forEach { row ->
+            PrayerRowView(row, theme, compact)
+        }
+        AuxiliaryTimeStrip(frame, theme, compact)
+        if (frame.missingPrayers.isNotEmpty()) {
+            Text(
+                text = "Data belum lengkap: " +
+                    frame.missingPrayers.joinToString(", ") { it.label },
+                style = MaterialTheme.typography.bodySmall,
+                color = theme.highlight,
+            )
+        }
+    }
+}
+
+@Composable
+private fun AuxiliaryTimeStrip(
+    frame: DisplayFrame,
+    theme: DisplayThemeSpec,
+    compact: Boolean,
+) {
+    if (frame.auxiliaryRows.isEmpty()) return
+    val chipVerticalPadding = if (compact) 4.dp else 6.dp
+    val timeStyle = if (compact) {
+        MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp, lineHeight = 24.sp)
+    } else {
+        MaterialTheme.typography.titleLarge
+    }
+    val labelStyle = if (compact) {
+        MaterialTheme.typography.labelMedium
+    } else {
+        MaterialTheme.typography.labelLarge
+    }
     Row(
         modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = "TAMBAHAN",
+            style = labelStyle,
+            color = theme.subtleText,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Row(
+            modifier = Modifier.weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            frame.auxiliaryRows.forEach { row ->
+                Row(
+                    modifier = Modifier
+                        .background(theme.innerCard, RoundedCornerShape(10.dp))
+                        .border(1.dp, theme.cardBorder, RoundedCornerShape(10.dp))
+                        .padding(horizontal = 10.dp, vertical = chipVerticalPadding),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = row.name.label,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = theme.mutedText,
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = row.time.format(TIME_FORMAT),
+                        style = timeStyle,
+                        color = theme.primaryText,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PrayerRowView(row: PrayerRow, theme: DisplayThemeSpec, compact: Boolean) {
+    val labelFontSize = if (compact) 26.sp else 28.sp
+    val timeFontSize = if (compact) 32.sp else 34.sp
+    val barHeight = if (compact) 26.dp else 34.dp
+    val verticalPadding = if (compact) 2.dp else 4.dp
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                if (row.isNext) theme.nextRowBackground else Color.Transparent,
+                RoundedCornerShape(12.dp),
+            )
+            .padding(horizontal = 10.dp, vertical = verticalPadding),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -270,31 +874,41 @@ private fun PrayerRowView(row: PrayerRow) {
             Box(
                 modifier = Modifier
                     .width(6.dp)
-                    .height(34.dp)
-                    .background(if (row.isNext) AMBER else Color.Transparent),
+                    .height(barHeight)
+                    .background(if (row.isNext) theme.highlight else Color.Transparent),
             )
             Spacer(Modifier.width(14.dp))
             Text(
                 text = row.prayer.label,
-                style = MaterialTheme.typography.headlineMedium,
-                color = if (row.isNext) Color.White else Color(0xFFD7E6EA),
+                style = MaterialTheme.typography.headlineMedium.copy(
+                    fontSize = labelFontSize,
+                    lineHeight = labelFontSize * 1.12f,
+                ),
+                color = if (row.isNext) theme.primaryText else theme.secondaryText,
                 fontWeight = if (row.isNext) FontWeight.Bold else FontWeight.Normal,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
         Text(
             text = row.time?.format(TIME_FORMAT) ?: "—",
-            style = MaterialTheme.typography.headlineMedium.copy(fontSize = 34.sp),
-            color = if (row.isNext) AMBER else Color.White,
+            style = MaterialTheme.typography.headlineMedium.copy(
+                fontSize = timeFontSize,
+                lineHeight = timeFontSize * 1.12f,
+            ),
+            color = if (row.isNext) theme.highlight else theme.primaryText,
+            maxLines = 1,
         )
     }
 }
 
 @Composable
 private fun OfficersSlide(frame: DisplayFrame) {
+    val theme = LocalDisplayTheme.current
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(CARD, RoundedCornerShape(28.dp))
+            .themeCard(theme)
             .padding(horizontal = 32.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
@@ -304,7 +918,7 @@ private fun OfficersSlide(frame: DisplayFrame) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color(0x66061A24), RoundedCornerShape(12.dp))
+                    .background(theme.innerCard, RoundedCornerShape(12.dp))
                     .padding(horizontal = 20.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -312,7 +926,7 @@ private fun OfficersSlide(frame: DisplayFrame) {
                     text = row.prayer.label,
                     modifier = Modifier.weight(0.22f),
                     style = MaterialTheme.typography.titleLarge,
-                    color = TEAL,
+                    color = theme.accent,
                 )
                 OfficerName(row.imam, Modifier.weight(0.39f))
                 OfficerName(row.muazin, Modifier.weight(0.39f))
@@ -323,24 +937,26 @@ private fun OfficersSlide(frame: DisplayFrame) {
 
 @Composable
 private fun OfficerHeader() {
+    val theme = LocalDisplayTheme.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 20.dp, vertical = 2.dp),
     ) {
-        Text("Shalat", modifier = Modifier.weight(0.22f), style = MaterialTheme.typography.bodySmall, color = MUTED)
-        Text("Imam", modifier = Modifier.weight(0.39f), style = MaterialTheme.typography.bodySmall, color = MUTED)
-        Text("Muazin", modifier = Modifier.weight(0.39f), style = MaterialTheme.typography.bodySmall, color = MUTED)
+        Text("Shalat", modifier = Modifier.weight(0.22f), style = MaterialTheme.typography.bodySmall, color = theme.mutedText)
+        Text("Imam", modifier = Modifier.weight(0.39f), style = MaterialTheme.typography.bodySmall, color = theme.mutedText)
+        Text("Muazin", modifier = Modifier.weight(0.39f), style = MaterialTheme.typography.bodySmall, color = theme.mutedText)
     }
 }
 
 @Composable
 private fun OfficerName(name: String?, modifier: Modifier) {
+    val theme = LocalDisplayTheme.current
     Text(
         text = name ?: "Belum ditentukan",
         modifier = modifier,
         style = MaterialTheme.typography.bodyLarge,
-        color = if (name != null) Color.White else AMBER,
+        color = if (name != null) theme.primaryText else theme.highlight,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
     )
@@ -348,27 +964,29 @@ private fun OfficerName(name: String?, modifier: Modifier) {
 
 @Composable
 private fun FridaySlide(frame: DisplayFrame) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(CARD, RoundedCornerShape(28.dp))
-            .padding(horizontal = 28.dp, vertical = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        SlideTitle("INFORMASI JUMAT")
+    val theme = LocalDisplayTheme.current
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val compact = maxHeight < COMPACT_LAYOUT_HEIGHT
         if (frame.fridays.isEmpty()) {
-            Text("Belum ada jadwal Jumat.", style = MaterialTheme.typography.headlineSmall, color = MUTED)
-            return@Column
+            Column(modifier = Modifier.fillMaxSize().padding(24.dp)) {
+                Text(
+                    "Belum ada jadwal Jumat.",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = theme.mutedText,
+                )
+            }
+            return@BoxWithConstraints
         }
-        Row(
-            modifier = Modifier.fillMaxWidth().weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp),
         ) {
             frame.fridays.take(2).forEachIndexed { index, friday ->
                 FridayCard(
                     friday = friday,
                     label = if (index == 0) "JUMAT TERDEKAT" else "JUMAT BERIKUTNYA",
-                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    compact = compact,
+                    modifier = Modifier.fillMaxWidth().weight(1f),
                 )
             }
         }
@@ -376,40 +994,70 @@ private fun FridaySlide(frame: DisplayFrame) {
 }
 
 @Composable
-private fun FridayCard(friday: FridayDisplay, label: String, modifier: Modifier = Modifier) {
+private fun FridayCard(
+    friday: FridayDisplay,
+    label: String,
+    compact: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val theme = LocalDisplayTheme.current
+    val cardPadding = if (compact) 8.dp else 10.dp
+    val headerGap = if (compact) 4.dp else 6.dp
+    val roleGap = if (compact) 6.dp else 8.dp
+    val labelStyle = if (compact) {
+        MaterialTheme.typography.titleSmall
+    } else {
+        MaterialTheme.typography.labelLarge
+    }
+    val dateStyle = if (compact) {
+        MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, lineHeight = 26.sp)
+    } else {
+        MaterialTheme.typography.headlineSmall.copy(fontSize = 22.sp, lineHeight = 28.sp)
+    }
     Column(
         modifier = modifier
-            .background(Color(0x88061A24), RoundedCornerShape(18.dp))
-            .padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(7.dp),
+            .background(theme.innerCard, RoundedCornerShape(18.dp))
+            .padding(cardPadding),
     ) {
-        Text(label, style = MaterialTheme.typography.labelLarge, color = TEAL)
-        Text(
-            text = friday.date.format(DATE_FORMAT),
-            style = MaterialTheme.typography.headlineSmall,
-            color = AMBER,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        friday.topic?.takeIf { it.isNotBlank() }?.let {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(
-                text = "Tema: $it",
-                style = MaterialTheme.typography.bodyLarge,
-                color = Color.White,
-                maxLines = 2,
+                text = label,
+                style = labelStyle,
+                color = theme.accent,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(
+                text = friday.date.format(DATE_FORMAT),
+                modifier = Modifier.weight(1f),
+                style = dateStyle,
+                color = theme.highlight,
+                textAlign = TextAlign.End,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Spacer(Modifier.weight(1f))
-        val roles = FridayRole.entries
-        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            roles.chunked(2).forEach { row ->
+        Spacer(Modifier.height(headerGap))
+        Column(
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            verticalArrangement = Arrangement.spacedBy(roleGap),
+        ) {
+            FridayRole.entries.chunked(2).forEach { row ->
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(roleGap),
                 ) {
                     row.forEach { role ->
-                        FridayRoleCell(role = role, name = friday.roles[role], modifier = Modifier.weight(1f))
+                        FridayRoleCell(
+                            role = role,
+                            name = friday.roles[role],
+                            compact = compact,
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                        )
                     }
                 }
             }
@@ -418,17 +1066,37 @@ private fun FridayCard(friday: FridayDisplay, label: String, modifier: Modifier 
 }
 
 @Composable
-private fun FridayRoleCell(role: FridayRole, name: String?, modifier: Modifier = Modifier) {
+private fun FridayRoleCell(
+    role: FridayRole,
+    name: String?,
+    compact: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val theme = LocalDisplayTheme.current
+    val horizontalPadding = if (compact) 10.dp else 14.dp
+    val verticalPadding = 2.dp
+    val labelStyle = if (compact) {
+        MaterialTheme.typography.bodySmall
+    } else {
+        MaterialTheme.typography.bodyMedium
+    }
+    val nameStyle = if (compact) {
+        MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, lineHeight = 26.sp)
+    } else {
+        MaterialTheme.typography.headlineSmall.copy(fontSize = 24.sp, lineHeight = 32.sp)
+    }
     Column(
         modifier = modifier
-            .background(Color(0x66061A24), RoundedCornerShape(10.dp))
-            .padding(horizontal = 10.dp, vertical = 7.dp),
+            .background(theme.card, RoundedCornerShape(12.dp))
+            .padding(horizontal = horizontalPadding, vertical = verticalPadding),
+        verticalArrangement = Arrangement.Center,
     ) {
-        Text(role.label, style = MaterialTheme.typography.bodySmall, color = MUTED)
+        Text(role.label, style = labelStyle, color = theme.mutedText, maxLines = 1)
         Text(
             text = name ?: "Belum ditentukan",
-            style = MaterialTheme.typography.bodyMedium,
-            color = if (name != null) Color.White else AMBER,
+            style = nameStyle,
+            color = if (name != null) theme.primaryText else theme.highlight,
+            fontWeight = FontWeight.Bold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -438,11 +1106,12 @@ private fun FridayRoleCell(role: FridayRole, name: String?, modifier: Modifier =
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 private fun MediaSlideView(frame: DisplayFrame, player: Player?, audioActive: Boolean) {
+    val theme = LocalDisplayTheme.current
     val media = frame.media
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(CARD, RoundedCornerShape(28.dp)),
+            .themeCard(theme),
         contentAlignment = Alignment.Center,
     ) {
         when {
@@ -450,19 +1119,19 @@ private fun MediaSlideView(frame: DisplayFrame, player: Player?, audioActive: Bo
             media == null -> Text(
                 "Media belum tersedia",
                 style = MaterialTheme.typography.headlineSmall,
-                color = MUTED,
+                color = theme.mutedText,
             )
             media.youtube && WebView.getCurrentWebViewPackage() == null -> Text(
                 "WebView/YouTube tidak tersedia di perangkat ini",
                 style = MaterialTheme.typography.headlineSmall,
-                color = AMBER,
+                color = theme.highlight,
                 textAlign = TextAlign.Center,
             )
             media.youtube -> key(media.source) { YouTubeEmbedView(media.source) }
             player == null -> Text(
                 "Player video belum siap",
                 style = MaterialTheme.typography.headlineSmall,
-                color = AMBER,
+                color = theme.highlight,
             )
             else -> AndroidView(
                 modifier = Modifier.fillMaxSize(),
@@ -485,22 +1154,31 @@ private fun MediaSlideView(frame: DisplayFrame, player: Player?, audioActive: Bo
 
 @Composable
 private fun AudioActiveView(frame: DisplayFrame) {
+    val theme = LocalDisplayTheme.current
     val cue = frame.audioCue
+    val label = when (cue?.kind) {
+        AudioCueKind.AZAN_MARKER -> "PENANDA AZAN"
+        AudioCueKind.IQAMAH_MARKER -> "PENANDA IQAMAH"
+        AudioCueKind.FRIDAY_AUDIO -> "AUDIO JUMAT"
+        else -> "AUDIO SEBELUM SHALAT"
+    }
+    val detail = when (cue?.kind) {
+        AudioCueKind.AZAN_MARKER -> "Waktu azan ${cue.prayer.label} telah tiba"
+        AudioCueKind.IQAMAH_MARKER -> "Waktu iqamah ${cue.prayer.label} telah tiba"
+        AudioCueKind.FRIDAY_AUDIO -> "Menuju azan Jumat"
+        else -> "Menuju ${cue?.prayer?.label ?: "shalat"}"
+    }
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("AUDIO SEBELUM SHALAT", style = MaterialTheme.typography.displaySmall, color = TEAL)
+        Text(label, style = MaterialTheme.typography.displaySmall, color = theme.accent)
         Spacer(Modifier.height(12.dp))
         Text(
             text = cue?.title ?: "Memutar audio",
             style = MaterialTheme.typography.displayMedium,
-            color = Color.White,
+            color = theme.primaryText,
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(8.dp))
-        Text(
-            text = "Menuju ${cue?.prayer?.label ?: "shalat"}",
-            style = MaterialTheme.typography.headlineSmall,
-            color = MUTED,
-        )
+        Text(detail, style = MaterialTheme.typography.headlineSmall, color = theme.mutedText)
     }
 }
 
@@ -570,33 +1248,98 @@ private fun YouTubeEmbedView(source: String) {
     )
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun RunningTextTicker(text: String) {
+    val theme = LocalDisplayTheme.current
+    val density = LocalDensity.current
+    val speedPxPerSec = remember(density) { with(density) { 68.dp.toPx() } }
+    val gapPx = remember(density) { with(density) { 96.dp.toPx() } }
+
+    var containerWidthPx by remember { mutableIntStateOf(0) }
+    var textWidthPx by remember(text) { mutableIntStateOf(0) }
+    var offsetPx by remember(text) { mutableFloatStateOf(0f) }
+
+    val cyclePx = remember(textWidthPx, containerWidthPx, gapPx) {
+        if (textWidthPx <= 0) 0f else maxOf(textWidthPx.toFloat(), containerWidthPx.toFloat()) + gapPx
+    }
+
+    LaunchedEffect(text, cyclePx) {
+        if (cyclePx <= 0f) return@LaunchedEffect
+        var lastNanos = 0L
+        while (true) {
+            withFrameNanos { nanos ->
+                if (lastNanos != 0L) {
+                    val dt = ((nanos - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.05f)
+                    offsetPx = (offsetPx + speedPxPerSec * dt) % cyclePx
+                }
+                lastNanos = nanos
+            }
+        }
+    }
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(46.dp)
-            .background(Color(0xCC0B2230), RoundedCornerShape(10.dp))
+            .background(theme.card, RoundedCornerShape(10.dp))
+            .border(1.dp, theme.cardBorder, RoundedCornerShape(10.dp))
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = "INFO",
             style = MaterialTheme.typography.labelLarge,
-            color = TEAL,
+            color = theme.accent,
             fontWeight = FontWeight.Bold,
         )
-        Spacer(Modifier.width(14.dp))
-        Text(
-            text = text,
-            modifier = Modifier.weight(1f).basicMarquee(iterations = Int.MAX_VALUE),
-            style = MaterialTheme.typography.bodyLarge,
-            color = Color.White,
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Clip,
-        )
+        Spacer(Modifier.width(10.dp))
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .onSizeChanged { containerWidthPx = it.width }
+                .clipToBounds(),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Layout(
+                content = {
+                    SmartText(
+                        text = text,
+                        modifier = Modifier
+                            .onSizeChanged { if (it.width != textWidthPx) textWidthPx = it.width }
+                            .graphicsLayer { translationX = -offsetPx },
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = theme.primaryText,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Clip,
+                    )
+                    if (cyclePx > 0f) {
+                        SmartText(
+                            text = text,
+                            modifier = Modifier.graphicsLayer { translationX = cyclePx - offsetPx },
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = theme.primaryText,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Clip,
+                        )
+                    }
+                },
+            ) { measurables, constraints ->
+                val unconstrained = Constraints(
+                    minWidth = 0,
+                    maxWidth = Constraints.Infinity,
+                    minHeight = 0,
+                    maxHeight = constraints.maxHeight,
+                )
+                val placeables = measurables.map { it.measure(unconstrained) }
+                val height = placeables.maxOfOrNull { it.height } ?: constraints.minHeight
+                layout(constraints.maxWidth, height) {
+                    placeables.forEach { it.placeRelative(0, 0) }
+                }
+            }
+        }
     }
 }
 
@@ -629,37 +1372,38 @@ private val YOUTUBE_HOSTS = setOf(
 
 @Composable
 private fun AnnouncementsSlide(frame: DisplayFrame) {
+    val theme = LocalDisplayTheme.current
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(CARD, RoundedCornerShape(28.dp))
+            .themeCard(theme)
             .padding(34.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         SlideTitle("PENGUMUMAN")
         if (frame.announcements.isEmpty()) {
-            Text("Belum ada pengumuman aktif.", style = MaterialTheme.typography.headlineSmall, color = MUTED)
+            Text("Belum ada pengumuman aktif.", style = MaterialTheme.typography.headlineSmall, color = theme.mutedText)
             return@Column
         }
         frame.announcements.forEach { announcement ->
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color(0x66061A24), RoundedCornerShape(18.dp))
+                    .background(theme.innerCard, RoundedCornerShape(18.dp))
                     .padding(20.dp),
             ) {
-                Text(
+                SmartText(
                     text = announcement.title,
                     style = MaterialTheme.typography.headlineSmall,
-                    color = AMBER,
+                    color = theme.highlight,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.height(6.dp))
-                Text(
+                SmartText(
                     text = announcement.content,
                     style = MaterialTheme.typography.bodyLarge,
-                    color = Color.White,
+                    color = theme.primaryText,
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -669,53 +1413,80 @@ private fun AnnouncementsSlide(frame: DisplayFrame) {
 }
 
 @Composable
-private fun PriorityView(frame: DisplayFrame) {
+private fun PriorityView(
+    frame: DisplayFrame,
+    clockStateFlow: StateFlow<DisplayClockState>?,
+) {
+    val theme = LocalDisplayTheme.current
     val state = frame.priority.state
+    val friday = frame.priority.friday
     val title = when (state) {
-        PriorityState.PRE_AZAN -> "MENUJU AZAN"
-        PriorityState.AZAN_TIME -> "WAKTU AZAN"
+        PriorityState.PRE_AZAN -> if (friday) "MENUJU AZAN JUMAT" else "MENUJU AZAN"
+        PriorityState.AZAN_TIME -> if (friday) "AZAN JUMAT" else "WAKTU AZAN"
         PriorityState.PRE_IQAMAH -> "MENUJU IQAMAH"
         PriorityState.IQAMAH_TIME -> "WAKTU IQAMAH"
-        PriorityState.RECOVERY -> "SHALAT BERJAMAAH"
+        PriorityState.RECOVERY -> if (friday) "SHALAT JUMAT" else "SHALAT BERJAMAAH"
+        PriorityState.FRIDAY_KHUTBAH -> "KHUTBAH JUMAT"
+        PriorityState.FRIDAY_SHALAT -> "SHALAT JUMAT"
         PriorityState.NORMAL_ROTATION -> ""
     }
     val subtitle = when (state) {
-        PriorityState.PRE_AZAN -> "Bersiaplah untuk shalat"
-        PriorityState.AZAN_TIME -> "Seruan azan dikumandangkan"
+        PriorityState.PRE_AZAN -> if (friday) {
+            "Bersiaplah untuk shalat Jumat"
+        } else {
+            "Bersiaplah untuk shalat"
+        }
+        PriorityState.AZAN_TIME -> if (friday) {
+            "Menuju khutbah Jumat"
+        } else {
+            "Seruan azan dikumandangkan"
+        }
         PriorityState.PRE_IQAMAH -> "Menuju iqamah"
         PriorityState.IQAMAH_TIME -> "Iqamah dikumandangkan"
-        PriorityState.RECOVERY -> "Mohon tenang, shalat sedang berlangsung"
+        PriorityState.RECOVERY -> if (friday) {
+            "Mohon tenang, shalat Jumat sedang berlangsung"
+        } else {
+            "Mohon tenang, shalat sedang berlangsung"
+        }
+        PriorityState.FRIDAY_KHUTBAH -> "Mohon tenang, khutbah sedang berlangsung"
+        PriorityState.FRIDAY_SHALAT -> "Marilah menunaikan shalat Jumat"
         PriorityState.NORMAL_ROTATION -> ""
     }
+    val isLightTheme = theme.id == DisplayThemeId.MINIMALIS_SIANG
+    val priorityText = if (isLightTheme) Color.White else theme.primaryText
+    val priorityAccent = if (isLightTheme) Color(0xFF2DD4BF) else theme.accent
+    val priorityHighlight = if (isLightTheme) Color(0xFFFFD166) else theme.highlight
+    val priorityMuted = if (isLightTheme) Color(0xFF94A3B8) else theme.mutedText
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xEE06131A), RoundedCornerShape(28.dp)),
+            .background(theme.priorityScrim, RoundedCornerShape(theme.cardCornerDp.dp)),
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(title, style = MaterialTheme.typography.displaySmall, color = TEAL)
+            Text(title, style = MaterialTheme.typography.displaySmall, color = priorityAccent)
             Spacer(Modifier.height(8.dp))
             Text(
                 text = frame.priority.prayer?.label ?: "",
                 style = MaterialTheme.typography.displayLarge.copy(fontSize = 84.sp),
-                color = Color.White,
+                color = priorityText,
                 fontWeight = FontWeight.Bold,
             )
             Spacer(Modifier.height(12.dp))
-            Text(
-                text = formatCountdown(frame.countdownSeconds ?: 0),
+            CountdownText(
+                clockStateFlow = clockStateFlow,
+                fallbackSeconds = frame.countdownSeconds,
                 style = MaterialTheme.typography.displayLarge.copy(fontSize = 92.sp),
-                color = AMBER,
-                fontWeight = FontWeight.Bold,
+                color = priorityHighlight,
             )
-            Text(subtitle, style = MaterialTheme.typography.headlineSmall, color = MUTED)
+            Text(subtitle, style = MaterialTheme.typography.headlineSmall, color = priorityMuted)
         }
     }
 }
 
 @Composable
 private fun Footer(frame: DisplayFrame, network: NetworkState, setupPin: String?) {
+    val theme = LocalDisplayTheme.current
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -723,26 +1494,32 @@ private fun Footer(frame: DisplayFrame, network: NetworkState, setupPin: String?
     ) {
         Column {
             frame.attribution?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = MUTED)
+                Text(it, style = MaterialTheme.typography.bodySmall, color = theme.mutedText)
             }
             Text(
                 text = network.url?.let { "Dashboard: $it" } ?: "Menunggu koneksi LAN...",
                 style = MaterialTheme.typography.bodyMedium,
-                color = if (network.connected) MUTED else AMBER,
+                color = if (network.connected) theme.mutedText else theme.highlight,
             )
             frame.audioCue?.let { cue ->
+                val prefix = when (cue.kind) {
+                    AudioCueKind.AZAN_MARKER -> "Penanda azan: "
+                    AudioCueKind.IQAMAH_MARKER -> "Penanda iqamah: "
+                    AudioCueKind.FRIDAY_AUDIO -> "Audio Jumat: "
+                    AudioCueKind.PRIORITY -> "Audio prioritas: "
+                    AudioCueKind.PRE_PRAYER -> "Audio: "
+                }
                 Text(
-                    text = (if (cue.priority) "Audio prioritas: " else "Audio: ") +
-                        "${cue.title} · menuju ${cue.prayer.label}",
+                    text = prefix + "${cue.title} · menuju ${cue.prayer.label}",
                     style = MaterialTheme.typography.bodySmall,
-                    color = TEAL,
+                    color = theme.accent,
                 )
             }
             if (frame.clockWarning) {
                 Text(
                     text = "Waktu perangkat berubah — periksa pengaturan waktu",
                     style = MaterialTheme.typography.bodySmall,
-                    color = AMBER,
+                    color = theme.highlight,
                 )
             }
         }
@@ -751,14 +1528,14 @@ private fun Footer(frame: DisplayFrame, network: NetworkState, setupPin: String?
                 Text(
                     text = "PIN setup: $it",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = AMBER,
+                    color = theme.highlight,
                 )
                 Spacer(Modifier.width(18.dp))
             }
             Text(
                 text = "OK/Info: status & QR",
                 style = MaterialTheme.typography.bodySmall,
-                color = Color(0xFF5E7D86),
+                color = theme.subtleText,
             )
         }
     }
@@ -766,6 +1543,7 @@ private fun Footer(frame: DisplayFrame, network: NetworkState, setupPin: String?
 
 @Composable
 private fun StatusOverlay(network: NetworkState, setupPin: String?) {
+    val theme = LocalDisplayTheme.current
     val qr: ImageBitmap? by produceState<ImageBitmap?>(initialValue = null, network.url) {
         value = withContext(Dispatchers.Default) {
             network.url?.let { url ->
@@ -807,37 +1585,37 @@ private fun StatusOverlay(network: NetworkState, setupPin: String?) {
                 }
             }
             Column(modifier = Modifier.weight(1f)) {
-                Text("STATUS PERANGKAT", style = MaterialTheme.typography.labelLarge, color = TEAL)
+                Text("STATUS PERANGKAT", style = MaterialTheme.typography.labelLarge, color = theme.accent)
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = network.url ?: "Tidak ada koneksi LAN",
                     style = MaterialTheme.typography.headlineMedium,
-                    color = if (network.url != null) Color.White else AMBER,
+                    color = if (network.url != null) Color.White else Color(0xFFFFD166),
                 )
                 Spacer(Modifier.height(10.dp))
                 Text(
                     text = "IP ${network.ipAddress ?: "—"} · port ${network.port}",
                     style = MaterialTheme.typography.bodyLarge,
-                    color = MUTED,
+                    color = Color(0xFF8FB3BC),
                 )
                 Text(
                     text = if (network.connected) "Jaringan aktif" else "Jaringan tidak terhubung",
                     style = MaterialTheme.typography.bodyLarge,
-                    color = if (network.connected) TEAL else AMBER,
+                    color = if (network.connected) Color(0xFF2DD4BF) else Color(0xFFFFD166),
                 )
                 setupPin?.let {
                     Spacer(Modifier.height(16.dp))
                     Text(
                         text = "PIN setup dashboard: $it",
                         style = MaterialTheme.typography.headlineSmall,
-                        color = AMBER,
+                        color = Color(0xFFFFD166),
                     )
                 }
                 Spacer(Modifier.height(28.dp))
                 Text(
                     text = "Pindai QR dari HP untuk membuka dashboard.\nTekan OK/Info untuk menutup.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MUTED,
+                    color = Color(0xFF8FB3BC),
                 )
             }
         }
@@ -845,11 +1623,38 @@ private fun StatusOverlay(network: NetworkState, setupPin: String?) {
 }
 
 @Composable
+private fun SmartText(
+    text: String,
+    modifier: Modifier = Modifier,
+    style: TextStyle = MaterialTheme.typography.bodyLarge,
+    color: Color = Color.Unspecified,
+    fontWeight: FontWeight? = null,
+    maxLines: Int = Int.MAX_VALUE,
+    softWrap: Boolean = true,
+    overflow: TextOverflow = TextOverflow.Clip,
+) {
+    val fonts = LocalSmmsFonts.current
+    val styled = remember(text, fonts) {
+        ArabicTextSupport.formatMixedText(text, fonts.googleSans, fonts.amiri)
+    }
+    Text(
+        text = styled,
+        modifier = modifier,
+        style = style,
+        color = color,
+        fontWeight = fontWeight,
+        maxLines = maxLines,
+        softWrap = softWrap,
+        overflow = overflow,
+    )
+}
+
+@Composable
 private fun SlideTitle(text: String) {
     Text(
         text = text,
         style = MaterialTheme.typography.labelLarge,
-        color = TEAL,
+        color = LocalDisplayTheme.current.accent,
     )
 }
 

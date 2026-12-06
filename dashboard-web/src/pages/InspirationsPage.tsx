@@ -18,6 +18,7 @@ interface Editor {
   source: string;
   sortOrder: number;
   isActive: boolean;
+  fridayOnly: boolean;
 }
 
 export function InspirationsPage() {
@@ -38,6 +39,7 @@ export function InspirationsPage() {
       source: "",
       sortOrder: (data?.length ?? 0) + 1,
       isActive: true,
+      fridayOnly: false,
     });
   }
 
@@ -50,6 +52,7 @@ export function InspirationsPage() {
       source: item.source ?? "",
       sortOrder: item.sortOrder,
       isActive: item.isActive,
+      fridayOnly: item.fridayOnly,
     });
   }
 
@@ -69,6 +72,7 @@ export function InspirationsPage() {
         source: editor.source.trim() || null,
         sortOrder: Number(editor.sortOrder) || 0,
         isActive: editor.isActive,
+        fridayOnly: editor.fridayOnly,
       };
       if (editor.item) {
         await apiPut<Inspiration>(`/inspirations/${editor.item.id}`, body);
@@ -105,7 +109,9 @@ export function InspirationsPage() {
 
   const sorted = [...data].sort((a, b) => a.sortOrder - b.sortOrder);
   const active = sorted.filter((item) => item.isActive);
-  const ticker = active.map((item) => {
+  const previewFriday = new Intl.DateTimeFormat("en-US", { weekday: "short" }).format(new Date()) === "Fri";
+  const previewActive = active.filter((item) => !item.fridayOnly || previewFriday);
+  const ticker = previewActive.map((item) => {
     const label = CATEGORIES.find((category) => category.value === item.category)?.label ?? item.category;
     const arabic = item.arabicText ? `${item.arabicText} — ` : "";
     return `${label}${item.source ? ` · ${item.source}` : ""} — ${arabic}${item.text}`;
@@ -129,7 +135,7 @@ export function InspirationsPage() {
           <p className="muted">Belum ada konten aktif. Ticker disembunyikan di TV.</p>
         )}
         <div className="inline-group">
-          <Badge tone="teal">{active.length} aktif</Badge>
+          <Badge tone="teal">{previewActive.length} aktif hari ini</Badge>
           <Badge tone="neutral">{sorted.length} total</Badge>
         </div>
       </Card>
@@ -150,6 +156,7 @@ export function InspirationsPage() {
                     {CATEGORIES.find((category) => category.value === item.category)?.label ?? item.category}
                   </Badge>
                   <Badge tone={item.isActive ? "teal" : "neutral"}>{item.isActive ? "Aktif" : "Nonaktif"}</Badge>
+                  {item.fridayOnly ? <Badge tone="amber">Jumat saja</Badge> : null}
                   <span className="muted small">Urutan {item.sortOrder}</span>
                 </div>
                 {item.arabicText ? <p className="arabic-text" dir="rtl">{item.arabicText}</p> : null}
@@ -190,6 +197,10 @@ export function InspirationsPage() {
             <label className="checkbox-row">
               <input type="checkbox" checked={editor.isActive} onChange={(event) => setEditor({ ...editor, isActive: event.target.checked })} />
               <span>Aktif dan tampil di running text</span>
+            </label>
+            <label className="checkbox-row">
+              <input type="checkbox" checked={editor.fridayOnly} onChange={(event) => setEditor({ ...editor, fridayOnly: event.target.checked })} />
+              <span>Hanya tampilkan di hari Jumat</span>
             </label>
             <div className="form-actions">
               <Button type="submit" disabled={busy}>{busy ? "Menyimpan..." : "Simpan"}</Button>

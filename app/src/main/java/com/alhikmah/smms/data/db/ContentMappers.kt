@@ -1,11 +1,14 @@
 package com.alhikmah.smms.data.db
 
 import com.alhikmah.smms.data.db.entity.AudioEventEntity
+import com.alhikmah.smms.data.db.entity.AudioMarkerEntity
 import com.alhikmah.smms.data.db.entity.AudioPriorityEventEntity
 import com.alhikmah.smms.data.db.entity.InspirationEntity
 import com.alhikmah.smms.data.db.entity.MediaAssetEntity
 import com.alhikmah.smms.data.db.entity.MediaSlideEntity
 import com.alhikmah.smms.domain.model.AudioEvent
+import com.alhikmah.smms.domain.model.AudioMarker
+import com.alhikmah.smms.domain.model.AudioMarkerSlot
 import com.alhikmah.smms.domain.model.AudioPriorityEvent
 import com.alhikmah.smms.domain.model.InspirationCategory
 import com.alhikmah.smms.domain.model.InspirationItem
@@ -136,5 +139,19 @@ fun MediaSlide.toEntity(): MediaSlideEntity = MediaSlideEntity(
     priority = priority,
     enabled = enabled,
     createdAt = createdAt,
+    updatedAt = updatedAt,
+)
+
+fun AudioMarkerEntity.toDomain(): AudioMarker = AudioMarker(
+    slot = AudioMarkerSlot.fromId(markerSlot) ?: AudioMarkerSlot.AZAN_SUBUH,
+    assetId = assetId,
+    enabled = enabled,
+    updatedAt = updatedAt,
+)
+
+fun AudioMarker.toEntity(): AudioMarkerEntity = AudioMarkerEntity(
+    markerSlot = slot.id,
+    assetId = assetId,
+    enabled = enabled,
     updatedAt = updatedAt,
 )

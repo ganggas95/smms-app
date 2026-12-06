@@ -54,6 +54,10 @@ fun Application.dashboardRoutes(readAsset: (String) -> ByteArray?) {
             val path = call.request.path().removePrefix("/").trimStart('/')
             respondAsset(call, readAsset, path)
         }
+        get("/fonts/{path...}") {
+            val path = call.request.path().removePrefix("/").trimStart('/')
+            respondAsset(call, readAsset, path)
+        }
         get("/{path...}") {
             val path = call.request.path().removePrefix("/").trimStart('/')
             if (path.startsWith("api/")) {
@@ -107,6 +111,7 @@ private fun contentTypeFor(path: String): ContentType =
         "jpg", "jpeg" -> ContentType.Image.JPEG
         "ico" -> ContentType.parse("image/x-icon")
         "woff2" -> ContentType.parse("font/woff2")
+        "ttf" -> ContentType.parse("font/ttf")
         "txt" -> ContentType.Text.Plain.withParameter("charset", "utf-8")
         else -> ContentType.Application.OctetStream
     }

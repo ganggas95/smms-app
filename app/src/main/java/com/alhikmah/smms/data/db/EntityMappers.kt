@@ -4,8 +4,10 @@ import com.alhikmah.smms.data.db.entity.AdminEntity
 import com.alhikmah.smms.data.db.entity.AdminSessionEntity
 import com.alhikmah.smms.data.db.entity.AnnouncementEntity
 import com.alhikmah.smms.data.db.entity.AuditLogEntity
+import com.alhikmah.smms.data.db.entity.AuxiliaryTimeEntity
 import com.alhikmah.smms.data.db.entity.DisplayConfigEntity
 import com.alhikmah.smms.data.db.entity.FridayAssignmentEntity
+import com.alhikmah.smms.data.db.entity.FridayConfigEntity
 import com.alhikmah.smms.data.db.entity.FridayServiceEntity
 import com.alhikmah.smms.data.db.entity.IqamahOverrideEntity
 import com.alhikmah.smms.data.db.entity.IqamahRuleEntity
@@ -17,8 +19,11 @@ import com.alhikmah.smms.domain.model.AdminAccount
 import com.alhikmah.smms.domain.model.AdminSession
 import com.alhikmah.smms.domain.model.Announcement
 import com.alhikmah.smms.domain.model.AuditEntry
+import com.alhikmah.smms.domain.model.AuxiliaryTime
+import com.alhikmah.smms.domain.model.AuxiliaryTimeName
 import com.alhikmah.smms.domain.model.DisplayConfig
 import com.alhikmah.smms.domain.model.FridayAssignment
+import com.alhikmah.smms.domain.model.FridayConfig
 import com.alhikmah.smms.domain.model.FridayRole
 import com.alhikmah.smms.domain.model.FridayService
 import com.alhikmah.smms.domain.model.IqamahOverride
@@ -294,4 +299,49 @@ fun AdminSession.toEntity(): AdminSessionEntity = AdminSessionEntity(
     lastSeenAt = lastSeenAt,
     ip = ip,
     userAgent = userAgent,
+)
+
+fun AuxiliaryTimeEntity.toDomain(): AuxiliaryTime = AuxiliaryTime(
+    id = id,
+    date = DbFormats.parseDate(prayerDate),
+    name = AuxiliaryTimeName.fromId(timeName) ?: AuxiliaryTimeName.IMSAK,
+    time = DbFormats.parseTime(prayerTime),
+    source = PrayerSource.fromId(source),
+    createdAt = createdAt,
+    updatedAt = updatedAt,
+    updatedBy = updatedBy,
+)
+
+fun AuxiliaryTime.toEntity(): AuxiliaryTimeEntity = AuxiliaryTimeEntity(
+    id = id,
+    prayerDate = DbFormats.formatDate(date),
+    timeName = name.id,
+    prayerTime = DbFormats.formatTime(time),
+    source = source.id,
+    createdAt = createdAt,
+    updatedAt = updatedAt,
+    updatedBy = updatedBy,
+)
+
+fun FridayConfigEntity.toDomain(): FridayConfig = FridayConfig(
+    enabled = enabled,
+    audioEnabled = audioEnabled,
+    audioAssetId = audioAssetId,
+    audioLeadMinutes = audioLeadMinutes,
+    audioLoop = audioLoop,
+    khutbahMinutes = khutbahMinutes,
+    shalatMinutes = shalatMinutes,
+    updatedAt = updatedAt,
+)
+
+fun FridayConfig.toEntity(): FridayConfigEntity = FridayConfigEntity(
+    id = FridayConfig.DEFAULT_ID,
+    enabled = enabled,
+    audioEnabled = audioEnabled,
+    audioAssetId = audioAssetId,
+    audioLeadMinutes = audioLeadMinutes,
+    audioLoop = audioLoop,
+    khutbahMinutes = khutbahMinutes,
+    shalatMinutes = shalatMinutes,
+    updatedAt = updatedAt,
 )

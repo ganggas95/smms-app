@@ -48,6 +48,53 @@ enum class PrayerSource(val id: String) {
     }
 }
 
+/**
+ * Optional daily markers around the five prayers. They are informational only: they never drive
+ * the next-prayer countdown, priority state, iqamah, or audio.
+ */
+enum class AuxiliaryTimeName(val id: String, val label: String) {
+    IMSAK("IMSAK", "Imsak"),
+    TERBIT("TERBIT", "Terbit"),
+    DHUHA("DHUHA", "Dhuha"),
+    ;
+
+    companion object {
+        fun fromId(value: String?): AuxiliaryTimeName? {
+            val normalized = value.orEmpty().trim()
+            return entries.firstOrNull { it.id.equals(normalized, ignoreCase = true) } ?: when {
+                normalized.equals("IMSAQ", ignoreCase = true) -> IMSAK
+                else -> null
+            }
+        }
+    }
+}
+
+data class AuxiliaryTime(
+    val id: String,
+    val date: LocalDate,
+    val name: AuxiliaryTimeName,
+    val time: LocalTime,
+    val source: PrayerSource = PrayerSource.MANUAL,
+    val createdAt: Long = 0L,
+    val updatedAt: Long = 0L,
+    val updatedBy: String? = null,
+)
+
+data class FridayConfig(
+    val enabled: Boolean = true,
+    val audioEnabled: Boolean = false,
+    val audioAssetId: String? = null,
+    val audioLeadMinutes: Int = 15,
+    val audioLoop: Boolean = false,
+    val khutbahMinutes: Int = 20,
+    val shalatMinutes: Int = 15,
+    val updatedAt: Long = 0L,
+) {
+    companion object {
+        const val DEFAULT_ID = "default"
+    }
+}
+
 enum class SlideType(val id: String, val label: String) {
     PRAYER("PRAYER", "Jadwal Shalat"),
     OFFICERS("OFFICERS", "Petugas"),
@@ -93,6 +140,11 @@ data class MosqueProfile(
     val createdAt: Long = 0L,
     val updatedAt: Long = 0L,
 )
+
+object MosqueLogo {
+    const val MAX_IMAGE_BYTES = 2 * 1024 * 1024
+    const val MAX_OUTPUT_DIMENSION = 512
+}
 
 data class PrayerSchedule(
     val id: String,

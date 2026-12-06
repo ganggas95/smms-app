@@ -15,6 +15,7 @@ import com.alhikmah.smms.server.authPrincipal
 import com.alhikmah.smms.server.clientIp
 import com.alhikmah.smms.server.dto.AudioEventDto
 import com.alhikmah.smms.server.dto.AudioEventsDto
+import com.alhikmah.smms.server.dto.AudioMarkersDto
 import com.alhikmah.smms.server.dto.AudioPriorityEventsDto
 import com.alhikmah.smms.server.dto.InspirationDto
 import com.alhikmah.smms.server.dto.InspirationListDto
@@ -24,6 +25,7 @@ import com.alhikmah.smms.server.dto.MediaAssetListDto
 import com.alhikmah.smms.server.dto.MediaSlideDto
 import com.alhikmah.smms.server.dto.MediaSlideListDto
 import com.alhikmah.smms.server.dto.MediaSlideRequest
+import com.alhikmah.smms.server.dto.toDomain
 import com.alhikmah.smms.server.dto.toDto
 import com.alhikmah.smms.server.receiveJson
 import com.alhikmah.smms.server.respondError
@@ -250,6 +252,31 @@ fun Route.contentRoutes(api: SmmsApi) {
         }
     }
 
+    get("/audio-markers") {
+        call.respond(AudioMarkersDto(api.media.getAudioMarkers().map { it.toDto() }))
+    }
+
+    put("/audio-markers") {
+        val body = call.receiveJson<AudioMarkersDto>() ?: return@put
+        val markers = body.markers.mapNotNull { dto ->
+            runCatching { dto.toDomain() }.getOrNull()
+        }
+        if (markers.size != body.markers.size) {
+            call.respondError(DomainError.Validation("markers", "Slot penanda audio tidak dikenal"))
+            return@put
+        }
+        when (
+            val outcome = api.media.replaceAudioMarkers(
+                markers,
+                adminId = call.authPrincipal().admin.id,
+                ip = call.clientIp(),
+            )
+        ) {
+            is Outcome.Failure -> call.respondError(outcome.error)
+            is Outcome.Success -> call.respond(AudioMarkersDto(outcome.value.map { it.toDto() }))
+        }
+    }
+
     get("/audio-events") {
         val events = api.media.getAudioEvents().map { it.toDto() }
         call.respond(AudioEventsDto(events))
@@ -390,6 +417,7 @@ private fun InspirationRequest.toDomain(id: String): InspirationItem =
         source = source,
         sortOrder = sortOrder,
         isActive = isActive,
+        fridayOnly = fridayOnly,
     )
 
 private fun MediaSlideRequest.toDomain(id: String): MediaSlide =

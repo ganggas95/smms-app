@@ -4,15 +4,24 @@ Aplikasi Android TV local-first untuk digital signage dan pengelolaan masjid. An
 host tunggal: display Compose for TV, embedded Ktor server, database Room/SQLite, dan dashboard web
 yang disajikan langsung dari APK. Fungsi inti tetap berjalan tanpa internet.
 
-**Status saat ini:** Phase 0–6 selesai, termasuk Phase 6.1 audio prioritas (foundation,
-data core, server/auth, sync EQuran.id, TV display, dashboard web, backup/restore, CSV,
-running text, audio pra-shalat, audio prioritas, dan video/live termasuk YouTube Embed). Lihat [docs/PHASE_6_REPORT.md](docs/PHASE_6_REPORT.md)
-dan [docs/SMMS_DEVELOPMENT_PLAN.md](docs/SMMS_DEVELOPMENT_PLAN.md).
+**Status saat ini:** Phase 0–6 selesai, ditambah SMMS 1.1.0 (audio penanda azan/iqamah,
+waktu tambahan Imsak/Terbit/Dhuha, mode Jumat tanpa iqamah, running text khusus Jumat) dan
+SMMS 1.2.x (mode hemat daya malam dengan slide sederhana + peredupan visual, sync
+EQuran untuk Imsak/Terbit/Dhuha, satu audio prioritas global, audio prioritas Jumat/tarhim,
+dan logo masjid yang diunggah dari dashboard lalu tampil di header TV, plus mode SMMS sebagai
+Home app agar layar/server otomatis kembali setelah reboot/listrik menyala).
+Fondasi lain tetap: data core, server/auth, sync EQuran.id, TV display, dashboard web,
+backup/restore, CSV, audio pra-shalat/prioritas, video/live termasuk YouTube Embed, 6 tema,
+dan background TV. Release APK sudah ditandatangani dan siap diuji di Google TV. Lihat
+[docs/PRE_PRODUCTION.md](docs/PRE_PRODUCTION.md), [docs/AUTO_START.md](docs/AUTO_START.md), [docs/PRAYER_EXTRAS.md](docs/PRAYER_EXTRAS.md), [docs/LOW_POWER.md](docs/LOW_POWER.md),
+[docs/TV_PERFORMANCE.md](docs/TV_PERFORMANCE.md), [docs/PHASE_6_REPORT.md](docs/PHASE_6_REPORT.md), dan
+[docs/SMMS_DEVELOPMENT_PLAN.md](docs/SMMS_DEVELOPMENT_PLAN.md).
 
 TV menampilkan jadwal harian, countdown, Hijriah, petugas, dua jadwal Jumat berikutnya, pengumuman,
-running text, rotasi slide, priority azan/iqamah, audio sebelum shalat, video/live takeover, dan
-overlay QR/status dari remote. Dashboard takmir berjalan dari TV yang sama untuk mengelola jadwal,
-petugas, pengumuman, tampilan, konten, audio, media, dan sinkronisasi.
+running text (termasuk konten khusus Jumat), rotasi slide, priority azan/iqamah, audio sebelum
+shalat, penanda azan per shalat + penanda iqamah, waktu tambahan opsional, video/live takeover,
+mode hemat daya malam, dan overlay QR/status dari remote. Dashboard takmir berjalan dari TV yang sama untuk mengelola jadwal,
+petugas, pengumuman, tampilan, konten, audio, media, Jumat, dan sinkronisasi.
 
 ![Dashboard](docs/assets/phase4-overview.png)
 
@@ -32,9 +41,25 @@ petugas, pengumuman, tampilan, konten, audio, media, dan sinkronisasi.
 # Debug APK (dashboard dibangun sebelum aset dikemas)
 ./gradlew :app:assembleDebug
 
-# Unit test + lint + release
+# Unit test + lint + release (release perlu keystore.properties, lihat di bawah)
 ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
 ```
+
+### Release signing
+
+Release APK ditandatangani memakai `keystore.properties` di root (git-ignored):
+
+```properties
+storeFile=keystore/smms-release.jks
+storePassword=...
+keyAlias=smms
+keyPassword=...
+```
+
+Tanpa file tersebut, `assembleRelease` tetap berjalan tetapi menghasilkan
+`app-release-unsigned.apk` yang tidak bisa dipasang di perangkat. Jangan gunakan
+`keystore/debug.keystore` untuk release. Amankan keystore dan password-nya; tanpa kunci yang
+sama, update APK tidak bisa dipasang di atas instalasi lama.
 
 Dashboard dibangun otomatis oleh Gradle sebelum aset APK dikemas. Untuk build Android tanpa
 Node/pnpm (misalnya hanya memeriksa kode Kotlin):
@@ -54,12 +79,23 @@ pnpm run typecheck
 
 ## Menjalankan di Android TV
 
-1. Pasang APK: `adb install -r app/build/outputs/apk/debug/app-debug.apk`
+Untuk uji perangkat, gunakan **release APK** yang sudah ditandatangani:
+
+```bash
+adb install -r dist/smms-1.2.5-google-tv.apk
+# atau hasil build: app/build/outputs/apk/release/app-release.apk
+```
+
+1. Pasang APK release (atau debug untuk pengembangan:
+   `adb install -r app/build/outputs/apk/debug/app-debug.apk`).
 2. Buka aplikasi **SMMS** dari launcher TV.
 3. Aplikasi menampilkan jam, tanggal, status jadwal, URL dashboard, dan **PIN setup** saat
    pertama kali dijalankan.
 4. Buka URL dashboard dari HP/laptop di LAN yang sama, lalu isi PIN TV, username, dan password
    pada halaman setup. Setelah itu login dengan akun yang baru dibuat.
+
+Checklist lengkap Google TV, skenario uji, soak test, dan rollback ada di
+[docs/PRE_PRODUCTION.md](docs/PRE_PRODUCTION.md).
 
 Server default ada di port **8080**. Jika port sedang dipakai (misalnya versi debug dan release
 berjalan bersamaan), server memakai port berikutnya (8081–8090) dan URL/QR otomatis mengikuti.
@@ -82,7 +118,7 @@ otomasi; detail kontrak, timezone, cache, error, dan atribusi ada di
 Setelah APK terpasang, buka `http://IP_TV:8080/` dari HP/laptop di LAN yang sama. Pada instalasi
 pertama, PIN tampil di layar TV dan dipakai di halaman `/setup`. Setelah itu login dengan akun
 takmir. Halaman tersedia: Ringkasan, Masjid, Jadwal Shalat, Iqamah, Petugas, Penugasan, Jumat,
-Pengumuman, Tampilan TV, Sinkronisasi, Sistem & Audit, Backup, dan Akun.
+Pengumuman, Tampilan TV, Inspirasi, Audio, Media, Sinkronisasi, Sistem & Audit, Backup, dan Akun.
 
 Latar belakang TV dapat diatur di halaman **Tampilan TV** (tema, warna solid, atau gambar)
 dengan peredup agar teks tetap terbaca. Detail ada di
@@ -97,7 +133,7 @@ retensi 10 file, safety backup sebelum restore. Impor/ekspor CSV tersedia di hal
 app/                         Aplikasi Android TV (satu modul, package berlapis)
 ├── src/main/java/com/alhikmah/smms/
 │   ├── platform/            AppContainer, AppClock, NetworkAddressProvider, BootReceiver
-│   ├── data/db/             Room v3 (17 tabel), DAO, migrasi 1→2→3, schema
+│   ├── data/db/             Room v6 (26 tabel), DAO, migrasi 1→6, schema
 │   ├── data/repository/     Repository Room, audit, seeder
 │   ├── domain/              Model, validasi, timeline, prioritas, rotasi
 │   ├── server/              Ktor module, routes, DTO, auth/CSRF/session, static dashboard
@@ -137,8 +173,10 @@ pnpm --dir dashboard-web run build
 ```
 
 Test plan lengkap dan traceability ke ID QA ada di [docs/TEST_PLAN.md](docs/TEST_PLAN.md).
-Saat ini: 136 unit test JVM (termasuk auth/CSRF/CRUD/sync/display/background/backup/CSV) dan 25 instrumented
-test (migrasi + repository + sync + background + backup) lulus. Dashboard: `pnpm --dir dashboard-web run typecheck` dan
+Saat ini: **186 unit test JVM** (termasuk auth/CSRF/CRUD/sync/display/tema/background/backup/CSV,
+penanda audio, waktu tambahan, alur Jumat, low power, logo masjid) lulus; **35 instrumented test**
+terkompilasi (33 lulus pada sesi sebelumnya; 2 test logo/auto-start baru); lint **0 error**; build
+debug/release berhasil. Dashboard: `pnpm --dir dashboard-web run typecheck` dan
 `pnpm --dir dashboard-web run build`.
 
 ## Dokumentasi
@@ -154,4 +192,10 @@ test (migrasi + repository + sync + background + backup) lulus. Dashboard: `pnpm
 - [Laporan Phase 4 — Dashboard Web](docs/PHASE_4_REPORT.md)
 - [Catatan API EQuran.id](docs/EQURAN_INTEGRATION.md)
 - [Panduan background TV](docs/DISPLAY_BACKGROUND.md)
+- [Tema & template tampilan TV](docs/DISPLAY_THEMES.md)
+- [Audio penanda, waktu tambahan, dan mode Jumat](docs/PRAYER_EXTRAS.md)
+- [Mode hemat daya malam](docs/LOW_POWER.md)
 - [Laporan Phase 5 — Reliability, Backup, CSV](docs/PHASE_5_REPORT.md)
+- [Laporan Phase 6 — Running text, audio, video](docs/PHASE_6_REPORT.md)
+- [Auto-start setelah reboot di Android TV](docs/AUTO_START.md)
+- [Panduan pre-production Google TV](docs/PRE_PRODUCTION.md)

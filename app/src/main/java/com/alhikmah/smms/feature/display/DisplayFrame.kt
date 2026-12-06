@@ -1,7 +1,9 @@
 package com.alhikmah.smms.feature.display
 
+import androidx.compose.runtime.Immutable
 import com.alhikmah.smms.domain.display.AudioCue
 import com.alhikmah.smms.domain.display.InspirationFormatter
+import com.alhikmah.smms.domain.display.LowPowerPolicy
 import com.alhikmah.smms.domain.display.MediaSlideSelector
 import com.alhikmah.smms.domain.media.MediaDisplay
 import com.alhikmah.smms.domain.display.PrayerPriorityPolicy
@@ -13,7 +15,12 @@ import com.alhikmah.smms.domain.display.SlideAvailability
 import com.alhikmah.smms.domain.display.SlideConfig
 import com.alhikmah.smms.domain.display.SlidePlan
 import com.alhikmah.smms.domain.model.Announcement
+import com.alhikmah.smms.domain.model.AuxiliaryTime
+import com.alhikmah.smms.domain.model.AuxiliaryTimeName
+import com.alhikmah.smms.domain.model.FridayConfig
 import com.alhikmah.smms.domain.model.InspirationItem
+import com.alhikmah.smms.domain.model.LowPowerConfig
+import com.alhikmah.smms.domain.model.LowPowerState
 import com.alhikmah.smms.domain.model.DisplayConfig
 import com.alhikmah.smms.domain.model.FridayAssignment
 import com.alhikmah.smms.domain.model.FridayRole
@@ -32,6 +39,7 @@ import com.alhikmah.smms.domain.model.SlideType
 import com.alhikmah.smms.domain.schedule.IqamahSettings
 import com.alhikmah.smms.domain.schedule.PrayerTimelineResolver
 import com.alhikmah.smms.domain.schedule.UpcomingPrayer
+import java.time.DayOfWeek
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -39,6 +47,13 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
+@Immutable
+data class DisplayClockState(
+    val now: ZonedDateTime = ZonedDateTime.now(),
+    val countdownSeconds: Long? = null,
+)
+
+@Immutable
 data class PrayerRow(
     val prayer: PrayerName,
     val time: LocalTime?,
@@ -46,26 +61,38 @@ data class PrayerRow(
     val isMissing: Boolean,
 )
 
+@Immutable
+data class AuxiliaryRow(
+    val name: AuxiliaryTimeName,
+    val time: LocalTime,
+)
+
+@Immutable
 data class OfficerRow(
     val prayer: PrayerName,
     val imam: String?,
     val muazin: String?,
 )
 
+@Immutable
 data class FridayDisplay(
     val date: LocalDate,
     val topic: String?,
     val roles: Map<FridayRole, String?>,
 )
 
+@Immutable
 data class AnnouncementDisplay(
     val title: String,
     val content: String,
 )
 
 
+@Immutable
 data class DisplayFrame(
     val mosqueName: String = "SMMS",
+    val mosqueAddress: String? = null,
+    val logoPath: String? = null,
     val now: ZonedDateTime = ZonedDateTime.now(),
     val hijriDate: String? = null,
     val prayerRows: List<PrayerRow> = emptyList(),
@@ -80,6 +107,9 @@ data class DisplayFrame(
     val media: MediaDisplay? = null,
     val audioCue: AudioCue? = null,
     val missingPrayers: Set<PrayerName> = emptySet(),
+    val auxiliaryRows: List<AuxiliaryRow> = emptyList(),
+    val isFriday: Boolean = false,
+    val lowPower: LowPowerState = LowPowerState(),
     val hasData: Boolean = false,
     val attribution: String? = null,
     val planSignature: String = "",
@@ -114,6 +144,11 @@ object DisplayFrameBuilder {
         thresholds: PriorityThresholds,
         rotationElapsedMillis: Long,
         hijriDate: String?,
+        auxiliaryTimes: List<AuxiliaryTime> = emptyList(),
+        enabledAuxiliary: Set<AuxiliaryTimeName> = emptySet(),
+        fridayConfig: FridayConfig = FridayConfig(),
+        lowPowerConfig: LowPowerConfig = LowPowerConfig(),
+        existingFilePaths: Set<String>? = null,
     ): DisplayFrame {
         val today = now.atZone(zone).toLocalDate()
         val todaySchedules = schedules.filter { it.date == today }
@@ -129,7 +164,9 @@ object DisplayFrameBuilder {
             timesForDate = { date -> scheduleByDate[date].orEmpty() },
             iqamah = iqamah,
         )
-        val priority = PrayerPriorityPolicy(thresholds).evaluate(now, timeline)
+        val isFriday = today.dayOfWeek == DayOfWeek.FRIDAY
+        val lowPower = LowPowerPolicy.evaluate(now, zone, lowPowerConfig)
+        val priority = PrayerPriorityPolicy(thresholds).evaluate(now, timeline, fridayConfig)
 
         val activeAnnouncements = announcements
             .filter { it.isVisibleAt(now.toEpochMilli()) }
@@ -158,7 +195,7 @@ object DisplayFrameBuilder {
             )
         }
 
-        val activeMedia = MediaSlideSelector.active(mediaSlides, mediaAssets, now)
+        val activeMedia = MediaSlideSelector.active(mediaSlides, mediaAssets, now, existingFilePaths)
         val mediaConfig = configs.firstOrNull { it.slide == SlideType.MEDIA }
         val media = activeMedia?.takeIf { mediaConfig?.enabled == true }?.let { active ->
             MediaDisplay(
@@ -189,6 +226,7 @@ object DisplayFrameBuilder {
         )
         val currentSlide = when {
             priority.isPriority -> SlideType.PRAYER
+            lowPower.active -> SlideType.PRAYER
             media?.presentation == MediaPresentation.TAKEOVER -> SlideType.MEDIA
             else -> RotationEngine.current(plan, rotationElapsedMillis)?.type ?: SlideType.PRAYER
         }
@@ -200,6 +238,15 @@ object DisplayFrameBuilder {
         }
 
         val nextKey = upcoming?.let { it.date to it.prayer }
+        val auxiliaryRows = AuxiliaryTimeName.entries.mapNotNull { name ->
+            if (name !in enabledAuxiliary) return@mapNotNull null
+            val time = auxiliaryTimes
+                .firstOrNull { it.date == today && it.name == name }
+                ?.time
+                ?: return@mapNotNull null
+            AuxiliaryRow(name = name, time = time)
+        }
+
         val rows = timeline.slots.map { slot ->
             PrayerRow(
                 prayer = slot.prayer,
@@ -209,8 +256,16 @@ object DisplayFrameBuilder {
             )
         }
 
+        val mosqueAddress = profile?.address?.trim()?.takeIf { it.isNotEmpty() }
+            ?: listOf(profile?.village, profile?.district, profile?.regency, profile?.province)
+                .mapNotNull { it?.trim()?.takeIf(String::isNotEmpty) }
+                .joinToString(", ")
+                .takeIf { it.isNotEmpty() }
+
         return DisplayFrame(
             mosqueName = profile?.name?.takeIf { it.isNotBlank() } ?: "SMMS",
+            mosqueAddress = mosqueAddress,
+            logoPath = profile?.logoPath?.trim()?.takeIf { it.isNotEmpty() },
             now = now.atZone(zone),
             hijriDate = hijriDate,
             prayerRows = rows,
@@ -221,10 +276,13 @@ object DisplayFrameBuilder {
             officerRows = officerRows,
             fridays = fridays,
             announcements = activeAnnouncements.map { AnnouncementDisplay(it.title, it.content) },
-            runningText = InspirationFormatter.ticker(inspirations),
+            runningText = InspirationFormatter.ticker(inspirations, isFriday),
             media = media,
             audioCue = audioCue,
             missingPrayers = timeline.missing,
+            auxiliaryRows = auxiliaryRows,
+            isFriday = isFriday,
+            lowPower = lowPower,
             hasData = todaySchedules.isNotEmpty(),
             attribution = if (todaySchedules.any { it.source == PrayerSource.SYNC }) ATTRIBUTION else null,
             planSignature = plan.slides.joinToString("|") { "${it.type.id}:${it.durationSeconds}" } +

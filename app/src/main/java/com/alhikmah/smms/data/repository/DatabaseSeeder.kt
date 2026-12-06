@@ -4,10 +4,14 @@ import androidx.room.withTransaction
 import com.alhikmah.smms.data.db.AppDatabase
 import com.alhikmah.smms.data.db.entity.AppSettingEntity
 import com.alhikmah.smms.data.db.entity.AudioEventEntity
+import com.alhikmah.smms.data.db.entity.AudioMarkerEntity
 import com.alhikmah.smms.data.db.entity.AudioPriorityEventEntity
 import com.alhikmah.smms.data.db.entity.DisplayConfigEntity
+import com.alhikmah.smms.data.db.entity.FridayConfigEntity
 import com.alhikmah.smms.data.db.entity.IqamahRuleEntity
 import com.alhikmah.smms.data.db.entity.MosqueEntity
+import com.alhikmah.smms.domain.model.AudioMarkerSlot
+import com.alhikmah.smms.domain.model.FridayConfig
 import com.alhikmah.smms.domain.model.IqamahRule
 import com.alhikmah.smms.domain.model.PrayerName
 import com.alhikmah.smms.domain.model.SlideType
@@ -54,6 +58,32 @@ class DatabaseSeeder(
                             updatedAt = now,
                         )
                     },
+                )
+            }
+            lowPowerSettingDefaults().forEach { (key, value) ->
+                if (database.appSettingDao().get(key) == null) {
+                    database.appSettingDao().put(
+                        AppSettingEntity(key = key, value = value, updatedAt = now),
+                    )
+                }
+            }
+            if (database.audioMarkerDao().getAll().isEmpty()) {
+                database.audioMarkerDao().upsertAll(
+                    AudioMarkerSlot.entries.map { slot ->
+                        AudioMarkerEntity(
+                            markerSlot = slot.id,
+                            enabled = false,
+                            updatedAt = now,
+                        )
+                    },
+                )
+            }
+            if (database.fridayDao().getConfig() == null) {
+                database.fridayDao().upsertConfig(
+                    FridayConfigEntity(
+                        id = FridayConfig.DEFAULT_ID,
+                        updatedAt = now,
+                    ),
                 )
             }
             if (database.audioPriorityEventDao().getAll().isEmpty()) {
@@ -137,6 +167,10 @@ class DatabaseSeeder(
                 AppSettingKeys.PRIORITY_IQAMAH_MINUTES to "5",
                 AppSettingKeys.PRIORITY_RECOVERY_MINUTES to "5",
                 AppSettingKeys.SCREEN_BLANKING_MODE to "NEVER",
+                AppSettingKeys.DISPLAY_LOW_POWER_ENABLED to "false",
+                AppSettingKeys.DISPLAY_LOW_POWER_START to "00:00",
+                AppSettingKeys.DISPLAY_LOW_POWER_DURATION_MINUTES to "360",
+                AppSettingKeys.DISPLAY_LOW_POWER_DIM_PERCENT to "30",
                 AppSettingKeys.CLOCK_WARN_SECONDS to "5",
                 AppSettingKeys.SESSION_ABSOLUTE_MINUTES to "720",
                 AppSettingKeys.SESSION_IDLE_MINUTES to "240",
@@ -174,3 +208,10 @@ class DatabaseSeeder(
         IqamahRule(PrayerName.ISYA, 10),
     )
 }
+
+private fun lowPowerSettingDefaults(): Map<String, String> = mapOf(
+    AppSettingKeys.DISPLAY_LOW_POWER_ENABLED to "false",
+    AppSettingKeys.DISPLAY_LOW_POWER_START to "00:00",
+    AppSettingKeys.DISPLAY_LOW_POWER_DURATION_MINUTES to "360",
+    AppSettingKeys.DISPLAY_LOW_POWER_DIM_PERCENT to "30",
+)

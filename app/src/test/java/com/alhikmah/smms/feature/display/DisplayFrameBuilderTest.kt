@@ -2,11 +2,17 @@ package com.alhikmah.smms.feature.display
 
 import com.alhikmah.smms.domain.display.PriorityState
 import com.alhikmah.smms.domain.model.Announcement
+import com.alhikmah.smms.domain.model.AuxiliaryTime
+import com.alhikmah.smms.domain.model.AuxiliaryTimeName
 import com.alhikmah.smms.domain.model.DisplayConfig
+import com.alhikmah.smms.domain.model.FridayConfig
 import com.alhikmah.smms.domain.model.FridayAssignment
 import com.alhikmah.smms.domain.model.FridayRole
 import com.alhikmah.smms.domain.model.FridayService
+import com.alhikmah.smms.domain.model.InspirationCategory
+import com.alhikmah.smms.domain.model.InspirationItem
 import com.alhikmah.smms.domain.model.IqamahRule
+import com.alhikmah.smms.domain.model.LowPowerConfig
 import com.alhikmah.smms.domain.model.MosqueProfile
 import com.alhikmah.smms.domain.model.Officer
 import com.alhikmah.smms.domain.model.OfficerAssignment
@@ -72,6 +78,16 @@ class DisplayFrameBuilderTest {
         assertEquals(14_700L, frame.countdownSeconds) // 4h5m
         assertEquals(SlideType.PRAYER, frame.currentSlide)
         assertFalse(frame.priority.isPriority)
+    }
+
+    @Test
+    fun `mosque logo is exposed to the TV header`() {
+        val frame = build(profile = profile.copy(logoPath = "/data/user/0/com.alhikmah.smms/files/logo/logo-1.png"))
+
+        assertEquals(
+            "/data/user/0/com.alhikmah.smms/files/logo/logo-1.png",
+            frame.logoPath,
+        )
     }
 
     @Test
@@ -151,6 +167,77 @@ class DisplayFrameBuilderTest {
     }
 
     @Test
+    fun `enabled auxiliary times are shown and disabled ones hidden`() {
+        val frame = build(
+            auxiliaryTimes = listOf(
+                AuxiliaryTime("a1", date, AuxiliaryTimeName.IMSAK, LocalTime.parse("04:08")),
+                AuxiliaryTime("a2", date, AuxiliaryTimeName.TERBIT, LocalTime.parse("05:36")),
+                AuxiliaryTime("a3", date, AuxiliaryTimeName.DHUHA, LocalTime.parse("06:05")),
+            ),
+            enabledAuxiliary = setOf(AuxiliaryTimeName.IMSAK, AuxiliaryTimeName.DHUHA),
+        )
+
+        assertEquals(
+            listOf(AuxiliaryTimeName.IMSAK, AuxiliaryTimeName.DHUHA),
+            frame.auxiliaryRows.map { it.name },
+        )
+        assertEquals(LocalTime.parse("04:08"), frame.auxiliaryRows.first().time)
+        assertEquals(5, frame.prayerRows.size)
+    }
+
+    @Test
+    fun `friday only running text appears only on friday`() {
+        val items = listOf(
+            InspirationItem(
+                id = "i1",
+                category = InspirationCategory.QUOTE,
+                text = "Setiap hari",
+                isActive = true,
+            ),
+            InspirationItem(
+                id = "i2",
+                category = InspirationCategory.QUOTE,
+                text = "Hanya Jumat",
+                isActive = true,
+                fridayOnly = true,
+            ),
+        )
+        val fridayNow = Instant.parse("2026-12-04T00:00:00Z") // Friday 08:00 WITA
+        val saturdayNow = Instant.parse("2026-12-05T00:00:00Z")
+
+        val fridayFrame = build(now = fridayNow, inspirations = items)
+        val saturdayFrame = build(now = saturdayNow, inspirations = items)
+
+        assertTrue(fridayFrame.isFriday)
+        assertTrue(fridayFrame.runningText?.contains("Hanya Jumat") == true)
+        assertTrue(saturdayFrame.runningText?.contains("Setiap hari") == true)
+        assertFalse(saturdayFrame.runningText?.contains("Hanya Jumat") == true)
+    }
+
+    @Test
+    fun `low power shows prayer slide and keeps priority above it`() {
+        val lowPowerNow = Instant.parse("2026-12-04T16:30:00Z") // 00:30 WITA Dec 5
+        val config = LowPowerConfig(
+            enabled = true,
+            start = LocalTime.MIDNIGHT,
+            durationMinutes = 360,
+            dimPercent = 30,
+        )
+        val frame = build(now = lowPowerNow, lowPowerConfig = config)
+
+        assertTrue(frame.lowPower.active)
+        assertEquals(SlideType.PRAYER, frame.currentSlide)
+        assertEquals(30, frame.lowPower.dimPercent)
+
+        val preAzan = build(
+            now = Instant.parse("2026-12-04T20:35:00Z"), // 04:35 WITA Dec 5
+            lowPowerConfig = config,
+        )
+        assertTrue(preAzan.lowPower.active)
+        assertEquals(PriorityState.PRE_AZAN, preAzan.priority.state)
+    }
+
+    @Test
     fun `synced schedule exposes attribution`() {
         val frame = build(
             schedules = schedules.map { if (it.date == date) it.copy(source = PrayerSource.SYNC) else it },
@@ -161,6 +248,7 @@ class DisplayFrameBuilderTest {
 
     private fun build(
         now: Instant = this.now,
+        profile: MosqueProfile = this.profile,
         schedules: List<PrayerSchedule> = this.schedules,
         assignments: List<OfficerAssignment> = emptyList(),
         friday: FridayService? = null,
@@ -168,6 +256,11 @@ class DisplayFrameBuilderTest {
         announcements: List<Announcement> = emptyList(),
         configs: List<DisplayConfig> = this.configs,
         rotationElapsed: Long = 0L,
+        inspirations: List<InspirationItem> = emptyList(),
+        auxiliaryTimes: List<AuxiliaryTime> = emptyList(),
+        enabledAuxiliary: Set<AuxiliaryTimeName> = emptySet(),
+        fridayConfig: FridayConfig = FridayConfig(),
+        lowPowerConfig: LowPowerConfig = LowPowerConfig(),
     ): DisplayFrame = DisplayFrameBuilder.build(
         now = now,
         zone = zone,
@@ -180,7 +273,7 @@ class DisplayFrameBuilderTest {
         fridayServices = listOfNotNull(friday),
         fridayAssignments = if (friday == null) emptyMap() else mapOf(friday.id to fridayAssignments),
         announcements = announcements,
-        inspirations = emptyList(),
+        inspirations = inspirations,
         mediaSlides = emptyList(),
         mediaAssets = emptyMap(),
         audioCue = null,
@@ -188,6 +281,10 @@ class DisplayFrameBuilderTest {
         thresholds = com.alhikmah.smms.domain.display.PriorityThresholds(),
         rotationElapsedMillis = rotationElapsed,
         hijriDate = "16 Jumadil Akhir 1448 H",
+        auxiliaryTimes = auxiliaryTimes,
+        enabledAuxiliary = enabledAuxiliary,
+        fridayConfig = fridayConfig,
+        lowPowerConfig = lowPowerConfig,
     )
 
     private fun schedule(

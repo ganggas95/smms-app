@@ -1,6 +1,10 @@
 package com.alhikmah.smms.platform
 
+import android.app.role.RoleManager
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.util.Log
 import com.alhikmah.smms.BuildConfig
 import com.alhikmah.smms.data.db.AppDatabase
@@ -67,7 +71,12 @@ class AppContainer(context: Context) {
     val auditWriter: AuditWriter by lazy { AuditWriter(database.auditLogDao(), clock) }
 
     val mosqueRepository: RoomMosqueRepository by lazy {
-        RoomMosqueRepository(database, clock, auditWriter)
+        RoomMosqueRepository(
+            database = database,
+            clock = clock,
+            audit = auditWriter,
+            logoDirectory = File(appContext.filesDir, "logo"),
+        )
     }
     val prayerRepository: RoomPrayerRepository by lazy {
         RoomPrayerRepository(database, clock, auditWriter)
@@ -197,6 +206,7 @@ class AppContainer(context: Context) {
             networkIp = { networkAddressProvider.state.value.ipAddress },
             networkPort = { networkAddressProvider.state.value.port },
             networkConnected = { networkAddressProvider.state.value.connected },
+            homeLauncher = { isHomeLauncher() },
             qrPng = { url -> com.alhikmah.smms.platform.QrCodeGenerator.png(url) },
             auth = authService,
             setupPin = setupPinManager,
@@ -231,6 +241,18 @@ class AppContainer(context: Context) {
     val webServer: WebServer by lazy {
         WebServer(appContext, networkAddressProvider, smmsApi)
     }
+
+    private fun isHomeLauncher(): Boolean = runCatching {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val roleManager = appContext.getSystemService(RoleManager::class.java)
+            if (roleManager?.isRoleAvailable(RoleManager.ROLE_HOME) == true) {
+                return@runCatching roleManager.isRoleHeld(RoleManager.ROLE_HOME)
+            }
+        }
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val resolved = appContext.packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
+        resolved?.activityInfo?.packageName == appContext.packageName
+    }.getOrDefault(false)
 
     fun warmUp() {
         appScope.launch(Dispatchers.IO) {

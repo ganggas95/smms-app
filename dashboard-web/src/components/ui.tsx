@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, FormEvent, ReactNode } from "react";
+import { useEffect, type ButtonHTMLAttributes, type FormEvent, type ReactNode } from "react";
 import type { NoticeState, NoticeKind } from "../lib/hooks";
 
 export function PageHeader({
@@ -123,6 +123,14 @@ export function Modal({
   onClose: () => void;
   wide?: boolean;
 }) {
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") onClose();
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onClose]);
+
   return (
     <div className="modal-backdrop" role="presentation" onMouseDown={(event) => {
       if (event.target === event.currentTarget) onClose();
@@ -171,4 +179,144 @@ export type SubmitHandler = (event: FormEvent<HTMLFormElement>) => void;
 
 export function Toolbar({ children }: { children: ReactNode }) {
   return <div className="toolbar">{children}</div>;
+}
+
+export interface TabItem<T extends string = string> {
+  id: T;
+  label: string;
+  badge?: string | number;
+}
+
+export function Tabs<T extends string>({
+  tabs,
+  active,
+  onChange,
+}: {
+  tabs: TabItem<T>[];
+  active: T;
+  onChange: (id: T) => void;
+}) {
+  return (
+    <div className="tabs-bar" role="tablist">
+      {tabs.map((tab) => {
+        const isActive = tab.id === active;
+        return (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            aria-selected={isActive}
+            className={`tab-button ${isActive ? "active" : ""}`.trim()}
+            onClick={() => onChange(tab.id)}
+          >
+            <span>{tab.label}</span>
+            {tab.badge !== undefined && tab.badge !== "" ? (
+              <span className={`tab-badge ${isActive ? "active" : ""}`.trim()}>{tab.badge}</span>
+            ) : null}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function getPageNumbers(current: number, total: number): Array<number | "..."> {
+  if (total <= 7) return Array.from({ length: total }, (_, index) => index + 1);
+  const pages: Array<number | "..."> = [1];
+  if (current > 3) pages.push("...");
+  const start = Math.max(2, current - 1);
+  const end = Math.min(total - 1, current + 1);
+  for (let p = start; p <= end; p += 1) pages.push(p);
+  if (current < total - 2) pages.push("...");
+  pages.push(total);
+  return pages;
+}
+
+export function Pagination({
+  page,
+  totalPages,
+  totalItems,
+  pageSize,
+  onPageChange,
+  onPageSizeChange,
+  pageSizeOptions = [10, 15, 25, 50],
+}: {
+  page: number;
+  totalPages: number;
+  totalItems: number;
+  pageSize: number;
+  onPageChange: (page: number) => void;
+  onPageSizeChange?: (size: number) => void;
+  pageSizeOptions?: number[];
+}) {
+  if (totalItems === 0) return null;
+  const start = (page - 1) * pageSize + 1;
+  const end = Math.min(page * pageSize, totalItems);
+  const pages = getPageNumbers(page, totalPages);
+
+  return (
+    <div className="pagination-bar">
+      <div className="pagination-info">
+        <span>
+          Menampilkan <strong>{start}–{end}</strong> dari <strong>{totalItems}</strong> data
+        </span>
+        {onPageSizeChange ? (
+          <label className="pagination-size">
+            <span>Per halaman</span>
+            <select
+              className="input pagination-select"
+              value={pageSize}
+              onChange={(event) => onPageSizeChange(Number(event.target.value))}
+              aria-label="Jumlah baris per halaman"
+            >
+              {pageSizeOptions.map((size) => (
+                <option key={size} value={size}>
+                  {size}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
+      </div>
+      {totalPages > 1 ? (
+        <div className="pagination-controls" role="navigation" aria-label="Navigasi halaman">
+          <button
+            type="button"
+            className="page-btn"
+            disabled={page <= 1}
+            onClick={() => onPageChange(page - 1)}
+            aria-label="Halaman sebelumnya"
+          >
+            ‹
+          </button>
+          {pages.map((item, index) =>
+            item === "..." ? (
+              <span className="page-ellipsis" key={`ellipsis-${index}`}>
+                …
+              </span>
+            ) : (
+              <button
+                key={item}
+                type="button"
+                className={`page-btn ${item === page ? "active" : ""}`.trim()}
+                onClick={() => onPageChange(item)}
+                aria-current={item === page ? "page" : undefined}
+              >
+                {item}
+              </button>
+            ),
+          )}
+          <button
+            type="button"
+            className="page-btn"
+            disabled={page >= totalPages}
+            onClick={() => onPageChange(page + 1)}
+            aria-label="Halaman berikutnya"
+          >
+            ›
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
 }

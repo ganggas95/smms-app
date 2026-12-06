@@ -1,5 +1,6 @@
 package com.alhikmah.smms.sync.model
 
+import com.alhikmah.smms.domain.model.AuxiliaryTimeName
 import com.alhikmah.smms.domain.model.PrayerName
 import java.time.LocalDate
 import java.time.LocalTime
@@ -36,6 +37,7 @@ data class SyncLocation(
 data class ProviderDay(
     val date: LocalDate,
     val times: Map<PrayerName, LocalTime>,
+    val auxiliaryTimes: Map<AuxiliaryTimeName, LocalTime> = emptyMap(),
 )
 
 data class ProviderMonth(
@@ -49,7 +51,8 @@ data class ProviderMonth(
 data class SyncCandidate(
     val id: String,
     val date: LocalDate,
-    val prayer: PrayerName,
+    val prayer: PrayerName? = null,
+    val auxiliaryTime: AuxiliaryTimeName? = null,
     val oldTime: LocalTime?,
     val newTime: LocalTime,
     val oldSource: String?,

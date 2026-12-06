@@ -9,7 +9,10 @@ import com.alhikmah.smms.domain.model.AdminAccount
 import com.alhikmah.smms.domain.model.AdminSession
 import com.alhikmah.smms.domain.model.Announcement
 import com.alhikmah.smms.domain.model.AudioEvent
+import com.alhikmah.smms.domain.model.AudioMarker
+import com.alhikmah.smms.domain.model.AudioMarkerSlot
 import com.alhikmah.smms.domain.model.AudioPriorityEvent
+import com.alhikmah.smms.domain.model.AuxiliaryTime
 import com.alhikmah.smms.domain.model.InspirationItem
 import com.alhikmah.smms.domain.model.MediaAsset
 import com.alhikmah.smms.domain.model.MediaCategory
@@ -22,6 +25,7 @@ import com.alhikmah.smms.domain.model.BackgroundMode
 import com.alhikmah.smms.domain.model.DisplayBackground
 import com.alhikmah.smms.domain.model.DisplayConfig
 import com.alhikmah.smms.domain.model.FridayAssignment
+import com.alhikmah.smms.domain.model.FridayConfig
 import com.alhikmah.smms.domain.model.FridayService
 import com.alhikmah.smms.domain.model.IqamahOverride
 import com.alhikmah.smms.domain.model.IqamahRule
@@ -86,6 +90,7 @@ class FakeStore {
         timezone = "Asia/Makassar",
     )
     val prayers = mutableListOf<PrayerSchedule>()
+    val auxiliaryTimes = mutableListOf<AuxiliaryTime>()
     val officers = mutableListOf<Officer>()
     val assignments = mutableListOf<OfficerAssignment>()
     val iqamahRules = mutableListOf<IqamahRule>()
@@ -102,6 +107,11 @@ class FakeStore {
     val admins = mutableListOf<AdminAccount>()
     val sessions = mutableListOf<AdminSession>()
     val audit = mutableListOf<AuditEntry>()
+    val audioMarkers = mutableListOf<AudioMarker>().apply {
+        addAll(AudioMarkerSlot.entries.map { AudioMarker(slot = it) })
+    }
+    var fridayConfig = FridayConfig()
+    var homeLauncher = false
     val settings = mutableMapOf<String, String>()
 
     private var sequence = 0
@@ -136,7 +146,10 @@ class FakeMosqueRepository(
         ip: String?,
     ): Outcome<MosqueProfile> {
         Validators.mosque(profile)?.let { return Outcome.Failure(it) }
-        val saved = profile.copy(updatedAt = clock.nowMillis())
+        val saved = profile.copy(
+            logoPath = store.mosque?.logoPath,
+            updatedAt = clock.nowMillis(),
+        )
         store.mosque = saved
         audit?.record(
             adminId = adminId,
@@ -144,6 +157,49 @@ class FakeMosqueRepository(
             entityType = "mosque",
             entityId = saved.id,
             summary = mapOf("name" to saved.name),
+            ip = ip,
+        )
+        return Outcome.Success(saved)
+    }
+
+    override suspend fun saveLogo(
+        bytes: ByteArray,
+        adminId: String?,
+        ip: String?,
+    ): Outcome<MosqueProfile> {
+        if (bytes.isEmpty()) {
+            return Outcome.Failure(DomainError.Validation("file", "File logo wajib diunggah"))
+        }
+        val existing = store.mosque
+            ?: return Outcome.Failure(DomainError.NotFound("Profil masjid belum tersedia"))
+        val saved = existing.copy(
+            logoPath = "logo-test.png",
+            updatedAt = clock.nowMillis(),
+        )
+        store.mosque = saved
+        audit?.record(
+            adminId = adminId,
+            action = "MOSQUE_LOGO_UPLOAD",
+            entityType = "mosque",
+            entityId = saved.id,
+            ip = ip,
+        )
+        return Outcome.Success(saved)
+    }
+
+    override suspend fun deleteLogo(
+        adminId: String?,
+        ip: String?,
+    ): Outcome<MosqueProfile> {
+        val existing = store.mosque
+            ?: return Outcome.Failure(DomainError.NotFound("Profil masjid belum tersedia"))
+        val saved = existing.copy(logoPath = null, updatedAt = clock.nowMillis())
+        store.mosque = saved
+        audit?.record(
+            adminId = adminId,
+            action = "MOSQUE_LOGO_DELETE",
+            entityType = "mosque",
+            entityId = saved.id,
             ip = ip,
         )
         return Outcome.Success(saved)
@@ -199,6 +255,42 @@ class FakePrayerRepository(private val store: FakeStore, private val clock: AppC
     override suspend fun delete(id: String, adminId: String?, ip: String?): Outcome<Unit> {
         val removed = store.prayers.removeAll { it.id == id }
         return if (removed) Outcome.Success(Unit) else Outcome.Failure(DomainError.NotFound("Jadwal tidak ditemukan"))
+    }
+
+    override fun observeAuxiliaryRange(
+        start: LocalDate,
+        end: LocalDate,
+    ): Flow<List<AuxiliaryTime>> = flowOf(
+        store.auxiliaryTimes.filter { it.date in start..end }.sortedWith(
+            compareBy<AuxiliaryTime> { it.date }.thenBy { it.name.ordinal },
+        ),
+    )
+
+    override suspend fun getAuxiliaryRange(start: LocalDate, end: LocalDate): List<AuxiliaryTime> =
+        store.auxiliaryTimes.filter { it.date in start..end }
+
+    override suspend fun upsertAuxiliary(
+        time: AuxiliaryTime,
+        adminId: String?,
+        ip: String?,
+    ): Outcome<AuxiliaryTime> {
+        val existing = store.auxiliaryTimes.firstOrNull { it.date == time.date && it.name == time.name }
+        if (existing != null && existing.id != time.id) {
+            return Outcome.Failure(DomainError.Duplicate("Waktu tambahan sudah ada"))
+        }
+        val saved = time.copy(
+            id = time.id.ifBlank { store.id("aux") },
+            createdAt = existing?.createdAt ?: clock.nowMillis(),
+            updatedAt = clock.nowMillis(),
+        )
+        store.auxiliaryTimes.removeAll { it.id == saved.id }
+        store.auxiliaryTimes += saved
+        return Outcome.Success(saved)
+    }
+
+    override suspend fun deleteAuxiliary(id: String, adminId: String?, ip: String?): Outcome<Unit> {
+        val removed = store.auxiliaryTimes.removeAll { it.id == id }
+        return if (removed) Outcome.Success(Unit) else Outcome.Failure(DomainError.NotFound("Waktu tambahan tidak ditemukan"))
     }
 
     private fun getDaySync(date: LocalDate): List<PrayerSchedule> =
@@ -396,6 +488,20 @@ class FakeFridayRepository(private val store: FakeStore, private val clock: AppC
         store.fridayAssignments.removeAll { it.serviceId == id }
         return Outcome.Success(Unit)
     }
+
+    override fun observeConfig(): Flow<FridayConfig> = flowOf(store.fridayConfig)
+
+    override suspend fun getConfig(): FridayConfig = store.fridayConfig
+
+    override suspend fun updateConfig(
+        config: FridayConfig,
+        adminId: String?,
+        ip: String?,
+    ): Outcome<FridayConfig> {
+        Validators.fridayConfig(config)?.let { return Outcome.Failure(it) }
+        store.fridayConfig = config.copy(updatedAt = clock.nowMillis())
+        return Outcome.Success(store.fridayConfig)
+    }
 }
 
 class FakeAnnouncementRepository(private val store: FakeStore, private val clock: AppClock) :
@@ -482,16 +588,21 @@ class FakeMediaRepository : MediaRepository {
     private val assets = kotlinx.coroutines.flow.MutableStateFlow<List<MediaAsset>>(emptyList())
     private val audio = kotlinx.coroutines.flow.MutableStateFlow<List<AudioEvent>>(emptyList())
     private val priorityAudio = kotlinx.coroutines.flow.MutableStateFlow<List<AudioPriorityEvent>>(emptyList())
+    private val markers = kotlinx.coroutines.flow.MutableStateFlow<List<AudioMarker>>(
+        AudioMarkerSlot.entries.map { AudioMarker(slot = it) },
+    )
     private val slides = kotlinx.coroutines.flow.MutableStateFlow<List<MediaSlide>>(emptyList())
 
     override fun observeAssets() = assets
     override fun observeAudioEvents() = audio
     override fun observeAudioPriorityEvents() = priorityAudio
+    override fun observeAudioMarkers() = markers
     override fun observeMediaSlides() = slides
     override suspend fun getAssets() = assets.value
     override suspend fun getAsset(id: String) = assets.value.firstOrNull { it.id == id }
     override suspend fun getAudioEvents() = audio.value
     override suspend fun getAudioPriorityEvents() = priorityAudio.value
+    override suspend fun getAudioMarkers() = markers.value
     override suspend fun getMediaSlides() = slides.value
 
     override suspend fun createAsset(
@@ -523,6 +634,7 @@ class FakeMediaRepository : MediaRepository {
         if (assets.value.none { it.id == id }) return Outcome.Failure(DomainError.NotFound("Tidak ditemukan"))
         if (audio.value.any { it.assetId == id } ||
             priorityAudio.value.any { it.assetId == id } ||
+            markers.value.any { it.assetId == id } ||
             slides.value.any { it.assetId == id }
         ) {
             return Outcome.Failure(DomainError.Conflict("Media masih dipakai"))
@@ -568,6 +680,23 @@ class FakeMediaRepository : MediaRepository {
         }
         priorityAudio.value = events
         return Outcome.Success(events)
+    }
+
+    override suspend fun replaceAudioMarkers(
+        markers: List<AudioMarker>,
+        adminId: String?,
+        ip: String?,
+    ): Outcome<List<AudioMarker>> {
+        if (markers.size != AudioMarkerSlot.entries.size ||
+            markers.map { it.slot }.distinct().size != AudioMarkerSlot.entries.size
+        ) {
+            return Outcome.Failure(DomainError.Validation("markers", "Semua slot wajib diisi"))
+        }
+        if (markers.any { it.enabled && it.assetId == null }) {
+            return Outcome.Failure(DomainError.Validation("assetId", "Pilih audio penanda"))
+        }
+        this.markers.value = markers
+        return Outcome.Success(markers)
     }
 
     override suspend fun saveMediaSlide(slide: MediaSlide, adminId: String?, ip: String?): Outcome<MediaSlide> {
@@ -694,10 +823,16 @@ class FakeDisplayConfigRepository(private val store: FakeStore) : DisplayConfigR
 }
 
 class FakeSettingsRepository(private val store: FakeStore) : SettingsRepository {
+    private val changes = kotlinx.coroutines.flow.MutableStateFlow(0)
+
+    override fun observe(key: String): Flow<String?> =
+        changes.map { store.settings[key] }
+
     override suspend fun get(key: String): String? = store.settings[key]
 
     override suspend fun put(key: String, value: String) {
         store.settings[key] = value
+        changes.value += 1
     }
 
     override suspend fun isSetupCompleted(): Boolean =
@@ -917,6 +1052,7 @@ class TestFixture(
         networkIp = { "192.168.1.20" },
         networkPort = { 8080 },
         networkConnected = { true },
+        homeLauncher = { store.homeLauncher },
         qrPng = { byteArrayOf(1, 2, 3) },
         auth = auth,
         setupPin = setupPin,

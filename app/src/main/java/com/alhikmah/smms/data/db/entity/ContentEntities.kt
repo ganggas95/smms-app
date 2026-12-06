@@ -83,6 +83,42 @@ data class AudioPriorityEventEntity(
     @ColumnInfo(name = "updated_at") val updatedAt: Long = 0L,
 )
 
+
+@Entity(
+    tableName = "audio_markers",
+    foreignKeys = [
+        ForeignKey(
+            entity = MediaAssetEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["asset_id"],
+            onDelete = ForeignKey.RESTRICT,
+        ),
+    ],
+    indices = [Index(value = ["asset_id"])],
+)
+data class AudioMarkerEntity(
+    @PrimaryKey @ColumnInfo(name = "marker_slot") val markerSlot: String,
+    @ColumnInfo(name = "asset_id") val assetId: String? = null,
+    val enabled: Boolean = false,
+    @ColumnInfo(name = "updated_at") val updatedAt: Long = 0L,
+)
+
+@Entity(
+    tableName = "friday_inspiration_flags",
+    foreignKeys = [
+        ForeignKey(
+            entity = InspirationEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["inspiration_id"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+)
+data class FridayInspirationFlagEntity(
+    @PrimaryKey @ColumnInfo(name = "inspiration_id") val inspirationId: String,
+    @ColumnInfo(name = "created_at") val createdAt: Long = 0L,
+)
+
 @Entity(
     tableName = "media_slides",
     foreignKeys = [

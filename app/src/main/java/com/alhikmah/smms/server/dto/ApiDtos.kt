@@ -255,6 +255,7 @@ data class SystemStatusDto(
     val lastBackupAt: Long? = null,
     val lastSyncAt: Long? = null,
     val clockWarning: Boolean = false,
+    val homeLauncher: Boolean = false,
 )
 
 @Serializable
@@ -291,6 +292,24 @@ data class DisplayBackgroundRequest(
     val mode: String,
     val color: String,
     val dimPercent: Int,
+)
+
+@Serializable
+data class DisplayThemeDto(
+    val themeId: String,
+)
+
+@Serializable
+data class DisplayThemeRequest(
+    val themeId: String,
+)
+
+@Serializable
+data class LowPowerConfigDto(
+    val enabled: Boolean = false,
+    val startTime: String = "00:00",
+    val durationMinutes: Int = 360,
+    val dimPercent: Int = 30,
 )
 
 @Serializable
@@ -352,6 +371,7 @@ data class InspirationDto(
     val isActive: Boolean = true,
     val createdAt: Long = 0L,
     val updatedAt: Long = 0L,
+    val fridayOnly: Boolean = false,
 )
 
 @Serializable
@@ -362,6 +382,7 @@ data class InspirationRequest(
     val source: String? = null,
     val sortOrder: Int = 0,
     val isActive: Boolean = true,
+    val fridayOnly: Boolean = false,
 )
 
 @Serializable
@@ -407,6 +428,51 @@ data class AudioPriorityEventDto(
 
 @Serializable
 data class AudioPriorityEventsDto(val events: List<AudioPriorityEventDto>)
+
+@Serializable
+data class AudioMarkerDto(
+    val slot: String,
+    val assetId: String? = null,
+    val enabled: Boolean = false,
+)
+
+@Serializable
+data class AudioMarkersDto(val markers: List<AudioMarkerDto>)
+
+@Serializable
+data class AuxiliaryTimeDto(
+    val id: String,
+    val date: String,
+    val timeName: String,
+    val time: String,
+    val source: String = "MANUAL",
+    val updatedAt: Long = 0L,
+)
+
+@Serializable
+data class AuxiliaryTimeListDto(val items: List<AuxiliaryTimeDto>)
+
+@Serializable
+data class AuxiliaryTimeRequest(
+    val date: String,
+    val timeName: String,
+    val time: String,
+    val source: String? = null,
+)
+
+@Serializable
+data class AuxiliaryVisibilityDto(val enabled: List<String> = emptyList())
+
+@Serializable
+data class FridayConfigDto(
+    val enabled: Boolean = true,
+    val audioEnabled: Boolean = false,
+    val audioAssetId: String? = null,
+    val audioLeadMinutes: Int = 15,
+    val audioLoop: Boolean = false,
+    val khutbahMinutes: Int = 20,
+    val shalatMinutes: Int = 15,
+)
 
 @Serializable
 data class MediaSlideDto(

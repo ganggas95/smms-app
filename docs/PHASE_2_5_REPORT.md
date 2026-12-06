@@ -90,6 +90,7 @@ Respons status akhir:
 - Data manual/CSV prioritas; auto-approve hanya baris baru, dan hanya jika diaktifkan.
 - Konflik selalu butuh `confirmConflicts=true`; setiap apply menulis audit.
 - Waktu diambil dari `tanggal_lengkap` + lima field waktu; `imsak/terbit/dhuha` diabaikan.
+  **Catatan (SMMS 1.2.1):** ketiga waktu tersebut sekarang ikut disinkronkan melalui preview/approval.
 - Cache 30 hari; fetch default bulan berjalan + berikutnya; maksimal 3 bulan.
 - Tidak ada panggilan API langsung dari browser/TV; semua lewat server lokal.
 - Atribusi EQuran.id/Bimas Islam Kemenag ditampilkan di status dan dokumentasi.

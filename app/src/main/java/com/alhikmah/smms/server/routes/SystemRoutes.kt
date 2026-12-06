@@ -32,6 +32,7 @@ fun Route.systemRoutes(api: SmmsApi) {
                 setupCompleted = setupCompleted,
                 lastBackupAt = api.settings.get(com.alhikmah.smms.domain.settings.AppSettingKeys.BACKUP_LAST_CREATED_AT)?.toLongOrNull(),
                 lastSyncAt = api.settings.get("sync.last_success_at")?.toLongOrNull(),
+                homeLauncher = api.homeLauncher(),
             ),
         )
     }

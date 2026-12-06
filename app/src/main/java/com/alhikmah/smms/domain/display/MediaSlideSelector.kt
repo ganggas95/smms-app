@@ -19,6 +19,7 @@ object MediaSlideSelector {
         slides: List<MediaSlide>,
         assets: Map<String, MediaAsset>,
         now: Instant,
+        existingFilePaths: Set<String>? = null,
     ): ActiveMedia? {
         val millis = now.toEpochMilli()
         val selected = slides
@@ -36,7 +37,8 @@ object MediaSlideSelector {
                     MediaSourceType.FILE -> {
                         val asset = slide.assetId?.let { assets[it] } ?: return@mapNotNull null
                         val path = asset.filePath ?: return@mapNotNull null
-                        if (!File(path).isFile) null
+                        val exists = existingFilePaths?.contains(path) ?: File(path).isFile
+                        if (!exists) null
                         else ActiveMedia(slide, path, youtube = false, file = true)
                     }
                 }

@@ -1,13 +1,28 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { apiDelete, apiGet, apiPost, apiPut, errorMessage } from "../lib/api";
 import { useAsyncData, useNotice } from "../lib/hooks";
-import type { FridayService, Officer } from "../lib/types";
+import { Link } from "../lib/router";
+import type { FridayConfig, FridayService, MediaAsset, MediaAssetList, Officer } from "../lib/types";
 import { FRIDAY_ROLES, ROLE_LABEL, formatDate, nextFridayIso, todayIso } from "../lib/format";
-import { Badge, Button, Card, EmptyState, ErrorState, Field, Loading, Modal, Notice, PageHeader, Toolbar } from "../components/ui";
+import { Badge, Button, Card, EmptyState, ErrorState, Field, InlineNotice, Loading, Modal, Notice, PageHeader, Tabs, Toolbar } from "../components/ui";
+
+type FridayTab = "schedule" | "config";
+
+const TARHIM_CATEGORY = "TARHIM";
+
+function isTarhim(asset: MediaAsset): boolean {
+  return asset.category?.toUpperCase() === TARHIM_CATEGORY;
+}
+
+function audioLabel(asset: MediaAsset): string {
+  return asset.category ? `${asset.title} · ${asset.category}` : asset.title;
+}
 
 interface FridayData {
   services: { items: FridayService[] };
   officers: Officer[];
+  audioAssets: MediaAsset[];
+  config: FridayConfig;
 }
 
 interface Editor {
@@ -21,16 +36,47 @@ interface Editor {
 export function FridayPage() {
   const { notice, show, clear } = useNotice();
   const { data, error, loading, reload } = useAsyncData<FridayData>(async () => {
-    const [services, officers] = await Promise.all([
+    const [services, officers, assets, config] = await Promise.all([
       apiGet<{ items: FridayService[] }>(`/friday-services?from=${todayIso()}&limit=20`),
       apiGet<Officer[]>("/officers"),
+      apiGet<MediaAssetList>("/media/assets?kind=AUDIO"),
+      apiGet<FridayConfig>("/friday/config"),
     ]);
-    return { services, officers };
+    return { services, officers, audioAssets: assets.items, config };
   }, []);
   const [editor, setEditor] = useState<Editor | null>(null);
   const [busy, setBusy] = useState(false);
+  const [config, setConfig] = useState<FridayConfig>({
+    enabled: true,
+    audioEnabled: false,
+    audioAssetId: null,
+    audioLeadMinutes: 15,
+    audioLoop: false,
+    khutbahMinutes: 20,
+    shalatMinutes: 15,
+  });
+  const [configBusy, setConfigBusy] = useState(false);
+  const [tab, setTab] = useState<FridayTab>("schedule");
+
+  useEffect(() => {
+    if (data) setConfig(data.config);
+  }, [data]);
 
   const activeOfficers = (data?.officers ?? []).filter((officer) => officer.isActive);
+  const tarhimAssets = (data?.audioAssets ?? []).filter(isTarhim);
+  const otherAudioAssets = (data?.audioAssets ?? []).filter((asset) => !isTarhim(asset));
+  const selectedAudio = data?.audioAssets.find((asset) => asset.id === config.audioAssetId);
+
+  function toggleFridayAudio(enabled: boolean) {
+    setConfig((current) => ({
+      ...current,
+      audioEnabled: enabled,
+      // Tarhim is the usual Friday priority audio; preselect the first one when enabling.
+      audioAssetId: enabled && !current.audioAssetId
+        ? (tarhimAssets[0]?.id ?? null)
+        : current.audioAssetId,
+    }));
+  }
 
   function openCreate() {
     const roles: Record<string, string> = {};
@@ -85,6 +131,28 @@ export function FridayPage() {
     }
   }
 
+  async function saveConfig() {
+    if (config.audioEnabled && !config.audioAssetId) {
+      show("error", "Pilih audio tarhim atau nonaktifkan audio prioritas Jumat.");
+      return;
+    }
+    if (config.audioEnabled && (config.audioLeadMinutes < 1 || config.audioLeadMinutes > 60)) {
+      show("error", "Waktu mulai audio prioritas Jumat harus 1–60 menit sebelum azan.");
+      return;
+    }
+    setConfigBusy(true);
+    try {
+      const saved = await apiPut<FridayConfig>("/friday/config", config);
+      setConfig(saved);
+      show("success", "Pengaturan Jumat disimpan.");
+      reload();
+    } catch (cause) {
+      show("error", errorMessage(cause));
+    } finally {
+      setConfigBusy(false);
+    }
+  }
+
   async function remove(item: FridayService) {
     if (!window.confirm(`Hapus jadwal Jumat ${item.date}?`)) return;
     setBusy(true);
@@ -110,6 +178,127 @@ export function FridayPage() {
         actions={<Button onClick={openCreate}>Tambah jadwal</Button>}
       />
       <Notice notice={notice} onClose={clear} />
+
+      <Tabs<FridayTab>
+        active={tab}
+        onChange={setTab}
+        tabs={[
+          { id: "schedule", label: "Jadwal Jumat", badge: data.services.items.length },
+          { id: "config", label: "Pengaturan Jumat", badge: config.enabled ? "Aktif" : "Nonaktif" },
+        ]}
+      />
+
+      {tab === "config" ? (
+      <Card
+        title="Pengaturan Jumat"
+        description="Hari Jumat memakai jadwal Zuhur sebagai waktu azan/khutbah. Tidak ada iqamah; setelah azan TV menampilkan fase khutbah dan shalat Jumat."
+      >
+        <div className="stack">
+          <label className="checkbox-row">
+            <input type="checkbox" checked={config.enabled} onChange={(event) => setConfig({ ...config, enabled: event.target.checked })} />
+            <span>Aktifkan alur khusus Jumat (tanpa iqamah)</span>
+          </label>
+          <div className="form-grid two">
+            <Field label="Durasi khutbah (menit)">
+              <input
+                className="input"
+                type="number"
+                min={1}
+                max={180}
+                value={config.khutbahMinutes}
+                onChange={(event) => setConfig({ ...config, khutbahMinutes: Number(event.target.value) })}
+              />
+            </Field>
+            <Field label="Durasi shalat Jumat (menit)">
+              <input
+                className="input"
+                type="number"
+                min={1}
+                max={180}
+                value={config.shalatMinutes}
+                onChange={(event) => setConfig({ ...config, shalatMinutes: Number(event.target.value) })}
+              />
+            </Field>
+          </div>
+          <div className="divider" />
+          <div className="inline-group">
+            <h3>Audio prioritas Jumat</h3>
+            <Badge tone={config.audioEnabled ? "amber" : "neutral"}>
+              {config.audioEnabled ? "AKTIF" : "NONAKTIF"}
+            </Badge>
+            {tarhimAssets.length > 0 ? <Badge tone="teal">{tarhimAssets.length} tarhim</Badge> : null}
+            <Link className="text-link" to="/audio">Kelola audio →</Link>
+          </div>
+          <p className="muted small">
+            Putar tarhim sebelum azan Jumat. Audio ini menggantikan audio utama dan audio
+            prioritas global pada Zuhur Jumat, lalu berhenti tepat saat azan.
+          </p>
+          {!config.enabled ? (
+            <InlineNotice kind="info">
+              Aktifkan alur khusus Jumat agar audio prioritas ini diputar.
+            </InlineNotice>
+          ) : null}
+          {tarhimAssets.length === 0 ? (
+            <InlineNotice kind="warning">
+              Belum ada audio kategori Tarhim. Unggah atau ubah kategori audio di halaman Audio.
+            </InlineNotice>
+          ) : null}
+          <label className="checkbox-row">
+            <input type="checkbox" checked={config.audioEnabled} onChange={(event) => toggleFridayAudio(event.target.checked)} />
+            <span>Aktifkan audio prioritas Jumat (tarhim)</span>
+          </label>
+          <div className="form-grid two">
+            <Field
+              label="Audio tarhim"
+              hint={tarhimAssets.length === 0
+                ? "Belum ada audio kategori Tarhim."
+                : "Tarhim muncul lebih dulu; audio kategori lain tetap tersedia."}
+            >
+              <select
+                className="input"
+                value={config.audioAssetId ?? ""}
+                onChange={(event) => setConfig({ ...config, audioAssetId: event.target.value || null })}
+              >
+                <option value="">— Pilih tarhim —</option>
+                {tarhimAssets.map((asset) => <option key={asset.id} value={asset.id}>{audioLabel(asset)}</option>)}
+                {otherAudioAssets.length > 0 ? (
+                  <optgroup label="Kategori audio lain">
+                    {otherAudioAssets.map((asset) => <option key={asset.id} value={asset.id}>{audioLabel(asset)}</option>)}
+                  </optgroup>
+                ) : null}
+              </select>
+            </Field>
+            <Field label="Mulai (menit sebelum azan)" hint="1–60 menit.">
+              <input
+                className="input"
+                type="number"
+                min={1}
+                max={60}
+                value={config.audioLeadMinutes}
+                onChange={(event) => setConfig({ ...config, audioLeadMinutes: Number(event.target.value) })}
+              />
+            </Field>
+          </div>
+          <label className="checkbox-row">
+            <input type="checkbox" checked={config.audioLoop} onChange={(event) => setConfig({ ...config, audioLoop: event.target.checked })} />
+            <span>Ulangi tarhim sampai azan</span>
+          </label>
+          {selectedAudio ? (
+            <audio
+              className="audio-preview"
+              controls
+              preload="none"
+              src={`/api/v1/media/assets/${selectedAudio.id}/stream`}
+            />
+          ) : null}
+          <div className="form-actions">
+            <Button onClick={saveConfig} disabled={configBusy}>{configBusy ? "Menyimpan..." : "Simpan pengaturan Jumat"}</Button>
+          </div>
+        </div>
+      </Card>
+      ) : null}
+
+      {tab === "schedule" ? (
       <Card>
         <Toolbar>
           <Badge tone="neutral">{data.services.items.length} jadwal mendatang</Badge>
@@ -150,6 +339,7 @@ export function FridayPage() {
           </div>
         )}
       </Card>
+      ) : null}
 
       {editor ? (
         <Modal title={editor.item ? "Ubah jadwal Jumat" : "Tambah jadwal Jumat"} onClose={() => setEditor(null)} wide>

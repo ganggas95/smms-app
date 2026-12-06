@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Query
 import androidx.room.Upsert
 import com.alhikmah.smms.data.db.entity.FridayAssignmentEntity
+import com.alhikmah.smms.data.db.entity.FridayConfigEntity
 import com.alhikmah.smms.data.db.entity.FridayServiceEntity
 import kotlinx.coroutines.flow.Flow
 
@@ -32,6 +33,15 @@ interface FridayDao {
 
     @Query("DELETE FROM friday_services WHERE id = :id")
     suspend fun deleteService(id: String)
+
+    @Query("SELECT * FROM friday_config WHERE id = :id LIMIT 1")
+    fun observeConfig(id: String = "default"): Flow<FridayConfigEntity?>
+
+    @Query("SELECT * FROM friday_config WHERE id = :id LIMIT 1")
+    suspend fun getConfig(id: String = "default"): FridayConfigEntity?
+
+    @Upsert
+    suspend fun upsertConfig(entity: FridayConfigEntity)
 
     @Query("SELECT * FROM friday_assignments WHERE friday_service_id = :serviceId")
     fun observeAssignments(serviceId: String): Flow<List<FridayAssignmentEntity>>

@@ -2,6 +2,7 @@ package com.alhikmah.smms.sync.provider.equran
 
 import com.alhikmah.smms.domain.DomainError
 import com.alhikmah.smms.domain.Outcome
+import com.alhikmah.smms.domain.model.AuxiliaryTimeName
 import com.alhikmah.smms.domain.model.PrayerName
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -75,6 +76,18 @@ class EquranProviderTest {
         assertEquals(LocalTime.parse("15:19"), parsed.days.first().times[PrayerName.ASAR])
         assertEquals(LocalTime.parse("18:06"), parsed.days.first().times[PrayerName.MAGRIB])
         assertEquals(LocalTime.parse("19:21"), parsed.days.first().times[PrayerName.ISYA])
+        assertEquals(
+            LocalTime.parse("04:08"),
+            parsed.days.first().auxiliaryTimes[AuxiliaryTimeName.IMSAK],
+        )
+        assertEquals(
+            LocalTime.parse("05:36"),
+            parsed.days.first().auxiliaryTimes[AuxiliaryTimeName.TERBIT],
+        )
+        assertEquals(
+            LocalTime.parse("06:05"),
+            parsed.days.first().auxiliaryTimes[AuxiliaryTimeName.DHUHA],
+        )
     }
 
     @Test

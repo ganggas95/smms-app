@@ -1,5 +1,6 @@
 package com.alhikmah.smms.domain.display
 
+import com.alhikmah.smms.domain.model.FridayConfig
 import com.alhikmah.smms.domain.model.PrayerName
 import com.alhikmah.smms.domain.schedule.IqamahSettings
 import com.alhikmah.smms.domain.schedule.PrayerTimeline
@@ -135,5 +136,65 @@ class PrayerPriorityPolicyTest {
         assertEquals(PriorityState.PRE_AZAN, moment.state)
         assertEquals(PrayerName.SUBUH, moment.prayer)
         assertEquals(date.plusDays(1), moment.prayerDate)
+    }
+}
+
+class FridayPriorityPolicyTest {
+    private val zone = ZoneId.of("Asia/Makassar")
+    private val friday = LocalDate.of(2026, 12, 4)
+    private val resolver = PrayerTimelineResolver()
+    private val policy = PrayerPriorityPolicy()
+    private val times = mapOf(
+        PrayerName.SUBUH to LocalTime.parse("04:45"),
+        PrayerName.ZUHUR to LocalTime.parse("12:05"),
+        PrayerName.ASAR to LocalTime.parse("15:20"),
+        PrayerName.MAGRIB to LocalTime.parse("18:05"),
+        PrayerName.ISYA to LocalTime.parse("19:15"),
+    )
+    private val iqamah = IqamahSettings(
+        intervals = mapOf(PrayerName.ZUHUR to 10),
+    )
+    private val config = FridayConfig(
+        enabled = true,
+        khutbahMinutes = 20,
+        shalatMinutes = 15,
+    )
+
+    private fun moment(time: String, cfg: FridayConfig = config): PriorityMoment {
+        val now = friday.atTime(LocalTime.parse(time)).atZone(zone).toInstant()
+        val timeline = resolver.resolve(now, zone, { times }, iqamah)
+        return policy.evaluate(now, timeline, cfg)
+    }
+
+    @Test
+    fun `friday replaces pre iqamah with khutbah and shalat`() {
+        assertEquals(PriorityState.AZAN_TIME, moment("12:05").state)
+        val khutbah = moment("12:08")
+        assertEquals(PriorityState.FRIDAY_KHUTBAH, khutbah.state)
+        assertTrue(khutbah.friday)
+        assertEquals(PrayerName.ZUHUR, khutbah.prayer)
+
+        val shalat = moment("12:28")
+        assertEquals(PriorityState.FRIDAY_SHALAT, shalat.state)
+
+        assertEquals(PriorityState.RECOVERY, moment("12:43").state)
+        assertEquals(PriorityState.NORMAL_ROTATION, moment("12:48").state)
+    }
+
+    @Test
+    fun `disabling friday mode restores normal iqamah flow`() {
+        val moment = moment("12:08", config.copy(enabled = false))
+
+        assertEquals(PriorityState.PRE_IQAMAH, moment.state)
+        assertFalse(moment.friday)
+    }
+
+    @Test
+    fun `friday phases do not apply on another weekday`() {
+        val saturday = friday.plusDays(1)
+        val now = saturday.atTime(12, 8).atZone(zone).toInstant()
+        val timeline = resolver.resolve(now, zone, { times }, iqamah)
+
+        assertEquals(PriorityState.PRE_IQAMAH, policy.evaluate(now, timeline, config).state)
     }
 }

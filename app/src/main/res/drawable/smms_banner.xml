@@ -1,15 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="320dp"
     android:height="180dp"
     android:viewportWidth="320"
     android:viewportHeight="180">
+
+    <!-- Deep midnight teal backdrop -->
     <path
-        android:fillColor="#06131A"
+        android:fillColor="#FF06131A"
         android:pathData="M0,0h320v180h-320z" />
     <path
-        android:fillColor="#2DD4BF"
-        android:pathData="M160,32L168,58L195,58L173,74L181,100L160,84L139,100L147,74L125,58L152,58Z" />
+        android:fillColor="#FF0A222D"
+        android:pathData="M0,0h320v90h-320z" />
+
+    <!-- Subtle circular glow behind emblem -->
     <path
-        android:fillColor="#E5F4F7"
-        android:pathData="M120,120h80v6h-80zM126,132h68v4h-68zM134,142h52v4h-52z" />
+        android:fillColor="#1A2DD4BF"
+        android:pathData="M160,78m-56,0a56,56 0,1 1,112 0a56,56 0,1 1,-112 0" />
+
+    <!-- Gold crescent finial -->
+    <path
+        android:fillColor="#FFFFD166"
+        android:pathData="M160,24c-3.5,0 -6.4,2.8 -6.4,6.4c0,3.6 2.9,6.4 6.4,6.4c1.5,0 2.8,-0.5 3.9,-1.3c-2,0.3 -4,-1.1 -4.4,-3.1c-0.4,-2.1 1.1,-4.1 3.2,-4.5c0.4,-0.1 0.8,-0.1 1.2,0C162.8,24.8 161.5,24 160,24z" />
+    <path
+        android:fillColor="#FFFFD166"
+        android:pathData="M158.9,37.2h2.2v4.3h-2.2z" />
+
+    <!-- Symmetrical mosque dome -->
+    <path
+        android:fillColor="#FF2DD4BF"
+        android:pathData="M160,41c-3.4,4.4 -18.5,13 -18.5,28c0,3 0.6,5.8 1.4,7.5h34.2c0.8,-1.7 1.4,-4.5 1.4,-7.5C178.5,54 163.4,45.4 160,41z" />
+    <path
+        android:fillColor="#FF5EEAD4"
+        android:pathData="M160,44.4c-2.4,3.5 -10.2,10.6 -10.2,24c0,2.9 0.4,5.6 1.1,7.5h3c-0.6,-1.9 -1,-4.5 -1,-7.5c0,-11 5.6,-17.7 7.1,-20.3c1.5,2.6 7.1,9.3 7.1,20.3c0,3 -0.4,5.6 -1,7.5h3c0.7,-1.9 1.1,-4.6 1.1,-7.5C170.2,55 162.4,47.9 160,44.4z" />
+
+    <!-- Left and right minarets -->
+    <path
+        android:fillColor="#FFE5F4F7"
+        android:pathData="M128,53l3,-4.8l3,4.8v44h-6z" />
+    <path
+        android:fillColor="#FFE5F4F7"
+        android:pathData="M186,53l3,-4.8l3,4.8v44h-6z" />
+
+    <!-- Mosque facade & mihrab arch -->
+    <path
+        android:fillColor="#FF14B8A6"
+        android:pathData="M137.5,76.5h45v20.5h-45z" />
+    <path
+        android:fillColor="#FF06131A"
+        android:pathData="M152.5,97v-10.2c0,-4.2 3.4,-7.5 7.5,-7.5s7.5,3.3 7.5,7.5V97z" />
+
+    <!-- Gold plinth -->
+    <path
+        android:fillColor="#FFFFD166"
+        android:pathData="M124,97h72v4h-72z" />
+
+    <!-- Minimalist accent bars below -->
+    <path
+        android:fillColor="#FFE5F4F7"
+        android:pathData="M116,120h88v5h-88z" />
+    <path
+        android:fillColor="#FF8FB3BC"
+        android:pathData="M130,132h60v3.5h-60z" />
 </vector>

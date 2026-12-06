@@ -6,6 +6,8 @@ import com.alhikmah.smms.domain.model.Announcement
 import com.alhikmah.smms.domain.model.BackgroundMode
 import com.alhikmah.smms.domain.model.DisplayBackground
 import com.alhikmah.smms.domain.model.DisplayConfig
+import com.alhikmah.smms.domain.model.DisplayThemeId
+import com.alhikmah.smms.domain.settings.AppSettingKeys
 import com.alhikmah.smms.domain.model.FridayRole
 import com.alhikmah.smms.domain.model.FridayService
 import com.alhikmah.smms.domain.model.IqamahOverride
@@ -14,6 +16,10 @@ import com.alhikmah.smms.domain.model.Officer
 import com.alhikmah.smms.domain.model.OfficerAssignment
 import com.alhikmah.smms.domain.csv.CsvPrayerParser
 import com.alhikmah.smms.domain.csv.CsvPrayerRow
+import com.alhikmah.smms.domain.model.AuxiliaryTimeName
+import com.alhikmah.smms.domain.model.FridayConfig
+import com.alhikmah.smms.domain.model.LowPowerConfig
+import com.alhikmah.smms.domain.model.MosqueLogo
 import com.alhikmah.smms.domain.model.PrayerName
 import com.alhikmah.smms.domain.model.PrayerSchedule
 import com.alhikmah.smms.domain.model.PrayerSource
@@ -26,14 +32,23 @@ import com.alhikmah.smms.server.dto.CsvImportRequest
 import com.alhikmah.smms.server.dto.CsvImportResultDto
 import com.alhikmah.smms.server.dto.CsvPreviewRowDto
 import com.alhikmah.smms.server.dto.AnnouncementRequest
+import com.alhikmah.smms.server.dto.AuxiliaryTimeDto
+import com.alhikmah.smms.server.dto.AuxiliaryTimeListDto
+import com.alhikmah.smms.server.dto.AuxiliaryTimeRequest
+import com.alhikmah.smms.server.dto.AuxiliaryVisibilityDto
 import com.alhikmah.smms.server.dto.AssignmentDto
+import com.alhikmah.smms.server.dto.AudioMarkersDto
 import com.alhikmah.smms.server.dto.AssignmentRequest
 import com.alhikmah.smms.server.dto.DisplayBackgroundRequest
 import com.alhikmah.smms.server.dto.DisplayConfigDto
 import com.alhikmah.smms.server.dto.DisplayConfigRequest
+import com.alhikmah.smms.server.dto.DisplayThemeDto
+import com.alhikmah.smms.server.dto.DisplayThemeRequest
 import com.alhikmah.smms.server.dto.DtoParsing
 import com.alhikmah.smms.server.dto.FridayAssignmentDto
+import com.alhikmah.smms.server.dto.FridayConfigDto
 import com.alhikmah.smms.server.dto.FridayListDto
+import com.alhikmah.smms.server.dto.LowPowerConfigDto
 import com.alhikmah.smms.server.dto.FridayRequest
 import com.alhikmah.smms.server.dto.FridayServiceDto
 import com.alhikmah.smms.server.dto.IqamahOverrideDto
@@ -73,6 +88,7 @@ import io.ktor.server.routing.put
 import io.ktor.utils.io.readRemaining
 import java.io.File
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.YearMonth
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
@@ -95,6 +111,7 @@ fun Route.configurationRoutes(api: SmmsApi) {
     officerRoutes(api)
     assignmentRoutes(api)
     fridayRoutes(api)
+    auxiliaryTimeRoutes(api)
     announcementRoutes(api)
     displayRoutes(api)
 }
@@ -115,6 +132,111 @@ private fun Route.mosqueRoutes(api: SmmsApi) {
         when (
             val outcome = api.mosques.updateProfile(
                 body.toDomain(existing),
+                adminId = call.authPrincipal().admin.id,
+                ip = call.clientIp(),
+            )
+        ) {
+            is Outcome.Failure -> call.respondError(outcome.error)
+            is Outcome.Success -> call.respond(outcome.value.toDto())
+        }
+    }
+
+    get("/mosque/logo") {
+        val profile = api.mosques.getProfile()
+        if (profile == null) {
+            call.respondError(DomainError.NotFound("Profil masjid belum tersedia"))
+            return@get
+        }
+        val file = profile.logoPath?.let(::File)
+        if (file == null || !file.isFile) {
+            call.respondError(DomainError.NotFound("Logo masjid belum tersedia"))
+            return@get
+        }
+        val contentType = when (file.extension.lowercase()) {
+            "png" -> ContentType.Image.PNG
+            "webp" -> ContentType.parse("image/webp")
+            else -> ContentType.Image.JPEG
+        }
+        call.response.header(HttpHeaders.CacheControl, "public, max-age=31536000, immutable")
+        call.response.header(HttpHeaders.ETag, "\"logo-${profile.updatedAt}\"")
+        call.respondBytes(file.readBytes(), contentType)
+    }
+
+    post("/mosque/logo") {
+        val contentLength = call.request.contentLength()
+        if (contentLength != null && contentLength > MAX_MULTIPART_BYTES) {
+            call.respondError(DomainError.PayloadTooLarge("Ukuran upload logo maksimal 2 MB."))
+            return@post
+        }
+
+        val multipart = try {
+            call.receiveMultipart()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Throwable) {
+            call.validationFailure("file", "Form upload tidak valid")
+            return@post
+        }
+
+        var bytes: ByteArray? = null
+        var tooLarge = false
+        try {
+            var part = multipart.readPart()
+            while (part != null) {
+                if (part is PartData.FileItem && bytes == null) {
+                    val source = try {
+                        part.provider().readRemaining(MosqueLogo.MAX_IMAGE_BYTES + 1L)
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (_: Throwable) {
+                        null
+                    }
+                    if (source == null) {
+                        tooLarge = true
+                    } else {
+                        val data = source.readByteArray()
+                        source.close()
+                        if (data.size > MosqueLogo.MAX_IMAGE_BYTES) {
+                            tooLarge = true
+                        } else {
+                            bytes = data
+                        }
+                    }
+                }
+                part.dispose()
+                part = multipart.readPart()
+            }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Throwable) {
+            call.validationFailure("file", "Form upload tidak valid")
+            return@post
+        }
+
+        if (tooLarge) {
+            call.respondError(DomainError.PayloadTooLarge("Ukuran logo maksimal 2 MB."))
+            return@post
+        }
+        val fileBytes = bytes
+        if (fileBytes == null || fileBytes.isEmpty()) {
+            call.validationFailure("file", "File logo wajib diunggah")
+            return@post
+        }
+        when (
+            val outcome = api.mosques.saveLogo(
+                bytes = fileBytes,
+                adminId = call.authPrincipal().admin.id,
+                ip = call.clientIp(),
+            )
+        ) {
+            is Outcome.Failure -> call.respondError(outcome.error)
+            is Outcome.Success -> call.respond(outcome.value.toDto())
+        }
+    }
+
+    delete("/mosque/logo") {
+        when (
+            val outcome = api.mosques.deleteLogo(
                 adminId = call.authPrincipal().admin.id,
                 ip = call.clientIp(),
             )
@@ -625,6 +747,94 @@ private fun Route.fridayRoutes(api: SmmsApi) {
             is Outcome.Success -> call.respond(HttpStatusCode.NoContent)
         }
     }
+
+    get("/friday/config") {
+        call.respond(api.friday.getConfig().toDto())
+    }
+
+    put("/friday/config") {
+        val body = call.receiveJson<FridayConfigDto>() ?: return@put
+        when (
+            val outcome = api.friday.updateConfig(
+                body.toDomain(),
+                adminId = call.authPrincipal().admin.id,
+                ip = call.clientIp(),
+            )
+        ) {
+            is Outcome.Failure -> call.respondError(outcome.error)
+            is Outcome.Success -> call.respond(outcome.value.toDto())
+        }
+    }
+}
+
+private fun Route.auxiliaryTimeRoutes(api: SmmsApi) {
+    get("/auxiliary-times/month") {
+        val month = runCatching { YearMonth.parse(call.request.queryParameters["month"]) }.getOrNull()
+        if (month == null) {
+            call.validationFailure("month", "Format bulan harus YYYY-MM")
+            return@get
+        }
+        val items = api.prayers.getAuxiliaryRange(month.atDay(1), month.atEndOfMonth())
+            .map { it.toDto() }
+        call.respond(AuxiliaryTimeListDto(items))
+    }
+
+    post("/auxiliary-times") {
+        val body = call.receiveJson<AuxiliaryTimeRequest>() ?: return@post
+        val time = runCatching { body.toDomain(newId()) }.getOrElse {
+            call.validationFailure("body", it.message ?: "Waktu tambahan tidak valid")
+            return@post
+        }
+        when (
+            val outcome = api.prayers.upsertAuxiliary(
+                time,
+                adminId = call.authPrincipal().admin.id,
+                ip = call.clientIp(),
+            )
+        ) {
+            is Outcome.Failure -> call.respondError(outcome.error)
+            is Outcome.Success -> call.respond(HttpStatusCode.Created, outcome.value.toDto())
+        }
+    }
+
+    put("/auxiliary-times/{id}") {
+        val id = call.parameters["id"] ?: run {
+            call.validationFailure("id", "ID waktu tambahan wajib diisi")
+            return@put
+        }
+        val body = call.receiveJson<AuxiliaryTimeRequest>() ?: return@put
+        val time = runCatching { body.toDomain(id) }.getOrElse {
+            call.validationFailure("body", it.message ?: "Waktu tambahan tidak valid")
+            return@put
+        }
+        when (
+            val outcome = api.prayers.upsertAuxiliary(
+                time,
+                adminId = call.authPrincipal().admin.id,
+                ip = call.clientIp(),
+            )
+        ) {
+            is Outcome.Failure -> call.respondError(outcome.error)
+            is Outcome.Success -> call.respond(outcome.value.toDto())
+        }
+    }
+
+    delete("/auxiliary-times/{id}") {
+        val id = call.parameters["id"] ?: run {
+            call.validationFailure("id", "ID waktu tambahan wajib diisi")
+            return@delete
+        }
+        when (
+            val outcome = api.prayers.deleteAuxiliary(
+                id,
+                adminId = call.authPrincipal().admin.id,
+                ip = call.clientIp(),
+            )
+        ) {
+            is Outcome.Failure -> call.respondError(outcome.error)
+            is Outcome.Success -> call.respond(HttpStatusCode.NoContent)
+        }
+    }
 }
 
 private fun Route.announcementRoutes(api: SmmsApi) {
@@ -699,6 +909,108 @@ private fun Route.announcementRoutes(api: SmmsApi) {
 private fun Route.displayRoutes(api: SmmsApi) {
     get("/display/config") {
         call.respond(api.display.getAll().map { it.toDto() })
+    }
+
+    get("/display/theme") {
+        val raw = api.settings.get(AppSettingKeys.DISPLAY_THEME)
+        val theme = DisplayThemeId.resolve(raw)
+        call.respond(DisplayThemeDto(themeId = theme.id))
+    }
+
+    put("/display/theme") {
+        val body = call.receiveJson<DisplayThemeRequest>() ?: return@put
+        val theme = DisplayThemeId.fromId(body.themeId)
+        if (theme == null) {
+            call.validationFailure(
+                "themeId",
+                "Tema tidak dikenal. Pilihan: ${DisplayThemeId.entries.joinToString(", ") { it.id }}",
+            )
+            return@put
+        }
+        api.settings.put(AppSettingKeys.DISPLAY_THEME, theme.id)
+        api.audit.record(
+            adminId = call.authPrincipal().admin.id,
+            action = "DISPLAY_THEME_UPDATE",
+            entityType = "display_theme",
+            entityId = "default",
+            summary = mapOf("themeId" to theme.id),
+            ip = call.clientIp(),
+        )
+        call.respond(DisplayThemeDto(themeId = theme.id))
+    }
+
+    get("/display/auxiliary-times") {
+        val enabled = api.settings.get(AppSettingKeys.DISPLAY_AUXILIARY_TIMES)
+            .orEmpty()
+            .split(',')
+            .mapNotNull { AuxiliaryTimeName.fromId(it) }
+            .map { it.id }
+            .distinct()
+        call.respond(AuxiliaryVisibilityDto(enabled))
+    }
+
+    put("/display/auxiliary-times") {
+        val body = call.receiveJson<AuxiliaryVisibilityDto>() ?: return@put
+        val enabled = body.enabled.mapNotNull { AuxiliaryTimeName.fromId(it) }
+        if (enabled.map { it.id }.distinct().size != body.enabled.distinct().size) {
+            call.validationFailure("enabled", "Nama waktu tambahan tidak dikenal")
+            return@put
+        }
+        val normalized = enabled.map { it.id }.distinct()
+        api.settings.put(AppSettingKeys.DISPLAY_AUXILIARY_TIMES, normalized.joinToString(","))
+        api.audit.record(
+            adminId = call.authPrincipal().admin.id,
+            action = "AUXILIARY_VISIBILITY_UPDATE",
+            entityType = "display_auxiliary_times",
+            entityId = "default",
+            summary = mapOf("enabled" to normalized.joinToString(",")),
+            ip = call.clientIp(),
+        )
+        call.respond(AuxiliaryVisibilityDto(normalized))
+    }
+
+    get("/display/low-power") {
+        call.respond(loadLowPower(api).toDto())
+    }
+
+    put("/display/low-power") {
+        val body = call.receiveJson<LowPowerConfigDto>() ?: return@put
+        val config = runCatching { body.toDomain() }.getOrElse {
+            call.validationFailure("body", it.message ?: "Konfigurasi low power tidak valid")
+            return@put
+        }
+        if (config.durationMinutes !in LowPowerConfig.MIN_DURATION_MINUTES..LowPowerConfig.MAX_DURATION_MINUTES) {
+            call.validationFailure("durationMinutes", "Durasi harus 1–720 menit")
+            return@put
+        }
+        if (config.dimPercent !in 0..LowPowerConfig.MAX_DIM_PERCENT) {
+            call.validationFailure("dimPercent", "Peredupan harus 0–60%")
+            return@put
+        }
+        api.settings.put(AppSettingKeys.DISPLAY_LOW_POWER_ENABLED, config.enabled.toString())
+        api.settings.put(
+            AppSettingKeys.DISPLAY_LOW_POWER_START,
+            config.start.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")),
+        )
+        api.settings.put(
+            AppSettingKeys.DISPLAY_LOW_POWER_DURATION_MINUTES,
+            config.durationMinutes.toString(),
+        )
+        api.settings.put(AppSettingKeys.DISPLAY_LOW_POWER_DIM_PERCENT, config.dimPercent.toString())
+        api.audit.record(
+            adminId = call.authPrincipal().admin.id,
+            action = "DISPLAY_LOW_POWER_UPDATE",
+            entityType = "display_low_power",
+            entityId = "default",
+            summary = mapOf(
+                "enabled" to config.enabled.toString(),
+                "start" to config.start.toString(),
+                "durationMinutes" to config.durationMinutes.toString(),
+                "dimPercent" to config.dimPercent.toString(),
+            ),
+            ip = call.clientIp(),
+        )
+        call.respond(config.toDto())
     }
 
     get("/display/background") {
@@ -850,4 +1162,26 @@ private fun Route.displayRoutes(api: SmmsApi) {
             is Outcome.Success -> call.respond(outcome.value.map { it.toDto() })
         }
     }
+}
+
+private suspend fun loadLowPower(api: SmmsApi): LowPowerConfig {
+    val enabled = api.settings.get(AppSettingKeys.DISPLAY_LOW_POWER_ENABLED)
+        ?.toBooleanStrictOrNull() ?: false
+    val start = DtoParsing.time(
+        api.settings.get(AppSettingKeys.DISPLAY_LOW_POWER_START) ?: "00:00",
+    ) ?: LocalTime.MIDNIGHT
+    val duration = api.settings.get(AppSettingKeys.DISPLAY_LOW_POWER_DURATION_MINUTES)
+        ?.toIntOrNull()
+        ?.coerceIn(LowPowerConfig.MIN_DURATION_MINUTES, LowPowerConfig.MAX_DURATION_MINUTES)
+        ?: LowPowerConfig.DEFAULT_DURATION_MINUTES
+    val dim = api.settings.get(AppSettingKeys.DISPLAY_LOW_POWER_DIM_PERCENT)
+        ?.toIntOrNull()
+        ?.coerceIn(0, LowPowerConfig.MAX_DIM_PERCENT)
+        ?: LowPowerConfig.DEFAULT_DIM_PERCENT
+    return LowPowerConfig(
+        enabled = enabled,
+        start = start,
+        durationMinutes = duration,
+        dimPercent = dim,
+    )
 }

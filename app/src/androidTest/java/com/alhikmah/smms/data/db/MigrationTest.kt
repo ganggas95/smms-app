@@ -41,12 +41,13 @@ class MigrationTest {
 
         val migrated = helper.runMigrationsAndValidate(
             TEST_DB_1,
-            5,
+            6,
             true,
             DatabaseMigrations.MIGRATION_1_2,
             DatabaseMigrations.MIGRATION_2_3,
             DatabaseMigrations.MIGRATION_3_4,
             DatabaseMigrations.MIGRATION_4_5,
+            DatabaseMigrations.MIGRATION_5_6,
         )
 
         migrated.query("SELECT name, village, hijri_offset_days, created_at FROM mosques").use { cursor ->
@@ -78,10 +79,11 @@ class MigrationTest {
                 "'friday_services', 'friday_assignments', 'announcements', 'display_configs', " +
                 "'admin_sessions', 'audit_logs', 'sync_metadata', 'sync_candidates', " +
                 "'sync_month_cache', 'inspiration_items', 'media_assets', 'audio_events', " +
-                "'audio_priority_events', 'media_slides')",
+                "'audio_priority_events', 'media_slides', 'audio_markers', 'auxiliary_times', " +
+                "'friday_config', 'friday_inspiration_flags')",
         ).use { cursor ->
             assertTrue(cursor.moveToFirst())
-            assertEquals(18, cursor.getInt(0))
+            assertEquals(22, cursor.getInt(0))
         }
 
         migrated.close()
@@ -102,11 +104,12 @@ class MigrationTest {
 
         val migrated = helper.runMigrationsAndValidate(
             TEST_DB_2,
-            5,
+            6,
             true,
             DatabaseMigrations.MIGRATION_2_3,
             DatabaseMigrations.MIGRATION_3_4,
             DatabaseMigrations.MIGRATION_4_5,
+            DatabaseMigrations.MIGRATION_5_6,
         )
 
         migrated.query("SELECT old_time, old_source, new_time FROM sync_candidates WHERE id = 'c1'")
@@ -139,10 +142,11 @@ class MigrationTest {
 
         val migrated = helper.runMigrationsAndValidate(
             TEST_DB_3,
-            5,
+            6,
             true,
             DatabaseMigrations.MIGRATION_3_4,
             DatabaseMigrations.MIGRATION_4_5,
+            DatabaseMigrations.MIGRATION_5_6,
         )
 
         migrated.query(
@@ -162,9 +166,10 @@ class MigrationTest {
 
         val migrated = helper.runMigrationsAndValidate(
             TEST_DB_4,
-            5,
+            6,
             true,
             DatabaseMigrations.MIGRATION_4_5,
+            DatabaseMigrations.MIGRATION_5_6,
         )
 
         migrated.query(
@@ -177,7 +182,30 @@ class MigrationTest {
         migrated.close()
     }
 
+    @Test
+    fun migrate5To6_addsMarkerAuxiliaryAndFridayTables() {
+        helper.createDatabase(TEST_DB_5, 5).apply { close() }
+
+        val migrated = helper.runMigrationsAndValidate(
+            TEST_DB_5,
+            6,
+            true,
+            DatabaseMigrations.MIGRATION_5_6,
+        )
+
+        migrated.query(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name IN " +
+                "('audio_markers', 'auxiliary_times', 'friday_config', " +
+                "'friday_inspiration_flags')",
+        ).use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals(4, cursor.getInt(0))
+        }
+        migrated.close()
+    }
+
     private companion object {
+        const val TEST_DB_5 = "smms-migration-5-6-test.db"
         const val TEST_DB_4 = "smms-migration-4-5-test.db"
         const val TEST_DB_3 = "smms-migration-3-4-test.db"
         const val TEST_DB_1 = "smms-migration-1-3-test.db"

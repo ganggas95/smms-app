@@ -8,12 +8,15 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.alhikmah.smms.data.db.dao.AdminDao
 import com.alhikmah.smms.data.db.dao.AnnouncementDao
 import com.alhikmah.smms.data.db.dao.AudioEventDao
+import com.alhikmah.smms.data.db.dao.AudioMarkerDao
 import com.alhikmah.smms.data.db.dao.AudioPriorityEventDao
+import com.alhikmah.smms.data.db.dao.AuxiliaryTimeDao
 import com.alhikmah.smms.data.db.dao.AppSettingDao
 import com.alhikmah.smms.data.db.dao.AssignmentDao
 import com.alhikmah.smms.data.db.dao.AuditLogDao
 import com.alhikmah.smms.data.db.dao.DisplayConfigDao
 import com.alhikmah.smms.data.db.dao.FridayDao
+import com.alhikmah.smms.data.db.dao.FridayInspirationFlagDao
 import com.alhikmah.smms.data.db.dao.IqamahDao
 import com.alhikmah.smms.data.db.dao.InspirationDao
 import com.alhikmah.smms.data.db.dao.MediaAssetDao
@@ -27,11 +30,15 @@ import com.alhikmah.smms.data.db.entity.AdminEntity
 import com.alhikmah.smms.data.db.entity.AdminSessionEntity
 import com.alhikmah.smms.data.db.entity.AnnouncementEntity
 import com.alhikmah.smms.data.db.entity.AudioEventEntity
+import com.alhikmah.smms.data.db.entity.AudioMarkerEntity
 import com.alhikmah.smms.data.db.entity.AudioPriorityEventEntity
+import com.alhikmah.smms.data.db.entity.AuxiliaryTimeEntity
 import com.alhikmah.smms.data.db.entity.AppSettingEntity
 import com.alhikmah.smms.data.db.entity.AuditLogEntity
 import com.alhikmah.smms.data.db.entity.DisplayConfigEntity
 import com.alhikmah.smms.data.db.entity.FridayAssignmentEntity
+import com.alhikmah.smms.data.db.entity.FridayConfigEntity
+import com.alhikmah.smms.data.db.entity.FridayInspirationFlagEntity
 import com.alhikmah.smms.data.db.entity.FridayServiceEntity
 import com.alhikmah.smms.data.db.entity.IqamahOverrideEntity
 import com.alhikmah.smms.data.db.entity.InspirationEntity
@@ -69,9 +76,13 @@ import com.alhikmah.smms.data.db.entity.SyncMonthCacheEntity
         MediaAssetEntity::class,
         AudioEventEntity::class,
         AudioPriorityEventEntity::class,
+        AudioMarkerEntity::class,
+        AuxiliaryTimeEntity::class,
+        FridayConfigEntity::class,
+        FridayInspirationFlagEntity::class,
         MediaSlideEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -92,6 +103,9 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun mediaAssetDao(): MediaAssetDao
     abstract fun audioEventDao(): AudioEventDao
     abstract fun audioPriorityEventDao(): AudioPriorityEventDao
+    abstract fun audioMarkerDao(): AudioMarkerDao
+    abstract fun auxiliaryTimeDao(): AuxiliaryTimeDao
+    abstract fun fridayInspirationFlagDao(): FridayInspirationFlagDao
     abstract fun mediaSlideDao(): MediaSlideDao
 
     companion object {

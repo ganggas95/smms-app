@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { apiGet, apiPost, apiPut, errorMessage } from "../lib/api";
-import { useAsyncData, useNotice } from "../lib/hooks";
+import { useAsyncData, useNotice, usePagination } from "../lib/hooks";
 import type {
   SyncApplyResult,
   SyncCandidate,
@@ -9,8 +9,10 @@ import type {
   SyncPreview,
   SyncStatus,
 } from "../lib/types";
-import { PRAYER_LABEL, formatDateTime } from "../lib/format";
-import { Badge, Button, Card, EmptyState, ErrorState, Field, Loading, Notice, PageHeader, Toolbar } from "../components/ui";
+import { AUXILIARY_LABEL, PRAYER_LABEL, formatDateTime } from "../lib/format";
+import { Badge, Button, Card, EmptyState, ErrorState, Field, Loading, Notice, PageHeader, Pagination, Tabs, Toolbar } from "../components/ui";
+
+type SyncTab = "candidates" | "config";
 
 interface SyncData {
   status: SyncStatus;
@@ -61,6 +63,10 @@ export function SyncPage() {
   const [confirmConflicts, setConfirmConflicts] = useState(false);
   const [lastFetch, setLastFetch] = useState<SyncFetchResult | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [tab, setTab] = useState<SyncTab>("candidates");
+  const [kindFilter, setKindFilter] = useState<string>("");
+  const filteredPreview = preview.filter((item) => !kindFilter || item.kind === kindFilter);
+  const previewPagination = usePagination(filteredPreview, 15);
 
   useEffect(() => {
     if (!data) return;
@@ -242,6 +248,16 @@ export function SyncPage() {
         <div className={`stat ${data.status.pendingCount > 0 ? "amber" : "teal"}`}><span>Pending</span><strong>{data.status.pendingCount}</strong></div>
       </div>
 
+      <Tabs<SyncTab>
+        active={tab}
+        onChange={setTab}
+        tabs={[
+          { id: "candidates", label: "Tarik & Preview Kandidat", badge: preview.length || undefined },
+          { id: "config", label: "Status & Konfigurasi", badge: enabled ? "Aktif" : "Nonaktif" },
+        ]}
+      />
+
+      {tab === "config" ? (
       <div className="split-grid">
         <Card
           title="Status & sumber data"
@@ -318,7 +334,10 @@ export function SyncPage() {
           </form>
         </Card>
       </div>
+      ) : null}
 
+      {tab === "candidates" ? (
+        <>
       <Card
         title="Tarik jadwal"
         description="Hasil fetch masuk sebagai kandidat; belum mengubah jadwal TV."
@@ -355,17 +374,31 @@ export function SyncPage() {
 
       <Card
         title="Preview kandidat"
-        description={`${preview.length} kandidat menunggu keputusan.`}
+        description={`${filteredPreview.length} dari ${preview.length} kandidat menunggu keputusan.`}
         actions={
-          <>
+          <div className="inline-group">
+            <select
+              className="input"
+              value={kindFilter}
+              onChange={(event) => {
+                setKindFilter(event.target.value);
+                previewPagination.setPage(1);
+              }}
+              aria-label="Filter jenis kandidat"
+            >
+              <option value="">Semua jenis</option>
+              <option value="NEW">NEW</option>
+              <option value="UPDATE">UPDATE</option>
+              <option value="CONFLICT">CONFLICT</option>
+            </select>
             <Button variant="secondary" onClick={loadPreview} disabled={!enabled}>Muat preview</Button>
             <Button variant="ghost" onClick={toggleAll} disabled={preview.length === 0}>
               {selected.size === preview.length && preview.length > 0 ? "Batal pilih" : "Pilih semua"}
             </Button>
-          </>
+          </div>
         }
       >
-        {preview.length === 0 ? (
+        {filteredPreview.length === 0 ? (
           <EmptyState title="Tidak ada kandidat" description="Tarik jadwal untuk membuat kandidat, atau semua sudah diputuskan." />
         ) : (
           <>
@@ -382,11 +415,11 @@ export function SyncPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {preview.map((item) => (
+                  {previewPagination.pageItems.map((item) => (
                     <tr key={item.id} className={item.kind === "CONFLICT" ? "conflict-row" : ""}>
                       <td><input type="checkbox" checked={selected.has(item.id)} onChange={() => toggle(item.id)} aria-label={`Pilih ${item.id}`} /></td>
                       <td>{item.date}</td>
-                      <td>{PRAYER_LABEL[item.prayer] ?? item.prayer}</td>
+                      <td>{PRAYER_LABEL[item.prayer] ?? AUXILIARY_LABEL[item.prayer] ?? item.prayer}</td>
                       <td>{item.oldTime ? `${item.oldTime}${item.oldSource ? ` · ${item.oldSource}` : ""}` : "—"}</td>
                       <td><strong>{item.newTime}</strong></td>
                       <td><Badge tone={item.kind === "CONFLICT" ? "amber" : item.kind === "UPDATE" ? "blue" : "teal"}>{item.kind}</Badge></td>
@@ -395,6 +428,15 @@ export function SyncPage() {
                 </tbody>
               </table>
             </div>
+            <Pagination
+              page={previewPagination.page}
+              totalPages={previewPagination.totalPages}
+              totalItems={previewPagination.totalItems}
+              pageSize={previewPagination.pageSize}
+              onPageChange={previewPagination.setPage}
+              onPageSizeChange={previewPagination.setPageSize}
+              pageSizeOptions={[15, 30, 50, 100]}
+            />
             <div className="sync-actions">
               <label className="checkbox-row">
                 <input type="checkbox" checked={confirmConflicts} onChange={(event) => setConfirmConflicts(event.target.checked)} />
@@ -411,6 +453,8 @@ export function SyncPage() {
           </>
         )}
       </Card>
+        </>
+      ) : null}
     </div>
   );
 }

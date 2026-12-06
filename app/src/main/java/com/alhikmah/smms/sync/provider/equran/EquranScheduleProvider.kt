@@ -2,6 +2,7 @@ package com.alhikmah.smms.sync.provider.equran
 
 import com.alhikmah.smms.domain.DomainError
 import com.alhikmah.smms.domain.Outcome
+import com.alhikmah.smms.domain.model.AuxiliaryTimeName
 import com.alhikmah.smms.domain.model.PrayerName
 import com.alhikmah.smms.sync.model.ProviderDay
 import com.alhikmah.smms.sync.model.ProviderMonth
@@ -223,7 +224,23 @@ class EquranScheduleProvider(
                     )
                 times[prayer] = time
             }
-            days += ProviderDay(date = date, times = times)
+            val auxiliaryTimes = mutableMapOf<AuxiliaryTimeName, LocalTime>()
+            val rawAuxiliary = mapOf(
+                AuxiliaryTimeName.IMSAK to day.imsak,
+                AuxiliaryTimeName.TERBIT to day.terbit,
+                AuxiliaryTimeName.DHUHA to day.dhuha,
+            )
+            for ((name, raw) in rawAuxiliary) {
+                if (raw.isNullOrBlank()) continue
+                val time = parseTime(raw)
+                    ?: return Outcome.Failure(
+                        DomainError.InvalidSyncData(
+                            "Waktu ${name.label} tanggal $date tidak valid: $raw",
+                        ),
+                    )
+                auxiliaryTimes[name] = time
+            }
+            days += ProviderDay(date = date, times = times, auxiliaryTimes = auxiliaryTimes)
         }
 
         return Outcome.Success(

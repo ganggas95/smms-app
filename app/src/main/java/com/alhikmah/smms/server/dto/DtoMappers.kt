@@ -3,7 +3,11 @@ package com.alhikmah.smms.server.dto
 import com.alhikmah.smms.domain.model.AdminAccount
 import com.alhikmah.smms.domain.model.Announcement
 import com.alhikmah.smms.domain.model.AudioEvent
+import com.alhikmah.smms.domain.model.AudioMarker
+import com.alhikmah.smms.domain.model.AudioMarkerSlot
 import com.alhikmah.smms.domain.model.AudioPriorityEvent
+import com.alhikmah.smms.domain.model.AuxiliaryTime
+import com.alhikmah.smms.domain.model.AuxiliaryTimeName
 import com.alhikmah.smms.domain.model.InspirationItem
 import com.alhikmah.smms.domain.model.MediaAsset
 import com.alhikmah.smms.domain.model.MediaSlide
@@ -13,9 +17,11 @@ import com.alhikmah.smms.domain.backup.RestoreResult
 import com.alhikmah.smms.domain.model.DisplayBackground
 import com.alhikmah.smms.domain.model.DisplayConfig
 import com.alhikmah.smms.domain.model.FridayAssignment
+import com.alhikmah.smms.domain.model.FridayConfig
 import com.alhikmah.smms.domain.model.FridayRole
 import com.alhikmah.smms.domain.model.FridayService
 import com.alhikmah.smms.domain.model.IqamahOverride
+import com.alhikmah.smms.domain.model.LowPowerConfig
 import com.alhikmah.smms.domain.model.IqamahRule
 import com.alhikmah.smms.domain.model.MosqueProfile
 import com.alhikmah.smms.domain.model.Officer
@@ -79,7 +85,9 @@ fun MosqueUpdateRequest.toDomain(existing: MosqueProfile?): MosqueProfile = Mosq
     latitude = latitude,
     longitude = longitude,
     timezone = timezone,
-    logoPath = logoPath,
+    // Logo files are uploaded through /mosque/logo. Keep the stored file when the profile form
+    // is saved without a logo field.
+    logoPath = existing?.logoPath,
     contact = contact,
     hijriOffsetDays = hijriOffsetDays,
     createdAt = existing?.createdAt ?: 0L,
@@ -271,6 +279,65 @@ fun InspirationItem.toDto(): InspirationDto = InspirationDto(
     isActive = isActive,
     createdAt = createdAt,
     updatedAt = updatedAt,
+    fridayOnly = fridayOnly,
+)
+
+fun AudioMarker.toDto(): AudioMarkerDto = AudioMarkerDto(
+    slot = slot.id,
+    assetId = assetId,
+    enabled = enabled,
+)
+
+fun AudioMarkerDto.toDomain(): AudioMarker = AudioMarker(
+    slot = AudioMarkerSlot.fromId(slot)
+        ?: throw IllegalArgumentException("Slot penanda audio tidak dikenal: $slot"),
+    assetId = assetId,
+    enabled = enabled,
+)
+
+fun AuxiliaryTime.toDto(): AuxiliaryTimeDto = AuxiliaryTimeDto(
+    id = id,
+    date = date.toString(),
+    timeName = name.id,
+    time = time.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")),
+    source = source.id,
+    updatedAt = updatedAt,
+)
+
+fun AuxiliaryTimeRequest.toDomain(id: String): AuxiliaryTime {
+    val parsedDate = DtoParsing.date(date)
+        ?: throw IllegalArgumentException("Tanggal tidak valid")
+    val parsedName = AuxiliaryTimeName.fromId(timeName)
+        ?: throw IllegalArgumentException("Nama waktu tidak valid")
+    val parsedTime = DtoParsing.time(time)
+        ?: throw IllegalArgumentException("Waktu tidak valid")
+    return AuxiliaryTime(
+        id = id,
+        date = parsedDate,
+        name = parsedName,
+        time = parsedTime,
+        source = source?.let { PrayerSource.fromId(it) } ?: PrayerSource.MANUAL,
+    )
+}
+
+fun FridayConfig.toDto(): FridayConfigDto = FridayConfigDto(
+    enabled = enabled,
+    audioEnabled = audioEnabled,
+    audioAssetId = audioAssetId,
+    audioLeadMinutes = audioLeadMinutes,
+    audioLoop = audioLoop,
+    khutbahMinutes = khutbahMinutes,
+    shalatMinutes = shalatMinutes,
+)
+
+fun FridayConfigDto.toDomain(): FridayConfig = FridayConfig(
+    enabled = enabled,
+    audioEnabled = audioEnabled,
+    audioAssetId = audioAssetId,
+    audioLeadMinutes = audioLeadMinutes,
+    audioLoop = audioLoop,
+    khutbahMinutes = khutbahMinutes,
+    shalatMinutes = shalatMinutes,
 )
 
 fun MediaAsset.toDto(): MediaAssetDto = MediaAssetDto(
@@ -317,3 +384,21 @@ fun MediaSlide.toDto(): MediaSlideDto = MediaSlideDto(
     createdAt = createdAt,
     updatedAt = updatedAt,
 )
+
+fun LowPowerConfig.toDto(): LowPowerConfigDto = LowPowerConfigDto(
+    enabled = enabled,
+    startTime = start.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")),
+    durationMinutes = durationMinutes,
+    dimPercent = dimPercent,
+)
+
+fun LowPowerConfigDto.toDomain(): LowPowerConfig {
+    val parsedStart = DtoParsing.time(startTime)
+        ?: throw IllegalArgumentException("Waktu mulai harus HH:mm")
+    return LowPowerConfig(
+        enabled = enabled,
+        start = parsedStart,
+        durationMinutes = durationMinutes,
+        dimPercent = dimPercent,
+    )
+}

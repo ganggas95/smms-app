@@ -4,9 +4,13 @@ import com.alhikmah.smms.domain.model.InspirationCategory
 import com.alhikmah.smms.domain.model.InspirationItem
 
 object InspirationFormatter {
-    fun ticker(items: List<InspirationItem>, maxCharacters: Int = 8000): String? {
+    fun ticker(
+        items: List<InspirationItem>,
+        isFriday: Boolean = false,
+        maxCharacters: Int = 8000,
+    ): String? {
         val text = items
-            .filter { it.isActive }
+            .filter { it.isActive && (!it.fridayOnly || isFriday) }
             .sortedBy { it.sortOrder }
             .take(20)
             .mapNotNull { item ->

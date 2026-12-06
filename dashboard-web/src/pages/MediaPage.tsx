@@ -3,7 +3,9 @@ import { apiDelete, apiGet, apiPost, apiPut, apiUploadForm, errorMessage } from 
 import { useAsyncData, useNotice } from "../lib/hooks";
 import type { MediaAsset, MediaAssetList, MediaSlide, MediaSlideList } from "../lib/types";
 import { formatDateTime, fromDateTimeLocal, toDateTimeLocal } from "../lib/format";
-import { Badge, Button, Card, EmptyState, ErrorState, Field, Loading, Modal, Notice, PageHeader, Toolbar } from "../components/ui";
+import { Badge, Button, Card, EmptyState, ErrorState, Field, Loading, Modal, Notice, PageHeader, Tabs, Toolbar } from "../components/ui";
+
+type MediaTab = "slides" | "uploads";
 
 const SOURCE_LABELS: Record<string, string> = {
   URL: "Direct URL (HLS/DASH/MP4)",
@@ -59,6 +61,7 @@ export function MediaPage() {
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [videoTitle, setVideoTitle] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
+  const [tab, setTab] = useState<MediaTab>("slides");
 
   function openCreate() {
     setEditor(newEditor());
@@ -195,7 +198,17 @@ export function MediaPage() {
       />
       <Notice notice={notice} onClose={clear} />
 
-      <div className="split-grid">
+      <Tabs<MediaTab>
+        active={tab}
+        onChange={setTab}
+        tabs={[
+          { id: "slides", label: "Slide Media", badge: data.slides.length },
+          { id: "uploads", label: "Video Upload", badge: data.assets.length },
+        ]}
+      />
+
+      {tab === "uploads" ? (
+        <div className="page-stack">
         <Card title="Upload video" description="MP4/WebM, maksimal 128 MB. Untuk live, gunakan URL.">
           <form className="stack" onSubmit={uploadVideo}>
             <Field label="Judul">
@@ -204,22 +217,35 @@ export function MediaPage() {
             <Field label="File video">
               <input className="input file-input" type="file" accept="video/*,.mp4,.webm,.m4v" onChange={(event) => setVideoFile(event.target.files?.[0] ?? null)} />
             </Field>
-            <Button type="submit" disabled={busy !== null}>{busy === "upload" ? "Mengunggah..." : "Unggah video"}</Button>
+            <div className="form-actions">
+              <Button type="submit" disabled={busy !== null}>{busy === "upload" ? "Mengunggah..." : "Unggah video"}</Button>
+            </div>
           </form>
         </Card>
+        {data.assets.length > 0 ? (
+          <Card title="Video tersimpan" description="Hapus hanya jika tidak dipakai slide.">
+            <div className="audio-assets">
+              {data.assets.map((asset) => (
+                <article className="audio-asset" key={asset.id}>
+                  <div>
+                    <strong>{asset.title}</strong>
+                    <span className="muted small">{(asset.sizeBytes / (1024 * 1024)).toFixed(1)} MB</span>
+                    <video className="media-preview" controls preload="metadata" src={`/api/v1/media/assets/${asset.id}/stream`} />
+                  </div>
+                  <Button variant="danger" size="small" onClick={() => removeAsset(asset)} disabled={busy !== null}>Hapus</Button>
+                </article>
+              ))}
+            </div>
+          </Card>
+        ) : (
+          <EmptyState title="Belum ada video upload" description="Unggah file MP4/WebM di atas jika ingin memutar video lokal." />
+        )}
+        </div>
+      ) : null}
 
-        <Card title="Panduan URL" description="Gunakan jenis sumber yang sesuai.">
-          <ul className="check-list">
-            <li><strong>Direct URL</strong>: URL HTTPS langsung ke file <span className="mono">.m3u8</span>, <span className="mono">.mpd</span>, atau <span className="mono">.mp4</span>.</li>
-            <li><strong>YouTube Embed</strong>: tempel URL watch/live/embed YouTube; dashboard menyimpan URL embed resmi.</li>
-            <li>URL halaman YouTube tidak bisa dimasukkan sebagai “Direct URL”.</li>
-            <li>YouTube diputar lewat WebView resmi; autoplay bersuara dapat memerlukan tekan OK.</li>
-            <li>Untuk sidang isbat, uji URL H-1 dan gunakan mode TAKEOVER bila perlu.</li>
-          </ul>
-        </Card>
-      </div>
-
-      <Card title="Daftar slide media" description={`${data.slides.length} slide · ${data.assets.length} video upload.`}>
+      {tab === "slides" ? (
+        <>
+        <Card title="Daftar slide media" description={`${data.slides.length} slide · ${data.assets.length} video upload.`}>
         <Toolbar>
           <Badge tone="neutral">{data.slides.filter((item) => item.enabled).length} aktif</Badge>
           <Button variant="secondary" onClick={reload}>Segarkan</Button>
@@ -260,21 +286,16 @@ export function MediaPage() {
         )}
       </Card>
 
-      {data.assets.length > 0 ? (
-        <Card title="Video upload" description="Hapus hanya jika tidak dipakai slide.">
-          <div className="audio-assets">
-            {data.assets.map((asset) => (
-              <article className="audio-asset" key={asset.id}>
-                <div>
-                  <strong>{asset.title}</strong>
-                  <span className="muted small">{(asset.sizeBytes / (1024 * 1024)).toFixed(1)} MB</span>
-                  <video className="media-preview" controls preload="metadata" src={`/api/v1/media/assets/${asset.id}/stream`} />
-                </div>
-                <Button variant="danger" size="small" onClick={() => removeAsset(asset)} disabled={busy !== null}>Hapus</Button>
-              </article>
-            ))}
-          </div>
+        <Card title="Panduan URL" description="Gunakan jenis sumber yang sesuai.">
+          <ul className="check-list">
+            <li><strong>Direct URL</strong>: URL HTTPS langsung ke file <span className="mono">.m3u8</span>, <span className="mono">.mpd</span>, atau <span className="mono">.mp4</span>.</li>
+            <li><strong>YouTube Embed</strong>: tempel URL watch/live/embed YouTube; dashboard menyimpan URL embed resmi.</li>
+            <li>URL halaman YouTube tidak bisa dimasukkan sebagai “Direct URL”.</li>
+            <li>YouTube diputar lewat WebView resmi; autoplay bersuara dapat memerlukan tekan OK.</li>
+            <li>Untuk sidang isbat, uji URL H-1 dan gunakan mode TAKEOVER bila perlu.</li>
+          </ul>
         </Card>
+        </>
       ) : null}
 
       {editor ? (

@@ -186,7 +186,93 @@ object DatabaseMigrations {
         }
     }
 
-    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+
+    val MIGRATION_5_6: Migration = object : Migration(5, 6) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `audio_markers` (
+                    `marker_slot` TEXT NOT NULL,
+                    `asset_id` TEXT,
+                    `enabled` INTEGER NOT NULL,
+                    `updated_at` INTEGER NOT NULL,
+                    PRIMARY KEY(`marker_slot`),
+                    FOREIGN KEY(`asset_id`) REFERENCES `media_assets`(`id`)
+                        ON UPDATE NO ACTION ON DELETE RESTRICT
+                )
+                """.trimIndent(),
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_audio_markers_asset_id` " +
+                    "ON `audio_markers` (`asset_id`)",
+            )
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `auxiliary_times` (
+                    `id` TEXT NOT NULL,
+                    `prayer_date` TEXT NOT NULL,
+                    `time_name` TEXT NOT NULL,
+                    `prayer_time` TEXT NOT NULL,
+                    `source` TEXT NOT NULL,
+                    `created_at` INTEGER NOT NULL,
+                    `updated_at` INTEGER NOT NULL,
+                    `updated_by` TEXT,
+                    PRIMARY KEY(`id`)
+                )
+                """.trimIndent(),
+            )
+            db.execSQL(
+                "CREATE UNIQUE INDEX IF NOT EXISTS " +
+                    "`index_auxiliary_times_prayer_date_time_name` " +
+                    "ON `auxiliary_times` (`prayer_date`, `time_name`)",
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_auxiliary_times_prayer_date` " +
+                    "ON `auxiliary_times` (`prayer_date`)",
+            )
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `friday_config` (
+                    `id` TEXT NOT NULL,
+                    `enabled` INTEGER NOT NULL,
+                    `audio_enabled` INTEGER NOT NULL,
+                    `audio_asset_id` TEXT,
+                    `audio_lead_minutes` INTEGER NOT NULL,
+                    `audio_loop` INTEGER NOT NULL,
+                    `khutbah_minutes` INTEGER NOT NULL,
+                    `shalat_minutes` INTEGER NOT NULL,
+                    `updated_at` INTEGER NOT NULL,
+                    PRIMARY KEY(`id`),
+                    FOREIGN KEY(`audio_asset_id`) REFERENCES `media_assets`(`id`)
+                        ON UPDATE NO ACTION ON DELETE RESTRICT
+                )
+                """.trimIndent(),
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_friday_config_audio_asset_id` " +
+                    "ON `friday_config` (`audio_asset_id`)",
+            )
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `friday_inspiration_flags` (
+                    `inspiration_id` TEXT NOT NULL,
+                    `created_at` INTEGER NOT NULL,
+                    PRIMARY KEY(`inspiration_id`),
+                    FOREIGN KEY(`inspiration_id`) REFERENCES `inspiration_items`(`id`)
+                        ON UPDATE NO ACTION ON DELETE CASCADE
+                )
+                """.trimIndent(),
+            )
+        }
+    }
+
+    val ALL: Array<Migration> = arrayOf(
+        MIGRATION_1_2,
+        MIGRATION_2_3,
+        MIGRATION_3_4,
+        MIGRATION_4_5,
+        MIGRATION_5_6,
+    )
 
     private fun migrateMosques(db: SupportSQLiteDatabase) {
         db.execSQL(

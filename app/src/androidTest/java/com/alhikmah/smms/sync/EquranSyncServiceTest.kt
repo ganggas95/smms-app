@@ -12,6 +12,7 @@ import com.alhikmah.smms.data.repository.RoomAuditRepository
 import com.alhikmah.smms.data.repository.RoomMosqueRepository
 import com.alhikmah.smms.data.repository.RoomSettingsRepository
 import com.alhikmah.smms.domain.Outcome
+import com.alhikmah.smms.domain.model.AuxiliaryTimeName
 import com.alhikmah.smms.domain.model.PrayerName
 import com.alhikmah.smms.platform.AppClock
 import com.alhikmah.smms.sync.model.ProviderDay
@@ -19,6 +20,7 @@ import com.alhikmah.smms.sync.model.ProviderMonth
 import com.alhikmah.smms.sync.model.SyncCandidateKind
 import com.alhikmah.smms.sync.model.SyncConfig
 import com.alhikmah.smms.sync.provider.PrayerScheduleProvider
+import java.io.File
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -51,7 +53,12 @@ class EquranSyncServiceTest {
             .build()
         clock = FixedClock(Instant.parse("2026-12-05T00:00:00Z"))
         val auditWriter = AuditWriter(database.auditLogDao(), clock)
-        val mosques = RoomMosqueRepository(database, clock, auditWriter)
+        val mosques = RoomMosqueRepository(
+            database,
+            clock,
+            auditWriter,
+            logoDirectory = File(context.filesDir, "logo"),
+        )
         val settings = RoomSettingsRepository(database, clock)
         val audit = RoomAuditRepository(database, clock)
         database.mosqueDao().upsert(
@@ -90,18 +97,18 @@ class EquranSyncServiceTest {
         val fetch = assertIs<Outcome.Success<com.alhikmah.smms.sync.model.SyncFetchResult>>(
             service.fetchAndStage(forceRefresh = false, monthsAhead = 0),
         )
-        assertEquals(10, fetch.value.newCount)
+        assertEquals(16, fetch.value.newCount)
         assertEquals(0, fetch.value.conflictCount)
-        assertEquals(10, fetch.value.pendingCount)
+        assertEquals(16, fetch.value.pendingCount)
 
         val preview = service.preview()
-        assertEquals(10, preview.size)
+        assertEquals(16, preview.size)
         assertTrue(preview.all { it.kind == SyncCandidateKind.NEW })
 
         val apply = assertIs<Outcome.Success<com.alhikmah.smms.sync.model.SyncApplyResult>>(
             service.approve(preview.map { it.id }, confirmConflicts = false),
         )
-        assertEquals(10, apply.value.applied)
+        assertEquals(16, apply.value.applied)
         assertEquals(0, apply.value.pending)
 
         val rows = database.prayerScheduleDao().getBetween(
@@ -110,7 +117,13 @@ class EquranSyncServiceTest {
         )
         assertEquals(10, rows.size)
         assertTrue(rows.all { it.source == "SYNC" })
-        assertTrue(database.auditLogDao().count() >= 11)
+        val auxiliaryRows = database.auxiliaryTimeDao().getBetween(
+            date.toString(),
+            date.plusDays(1).toString(),
+        )
+        assertEquals(6, auxiliaryRows.size)
+        assertTrue(auxiliaryRows.all { it.source == "SYNC" })
+        assertTrue(database.auditLogDao().count() >= 17)
     }
 
     @Test
@@ -132,7 +145,7 @@ class EquranSyncServiceTest {
             service.fetchAndStage(forceRefresh = true, monthsAhead = 0),
         )
         assertEquals(1, fetch.value.conflictCount)
-        assertEquals(9, fetch.value.newCount)
+        assertEquals(15, fetch.value.newCount)
 
         val conflict = service.preview().first { it.kind == SyncCandidateKind.CONFLICT }
         val refused = assertIs<Outcome.Failure>(
@@ -165,7 +178,7 @@ class EquranSyncServiceTest {
             date.toString(),
             date.plusDays(1).toString(),
         ).size) // belum di-approve
-        assertEquals(10, second.value.pendingCount)
+        assertEquals(16, second.value.pendingCount)
     }
 
     @Test
@@ -198,6 +211,11 @@ class EquranSyncServiceTest {
                     PrayerName.ASAR to LocalTime.parse("15:20"),
                     PrayerName.MAGRIB to LocalTime.parse("18:05"),
                     PrayerName.ISYA to LocalTime.parse("19:15"),
+                ),
+                auxiliaryTimes = mapOf(
+                    AuxiliaryTimeName.IMSAK to LocalTime.parse("04:08"),
+                    AuxiliaryTimeName.TERBIT to LocalTime.parse("05:36"),
+                    AuxiliaryTimeName.DHUHA to LocalTime.parse("06:05"),
                 ),
             )
         }

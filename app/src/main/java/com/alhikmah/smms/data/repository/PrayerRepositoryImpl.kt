@@ -10,6 +10,7 @@ import com.alhikmah.smms.data.db.toDomain
 import com.alhikmah.smms.data.db.toEntity
 import com.alhikmah.smms.domain.DomainError
 import com.alhikmah.smms.domain.Outcome
+import com.alhikmah.smms.domain.model.AuxiliaryTime
 import com.alhikmah.smms.domain.model.IqamahOverride
 import com.alhikmah.smms.domain.model.IqamahRule
 import com.alhikmah.smms.domain.model.PrayerName
@@ -28,6 +29,7 @@ class RoomPrayerRepository(
     private val audit: AuditWriter,
 ) : PrayerRepository {
     private val dao = database.prayerScheduleDao()
+    private val auxiliaryDao = database.auxiliaryTimeDao()
 
     override fun observeDay(date: LocalDate): Flow<List<PrayerSchedule>> =
         dao.observeByDate(DbFormats.formatDate(date)).map { rows -> rows.map { it.toDomain() } }
@@ -152,6 +154,90 @@ class RoomPrayerRepository(
                 summary = mapOf(
                     "date" to existing.prayerDate,
                     "prayer" to existing.prayerName,
+                    "time" to existing.prayerTime,
+                ),
+                ip = ip,
+            )
+        }
+    }
+
+    override fun observeAuxiliaryRange(
+        start: LocalDate,
+        end: LocalDate,
+    ): Flow<List<AuxiliaryTime>> =
+        auxiliaryDao.observeBetween(DbFormats.formatDate(start), DbFormats.formatDate(end))
+            .map { rows -> rows.map { it.toDomain() } }
+
+    override suspend fun getAuxiliaryRange(
+        start: LocalDate,
+        end: LocalDate,
+    ): List<AuxiliaryTime> =
+        auxiliaryDao.getBetween(DbFormats.formatDate(start), DbFormats.formatDate(end))
+            .map { it.toDomain() }
+
+    override suspend fun upsertAuxiliary(
+        time: AuxiliaryTime,
+        adminId: String?,
+        ip: String?,
+    ): Outcome<AuxiliaryTime> {
+        Validators.auxiliaryTime(time)?.let { return Outcome.Failure(it) }
+        return dbOutcome {
+            val now = clock.nowMillis()
+            database.withTransaction {
+                val date = DbFormats.formatDate(time.date)
+                val existing = auxiliaryDao.find(date, time.name.id)
+                if (existing != null && existing.id != time.id) {
+                    throw DomainError.Duplicate(
+                        "Waktu ${time.name.label} tanggal $date sudah ada",
+                    )
+                }
+                val entity = time.copy(
+                    id = time.id.ifBlank { newId() },
+                    createdAt = existing?.createdAt
+                        ?: time.createdAt.takeIf { it > 0 }
+                        ?: now,
+                    updatedAt = now,
+                ).toEntity()
+                auxiliaryDao.upsert(entity)
+                audit.record(
+                    adminId = adminId,
+                    action = if (existing == null) {
+                        "AUXILIARY_TIME_CREATE"
+                    } else {
+                        "AUXILIARY_TIME_UPDATE"
+                    },
+                    entityType = "auxiliary_time",
+                    entityId = entity.id,
+                    summary = mapOf(
+                        "date" to date,
+                        "name" to time.name.id,
+                        "oldTime" to existing?.prayerTime,
+                        "newTime" to entity.prayerTime,
+                    ),
+                    ip = ip,
+                )
+                entity.toDomain()
+            }
+        }
+    }
+
+    override suspend fun deleteAuxiliary(
+        id: String,
+        adminId: String?,
+        ip: String?,
+    ): Outcome<Unit> = dbOutcome {
+        database.withTransaction {
+            val existing = auxiliaryDao.getById(id)
+                ?: throw DomainError.NotFound("Waktu tambahan tidak ditemukan")
+            auxiliaryDao.delete(id)
+            audit.record(
+                adminId = adminId,
+                action = "AUXILIARY_TIME_DELETE",
+                entityType = "auxiliary_time",
+                entityId = id,
+                summary = mapOf(
+                    "date" to existing.prayerDate,
+                    "name" to existing.timeName,
                     "time" to existing.prayerTime,
                 ),
                 ip = ip,

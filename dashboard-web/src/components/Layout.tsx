@@ -69,6 +69,13 @@ export function Layout({
 
   return (
     <div className="app-shell">
+      {menuOpen ? (
+        <div
+          className="sidebar-backdrop"
+          onClick={() => setMenuOpen(false)}
+          aria-hidden="true"
+        />
+      ) : null}
       <aside className={`sidebar ${menuOpen ? "open" : ""}`.trim()}>
         <Link className="sidebar-brand" to="/">
           <span className="brand-mark">SMMS</span>
@@ -127,7 +134,7 @@ export function Layout({
         <main className="content">{children}</main>
         <footer className="footer">
           <span>SMMS · Smart Mosque Management System</span>
-          <span>Data tetap di perangkat TV · {new Date().getFullYear()}</span>
+          <span>&copy; Takmir Masjid Al-Hikmah Kerurak · {new Date().getFullYear()}</span>
         </footer>
       </div>
     </div>

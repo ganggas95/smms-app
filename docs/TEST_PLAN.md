@@ -178,7 +178,7 @@ Legenda jenis: **U** unit JVM, **S** server/API, **D** database instrumented, **
 | ID | Skenario | Jenis | Target |
 |---|---|---|---|
 | AND-001 | Instalasi APK | M | `adb install` |
-| AND-002 | Reboot, auto-start | M | Perangkat final |
+| AND-002 | Reboot, auto-start (SMMS sebagai Home) | M | Perangkat final, [AUTO_START.md](AUTO_START.md) |
 | AND-003 | App dihentikan sistem, recovery | M | `adb shell am kill` |
 | AND-004 | Listrik putus, DB konsisten | M | Cabut daya + `quick_check` |
 | AND-005 | Remote tidak mengganggu display | M | Navigasi remote |
@@ -321,3 +321,98 @@ Rincian ada di [DISPLAY_BACKGROUND.md](DISPLAY_BACKGROUND.md).
 - [x] 136 unit + 25 instrumented test, lint 0 error.
 
 Rincian ada di [PHASE_5_REPORT.md](PHASE_5_REPORT.md).
+
+## 16. Status Phase 6 — Running text, audio, video (selesai)
+
+- [x] Running text Arab/Latin, maksimal 20 item, disembunyikan pada slide media/priority/Jumat.
+- [x] Kartu jadwal shalat tidak terpotong saat running text tampil; kartu Jumat memakai teks petugas lebih besar.
+- [x] Audio pra-shalat: offset, loop, berhenti saat azan, audio focus.
+- [x] Audio prioritas per shalat: hard cut, fallback ke audio utama.
+- [x] Video/live: file upload, direct HTTPS, YouTube Embed resmi, `ROTATION`/`TAKEOVER`.
+- [x] Migrasi Room 3→4→5; backup v5 dan restore v3/v4.
+- [x] `EquranSyncService`/display/audio/media test terkait.
+- [x] 150 unit + 27 instrumented test, lint 0 error.
+- [x] Uji audio/YouTube/video di emulator Android TV.
+
+Rincian ada di [PHASE_6_REPORT.md](PHASE_6_REPORT.md).
+
+## 17. Status tema tampilan (selesai)
+
+- [x] Enam tema (`AL_HIKMAH`, `ZAMRUD_NABAWI`, `NUSANTARA_HANGAT`, `MINIMALIS_SIANG`,
+      `KUBAH_MALAM`, `MONOKROM_KONTRAS`) dengan palet dan layout berbeda.
+- [x] API `GET/PUT /display/theme`, validasi ID, audit `DISPLAY_THEME_UPDATE`.
+- [x] Penyimpanan `app_settings`, fallback ke `AL_HIKMAH`, ikut backup.
+- [x] Dashboard `/display` memilih tema dan pratinjau.
+- [x] `DisplayThemeTest` (2), `DisplayThemeRoutesTest` (2), `ArabicTextSupportTest` (2).
+- [x] 156 unit test, lint 0 error; tema diverifikasi di release emulator TV.
+
+Rincian ada di [DISPLAY_THEMES.md](DISPLAY_THEMES.md).
+
+## 18. Status pre-production (sebagian)
+
+- [x] Release APK ditandatangani dan lolos `assembleRelease`/R8.
+- [x] 170 unit test JVM dan 33 instrumented test lulus; lint 0 error.
+- [x] Smoke test release di emulator TV: server, setup, CRUD, tema, priority, backup/restore,
+      CSV, QR, 1080p, reboot.
+- [x] Logo masjid dapat diunggah dari dashboard, dihapus, dan tampil di kiri nama/alamat pada header TV.
+- [ ] Uji perangkat Google TV fisik (checklist [PRE_PRODUCTION.md](PRE_PRODUCTION.md) §6).
+- [ ] Soak 24/72/168 jam.
+- [ ] UAT takmir.
+
+## 19. Status SMMS 1.1 — Penanda, Waktu Tambahan, Jumat (selesai)
+
+- [x] Penanda azan 5 slot + penanda iqamah global; marker menang atas audio/video.
+- [x] Jumat: audio sebelum azan, tanpa iqamah, fase khutbah/shalat.
+- [x] Waktu tambahan Imsak/Terbit/Dhuha, default nonaktif, info saja.
+- [x] Running text `fridayOnly` hanya muncul hari Jumat.
+- [x] Database v6 + migrasi 5→6; backup schema 6; restore backup v3–v5 tetap bekerja.
+- [x] 170 unit test + 33 instrumented test; lint 0 error.
+- [x] Runtime release: marker azan, marker iqamah, waktu tambahan, restore backup v5.
+- [ ] Uji alur Jumat pada hari Jumat di Google TV fisik (unit test sudah lulus).
+
+Rincian ada di [PRAYER_EXTRAS.md](PRAYER_EXTRAS.md).
+
+## 20. Status SMMS 1.2 — Mode Hemat Daya (selesai)
+
+- [x] Policy waktu malam dengan window yang bisa melewati tengah malam.
+- [x] Slide sederhana + peredupan visual; tanpa rotasi/video/ticker.
+- [x] Priority azan/iqamah tetap menang; audio tetap berjalan.
+- [x] Pengaturan mulai, durasi, dan peredupan di `/display` + API.
+- [x] Tanpa migrasi database; settings ikut backup.
+- [x] 177 unit test + 33 instrumented test; lint 0 error.
+- [x] Sync EQuran Imsak/Terbit/Dhuha masuk kandidat preview/approval (1.2.1).
+- [x] UI audio prioritas disederhanakan menjadi satu config global (1.2.2).
+- [x] Dashboard typecheck/build.
+- [ ] Uji visual 4K/1080p dan durasi nyata di Google TV fisik.
+
+Rincian ada di [LOW_POWER.md](LOW_POWER.md).
+
+## 21. Status SMMS 1.2.3 — Logo, audio prioritas Jumat, perbaikan tampilan (rilis pre-production)
+
+- [x] Logo masjid diunggah sebagai file dari `/mosque`; tampil di kiri nama/alamat pada header TV.
+- [x] Section audio prioritas Jumat (tarhim) tersedia di tab Pengaturan Jumat.
+- [x] Running text tidak dimuat pada slide Jumat; kartu Petugas Jumat memakai teks lebih besar.
+- [x] Kartu jadwal shalat tidak terpotong saat running text aktif.
+- [x] Badge waktu tambahan berada di kanan dengan nilai bold; label “TAMBAHAN” di kiri.
+- [x] Backup/restore menyertakan file logo.
+- [x] 183 unit test JVM + 34 instrumented test terkompilasi; lint 0 error; release APK 1.2.3 (versionCode 6) ditandatangani.
+- [ ] Uji visual 4K/1080p, alur Jumat, dan upload logo di Google TV fisik.
+
+
+## 22. Status SMMS 1.2.4 — Auto-start Home app + fallback boot
+
+- [x] SMMS dapat dipilih sebagai Home/default launcher; reboot otomatis membuka layar TV.
+- [x] `BOOT_COMPLETED`, quick-boot OEM, dan `MY_PACKAGE_REPLACED` tetap ditangani sebagai fallback best-effort.
+- [x] Dashboard `/system` menampilkan status Home dan perintah ADB set/revert.
+- [x] `BootActionPolicyTest` dan `HomeLauncherManifestTest` ditambahkan.
+- [x] 186 unit test JVM; 35 instrumented test terkompilasi; lint 0 error; release 1.2.4 (versionCode 7).
+- [ ] Uji boot/power-cycle di Google TV fisik dan revert launcher.
+
+
+## 23. Status SMMS 1.2.5 — Layout slide Jumat
+
+- [x] Tema khutbah tidak ditampilkan lagi pada slide Jumat.
+- [x] Outer card “Informasi Jumat” dihapus; dua jadwal menjadi Column card terpisah.
+- [x] Nama petugas tampil besar (24sp bold) dan lebar; grid 2×2 per card.
+- [x] 186 unit test JVM lulus; lint 0 error; release 1.2.5 (versionCode 8) ditandatangani.
+- [ ] Uji visual keterbacaan nama dari jarak jauh pada TV fisik.

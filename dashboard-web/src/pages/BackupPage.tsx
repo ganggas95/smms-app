@@ -1,9 +1,11 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { apiGet, apiPost, apiUploadForm, errorMessage } from "../lib/api";
-import { useAsyncData, useNotice } from "../lib/hooks";
+import { useAsyncData, useNotice, usePagination } from "../lib/hooks";
 import type { BackupInfo, BackupList, RestoreResult, SystemStatus } from "../lib/types";
 import { formatDateTime } from "../lib/format";
-import { Badge, Button, Card, EmptyState, ErrorState, Field, Loading, Notice, PageHeader } from "../components/ui";
+import { Badge, Button, Card, EmptyState, ErrorState, Field, Loading, Notice, PageHeader, Pagination, Tabs } from "../components/ui";
+
+type BackupTab = "backup" | "restore";
 
 interface BackupData {
   backups: BackupList;
@@ -30,6 +32,8 @@ export function BackupPage() {
   const [restorePassphrase, setRestorePassphrase] = useState("");
   const [confirmRestore, setConfirmRestore] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
+  const [tab, setTab] = useState<BackupTab>("backup");
+  const backupPagination = usePagination(data?.backups.items ?? [], 10);
 
   async function createBackup(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -96,7 +100,17 @@ export function BackupPage() {
         <div className={`stat ${data.status.databaseHealthy ? "teal" : "amber"}`}><span>Database</span><strong>{data.status.databaseHealthy ? "Sehat" : "Perlu cek"}</strong></div>
       </div>
 
-      <div className="split-grid">
+      <Tabs<BackupTab>
+        active={tab}
+        onChange={setTab}
+        tabs={[
+          { id: "backup", label: "Backup & Daftar File", badge: data.backups.items.length },
+          { id: "restore", label: "Restore & Panduan" },
+        ]}
+      />
+
+      {tab === "backup" ? (
+        <>
         <Card title="Buat backup" description="ZIP berisi database dan file background. Passphrase opsional untuk enkripsi AES-GCM.">
           <form className="stack" onSubmit={createBackup}>
             <Field label="Passphrase enkripsi" hint="Kosongkan untuk ZIP biasa. Simpan passphrase di tempat aman; tidak dapat dipulihkan.">
@@ -109,6 +123,46 @@ export function BackupPage() {
           <p className="muted small">Backup lama otomatis dihapus bila lebih dari 10 file.</p>
         </Card>
 
+      <Card title="Daftar backup" description="Unduh atau simpan file di luar perangkat.">
+        {data.backups.items.length === 0 ? (
+          <EmptyState title="Belum ada backup" description="Buat backup pertama setelah data masjid diisi." />
+        ) : (
+          <>
+            <div className="table-scroll">
+              <table className="data-table">
+                <thead><tr><th>Nama</th><th>Dibuat</th><th>Ukuran</th><th>Status</th><th /></tr></thead>
+                <tbody>
+                  {backupPagination.pageItems.map((item) => (
+                    <tr key={item.name}>
+                      <td><strong className="mono">{item.name}</strong></td>
+                      <td>{formatDateTime(item.createdAt)}</td>
+                      <td>{formatBytes(item.sizeBytes)}</td>
+                      <td><Badge tone={item.encrypted ? "blue" : "neutral"}>{item.encrypted ? "Terenkripsi" : "ZIP"}</Badge></td>
+                      <td className="actions-cell">
+                        <a className="button ghost small" href={`/api/v1/backup/download/${encodeURIComponent(item.name)}`}>Unduh</a>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <Pagination
+              page={backupPagination.page}
+              totalPages={backupPagination.totalPages}
+              totalItems={backupPagination.totalItems}
+              pageSize={backupPagination.pageSize}
+              onPageChange={backupPagination.setPage}
+              onPageSizeChange={backupPagination.setPageSize}
+            />
+          </>
+        )}
+        <p className="muted small">File backup berisi data masjid. Simpan di tempat aman dan jangan bagikan passphrase.</p>
+      </Card>
+        </>
+      ) : null}
+
+      {tab === "restore" ? (
+        <div className="split-grid">
         <Card title="Restore" description="Mengganti seluruh data saat ini dengan isi backup.">
           <form className="stack" onSubmit={restore}>
             <Field label="File backup (.smmsbackup)">
@@ -128,33 +182,6 @@ export function BackupPage() {
             </div>
           </form>
         </Card>
-      </div>
-
-      <Card title="Daftar backup" description="Unduh atau simpan file di luar perangkat.">
-        {data.backups.items.length === 0 ? (
-          <EmptyState title="Belum ada backup" description="Buat backup pertama setelah data masjid diisi." />
-        ) : (
-          <div className="table-scroll">
-            <table className="data-table">
-              <thead><tr><th>Nama</th><th>Dibuat</th><th>Ukuran</th><th>Status</th><th /></tr></thead>
-              <tbody>
-                {data.backups.items.map((item) => (
-                  <tr key={item.name}>
-                    <td><strong className="mono">{item.name}</strong></td>
-                    <td>{formatDateTime(item.createdAt)}</td>
-                    <td>{formatBytes(item.sizeBytes)}</td>
-                    <td><Badge tone={item.encrypted ? "blue" : "neutral"}>{item.encrypted ? "Terenkripsi" : "ZIP"}</Badge></td>
-                    <td className="actions-cell">
-                      <a className="button ghost small" href={`/api/v1/backup/download/${encodeURIComponent(item.name)}`}>Unduh</a>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        <p className="muted small">File backup berisi data masjid. Simpan di tempat aman dan jangan bagikan passphrase.</p>
-      </Card>
 
       <Card title="Yang perlu diketahui">
         <ul className="check-list">
@@ -164,6 +191,8 @@ export function BackupPage() {
           <li>Backup tidak dapat memulihkan data setelah perangkat dihapus total tanpa file backup di luar perangkat.</li>
         </ul>
       </Card>
+        </div>
+      ) : null}
     </div>
   );
 }

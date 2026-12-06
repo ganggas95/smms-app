@@ -2,6 +2,7 @@ package com.alhikmah.smms.data.repository
 
 import androidx.room.withTransaction
 import com.alhikmah.smms.data.db.AppDatabase
+import com.alhikmah.smms.data.db.entity.FridayInspirationFlagEntity
 import com.alhikmah.smms.data.db.entity.MediaAssetEntity
 import com.alhikmah.smms.data.db.toDomain
 import com.alhikmah.smms.data.db.toEntity
@@ -9,6 +10,8 @@ import com.alhikmah.smms.domain.DomainError
 import com.alhikmah.smms.domain.Outcome
 import com.alhikmah.smms.domain.media.YouTubeUrlParser
 import com.alhikmah.smms.domain.model.AudioEvent
+import com.alhikmah.smms.domain.model.AudioMarker
+import com.alhikmah.smms.domain.model.AudioMarkerSlot
 import com.alhikmah.smms.domain.model.AudioPriorityEvent
 import com.alhikmah.smms.domain.model.InspirationCategory
 import com.alhikmah.smms.domain.model.InspirationItem
@@ -21,9 +24,11 @@ import com.alhikmah.smms.domain.model.MediaSourceType
 import com.alhikmah.smms.domain.model.PrayerName
 import com.alhikmah.smms.domain.repository.InspirationRepository
 import com.alhikmah.smms.domain.repository.MediaRepository
+import com.alhikmah.smms.domain.validation.Validators
 import com.alhikmah.smms.platform.AppClock
 import java.net.URI
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
@@ -33,15 +38,20 @@ class RoomInspirationRepository(
     private val audit: AuditWriter,
 ) : InspirationRepository {
     private val dao = database.inspirationDao()
+    private val flagDao = database.fridayInspirationFlagDao()
 
     override fun observeActive(): Flow<List<InspirationItem>> =
-        dao.observeActive().map { rows -> rows.map { it.toDomain() } }
+        combine(dao.observeActive(), flagDao.observeAll()) { rows, flags ->
+            applyFridayFlags(rows, flags.map { it.inspirationId }.toSet())
+        }
 
     override fun observeAll(): Flow<List<InspirationItem>> =
-        dao.observeAll().map { rows -> rows.map { it.toDomain() } }
+        combine(dao.observeAll(), flagDao.observeAll()) { rows, flags ->
+            applyFridayFlags(rows, flags.map { it.inspirationId }.toSet())
+        }
 
     override suspend fun getAll(): List<InspirationItem> =
-        dao.observeAll().first().map { it.toDomain() }
+        observeAll().first()
 
     override suspend fun create(
         item: InspirationItem,
@@ -60,12 +70,16 @@ class RoomInspirationRepository(
         )
         database.withTransaction {
             dao.upsert(saved.toEntity())
+            writeFridayFlag(saved)
             audit.record(
                 adminId = adminId,
                 action = "INSPIRATION_CREATE",
                 entityType = "inspiration",
                 entityId = saved.id,
-                summary = mapOf("category" to saved.category.id),
+                summary = mapOf(
+                    "category" to saved.category.id,
+                    "fridayOnly" to saved.fridayOnly.toString(),
+                ),
                 ip = ip,
             )
         }
@@ -88,16 +102,40 @@ class RoomInspirationRepository(
         )
         database.withTransaction {
             dao.upsert(saved.toEntity())
+            writeFridayFlag(saved)
             audit.record(
                 adminId = adminId,
                 action = "INSPIRATION_UPDATE",
                 entityType = "inspiration",
                 entityId = saved.id,
-                summary = mapOf("category" to saved.category.id),
+                summary = mapOf(
+                    "category" to saved.category.id,
+                    "fridayOnly" to saved.fridayOnly.toString(),
+                ),
                 ip = ip,
             )
         }
         saved
+    }
+
+    private suspend fun writeFridayFlag(item: InspirationItem) {
+        if (item.fridayOnly) {
+            flagDao.upsert(
+                FridayInspirationFlagEntity(
+                    inspirationId = item.id,
+                    createdAt = item.updatedAt,
+                ),
+            )
+        } else {
+            flagDao.delete(item.id)
+        }
+    }
+
+    private fun applyFridayFlags(
+        rows: List<com.alhikmah.smms.data.db.entity.InspirationEntity>,
+        fridayIds: Set<String>,
+    ): List<InspirationItem> = rows.map { row ->
+        row.toDomain().copy(fridayOnly = row.id in fridayIds)
     }
 
     override suspend fun delete(id: String, adminId: String?, ip: String?): Outcome<Unit> = dbOutcome {
@@ -138,6 +176,7 @@ class RoomMediaRepository(
     private val assetDao = database.mediaAssetDao()
     private val audioDao = database.audioEventDao()
     private val priorityDao = database.audioPriorityEventDao()
+    private val markerDao = database.audioMarkerDao()
     private val slideDao = database.mediaSlideDao()
 
     override fun observeAssets(): Flow<List<MediaAsset>> =
@@ -148,6 +187,11 @@ class RoomMediaRepository(
 
     override fun observeAudioPriorityEvents(): Flow<List<AudioPriorityEvent>> =
         priorityDao.observeAll().map { rows -> rows.map { it.toDomain() } }
+
+    override fun observeAudioMarkers(): Flow<List<AudioMarker>> =
+        markerDao.observeAll().map { rows ->
+            if (rows.isEmpty()) defaultAudioMarkers() else rows.map { it.toDomain() }
+        }
 
     override fun observeMediaSlides(): Flow<List<MediaSlide>> =
         slideDao.observeAll().map { rows -> rows.map { it.toDomain() } }
@@ -162,6 +206,11 @@ class RoomMediaRepository(
 
     override suspend fun getAudioPriorityEvents(): List<AudioPriorityEvent> =
         priorityDao.getAll().map { it.toDomain() }
+
+    override suspend fun getAudioMarkers(): List<AudioMarker> {
+        val rows = markerDao.getAll()
+        return if (rows.isEmpty()) defaultAudioMarkers() else rows.map { it.toDomain() }
+    }
 
     override suspend fun getMediaSlides(): List<MediaSlide> =
         slideDao.getAll().map { it.toDomain() }
@@ -222,9 +271,11 @@ class RoomMediaRepository(
             val asset = assetDao.getById(id) ?: throw DomainError.NotFound("Media tidak ditemukan")
             if (assetDao.countAudioReferences(id) > 0 ||
                 assetDao.countAudioPriorityReferences(id) > 0 ||
+                assetDao.countAudioMarkerReferences(id) > 0 ||
+                assetDao.countFridayAudioReferences(id) > 0 ||
                 assetDao.countSlideReferences(id) > 0
             ) {
-                throw DomainError.Conflict("Media masih dipakai oleh event atau slide.")
+                throw DomainError.Conflict("Media masih dipakai oleh event, penanda, Jumat, atau slide.")
             }
             assetDao.delete(id)
             fileStore.delete(asset.filePath)
@@ -278,6 +329,41 @@ class RoomMediaRepository(
             )
         }
         audioDao.getAll().map { it.toDomain() }
+    }
+
+    override suspend fun replaceAudioMarkers(
+        markers: List<AudioMarker>,
+        adminId: String?,
+        ip: String?,
+    ): Outcome<List<AudioMarker>> = dbOutcome {
+        if (markers.size != AudioMarkerSlot.entries.size ||
+            markers.map { it.slot }.distinct().size != AudioMarkerSlot.entries.size
+        ) {
+            throw DomainError.Validation("markers", "Semua slot penanda audio wajib diisi.")
+        }
+        markers.forEach { marker ->
+            Validators.audioMarker(marker)?.let { throw it }
+            if (marker.enabled) {
+                val asset = marker.assetId?.let { assetDao.getById(it) }
+                    ?: throw DomainError.Validation("assetId", "Pilih audio untuk ${marker.slot.label}.")
+                if (asset.kind != MediaKind.AUDIO.id) {
+                    throw DomainError.Validation("assetId", "Asset harus berupa audio.")
+                }
+            }
+        }
+        val now = clock.nowMillis()
+        database.withTransaction {
+            markerDao.upsertAll(markers.map { it.copy(updatedAt = now).toEntity() })
+            audit.record(
+                adminId = adminId,
+                action = "AUDIO_MARKER_UPDATE",
+                entityType = "audio_marker",
+                entityId = null,
+                summary = mapOf("enabled" to markers.count { it.enabled }.toString()),
+                ip = ip,
+            )
+        }
+        getAudioMarkers()
     }
 
     override suspend fun replaceAudioPriorityEvents(
@@ -414,3 +500,6 @@ class RoomMediaRepository(
         return null
     }
 }
+
+private fun defaultAudioMarkers(): List<AudioMarker> =
+    AudioMarkerSlot.entries.map { AudioMarker(slot = it) }

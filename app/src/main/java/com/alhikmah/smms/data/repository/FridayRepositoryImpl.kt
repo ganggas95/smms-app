@@ -10,9 +10,11 @@ import com.alhikmah.smms.data.db.toEntity
 import com.alhikmah.smms.domain.DomainError
 import com.alhikmah.smms.domain.Outcome
 import com.alhikmah.smms.domain.model.FridayAssignment
+import com.alhikmah.smms.domain.model.FridayConfig
 import com.alhikmah.smms.domain.model.FridayRole
 import com.alhikmah.smms.domain.model.FridayService
 import com.alhikmah.smms.domain.repository.FridayRepository
+import com.alhikmah.smms.domain.validation.Validators
 import com.alhikmah.smms.platform.AppClock
 import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
@@ -33,6 +35,48 @@ class RoomFridayRepository(
     override fun observeAssignments(serviceId: String): Flow<List<FridayAssignment>> =
         dao.observeAssignments(serviceId)
             .map { rows -> rows.map { it.toDomain() } }
+
+    override fun observeConfig(): Flow<FridayConfig> =
+        dao.observeConfig().map { it?.toDomain() ?: FridayConfig() }
+
+    override suspend fun getConfig(): FridayConfig =
+        dao.getConfig()?.toDomain() ?: FridayConfig()
+
+    override suspend fun updateConfig(
+        config: FridayConfig,
+        adminId: String?,
+        ip: String?,
+    ): Outcome<FridayConfig> {
+        Validators.fridayConfig(config)?.let { return Outcome.Failure(it) }
+        return dbOutcome {
+            if (config.audioEnabled) {
+                val asset = config.audioAssetId?.let { database.mediaAssetDao().getById(it) }
+                    ?: throw DomainError.Validation("audioAssetId", "Pilih audio Jumat.")
+                if (asset.kind != "AUDIO") {
+                    throw DomainError.Validation("audioAssetId", "Asset harus berupa audio.")
+                }
+            }
+            val now = clock.nowMillis()
+            val saved = config.copy(updatedAt = now)
+            database.withTransaction {
+                dao.upsertConfig(saved.toEntity())
+                audit.record(
+                    adminId = adminId,
+                    action = "FRIDAY_CONFIG_UPDATE",
+                    entityType = "friday_config",
+                    entityId = FridayConfig.DEFAULT_ID,
+                    summary = mapOf(
+                        "enabled" to saved.enabled.toString(),
+                        "audioEnabled" to saved.audioEnabled.toString(),
+                        "khutbahMinutes" to saved.khutbahMinutes.toString(),
+                        "shalatMinutes" to saved.shalatMinutes.toString(),
+                    ),
+                    ip = ip,
+                )
+            }
+            saved
+        }
+    }
 
     override suspend fun getByDate(date: LocalDate): FridayService? =
         dao.getByDate(DbFormats.formatDate(date))?.toDomain()

@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { apiDelete, apiGet, apiPut, apiUpload, errorMessage } from "../lib/api";
 import { useAsyncData, useNotice } from "../lib/hooks";
-import type { DisplayBackground, DisplayConfig } from "../lib/types";
+import type { DisplayBackground, DisplayConfig, DisplayTheme, LowPowerConfig } from "../lib/types";
 import { DISPLAY_SLIDES, SLIDE_LABEL } from "../lib/format";
-import { Badge, Button, Card, ErrorState, Field, Loading, Notice, PageHeader } from "../components/ui";
+import { Badge, Button, Card, ErrorState, Field, Loading, Notice, PageHeader, Tabs } from "../components/ui";
+
+type DisplayTab = "theme-bg" | "slides" | "low-power";
 
 const DEFAULT_DURATIONS: Record<string, number> = {
   PRAYER: 30,
@@ -19,7 +21,78 @@ const ACCEPTED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 interface DisplayData {
   configs: DisplayConfig[];
   background: DisplayBackground;
+  theme: DisplayTheme;
+  lowPower: LowPowerConfig;
 }
+
+interface ThemePreset {
+  id: string;
+  name: string;
+  layout: string;
+  description: string;
+  bg: string;
+  accent: string;
+  text: string;
+  isLight?: boolean;
+}
+
+const THEME_PRESETS: ThemePreset[] = [
+  {
+    id: "AL_HIKMAH",
+    name: "Al-Hikmah Klasik",
+    layout: "Split Kiri",
+    description: "Dark Teal & Amber, tampilan standar SMMS.",
+    bg: "linear-gradient(150deg, #06131a, #0a1f2a)",
+    accent: "#2dd4bf",
+    text: "#ffffff",
+  },
+  {
+    id: "ZAMRUD_NABAWI",
+    name: "Zamrud Nabawi",
+    layout: "Banner + Grid",
+    description: "Hijau zamrud & aksen emas dengan 5 kartu waktu di bawah.",
+    bg: "linear-gradient(150deg, #051c14, #0a2e20)",
+    accent: "#facc15",
+    text: "#f8fafc",
+  },
+  {
+    id: "NUSANTARA_HANGAT",
+    name: "Nusantara Hangat",
+    layout: "Split Kanan",
+    description: "Nuansa kayu gelap & oranye hangat, panel kanan.",
+    bg: "linear-gradient(150deg, #1a110b, #2b1c12)",
+    accent: "#fb923c",
+    text: "#fffbeb",
+  },
+  {
+    id: "MINIMALIS_SIANG",
+    name: "Minimalis Terang",
+    layout: "Split Kiri",
+    description: "Latar terang kontras tinggi untuk ruangan bercahaya.",
+    bg: "linear-gradient(150deg, #f1f5f9, #e2e8f0)",
+    accent: "#0f766e",
+    text: "#0f172a",
+    isLight: true,
+  },
+  {
+    id: "KUBAH_MALAM",
+    name: "Kubah Malam",
+    layout: "Split Kiri",
+    description: "Biru malam tua & cyan modern dengan sorotan penuh.",
+    bg: "linear-gradient(150deg, #090f24, #111c44)",
+    accent: "#38bdf8",
+    text: "#ffffff",
+  },
+  {
+    id: "MONOKROM_KONTRAS",
+    name: "Monokrom Kontras",
+    layout: "Banner + Grid",
+    description: "Hitam pekat & kuning tegas untuk jarak pandang jauh.",
+    bg: "linear-gradient(150deg, #000000, #111111)",
+    accent: "#facc15",
+    text: "#ffffff",
+  },
+];
 
 function normalize(configs: DisplayConfig[]): DisplayConfig[] {
   return DISPLAY_SLIDES.map((slide, index) => {
@@ -31,13 +104,16 @@ function normalize(configs: DisplayConfig[]): DisplayConfig[] {
 export function DisplayPage() {
   const { notice, show, clear } = useNotice();
   const { data, error, loading, reload } = useAsyncData<DisplayData>(async () => {
-    const [configs, background] = await Promise.all([
+    const [configs, background, theme, lowPower] = await Promise.all([
       apiGet<DisplayConfig[]>("/display/config"),
       apiGet<DisplayBackground>("/display/background"),
+      apiGet<DisplayTheme>("/display/theme"),
+      apiGet<LowPowerConfig>("/display/low-power"),
     ]);
-    return { configs, background };
+    return { configs, background, theme, lowPower };
   }, []);
   const [configs, setConfigs] = useState<DisplayConfig[]>([]);
+  const [themeId, setThemeId] = useState("AL_HIKMAH");
   const [mode, setMode] = useState("THEME");
   const [color, setColor] = useState("#06131A");
   const [dim, setDim] = useState(40);
@@ -45,20 +121,59 @@ export function DisplayPage() {
   const [imageVersion, setImageVersion] = useState<number | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [tab, setTab] = useState<DisplayTab>("theme-bg");
+  const [lowPower, setLowPower] = useState<LowPowerConfig>({
+    enabled: false,
+    startTime: "00:00",
+    durationMinutes: 360,
+    dimPercent: 30,
+  });
   const fileInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!data) return;
     setConfigs(normalize(data.configs));
+    setThemeId(data.theme.themeId);
     setMode(data.background.mode);
     setColor(data.background.color);
     setDim(data.background.dimPercent);
     setImageUrl(data.background.imageUrl ?? null);
     setImageVersion(data.background.imageVersion ?? null);
+    setLowPower(data.lowPower);
   }, [data]);
 
   function update(slide: string, patch: Partial<DisplayConfig>) {
     setConfigs((current) => current.map((config) => config.slide === slide ? { ...config, ...patch } : config));
+  }
+
+  async function saveTheme(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy("theme");
+    try {
+      const saved = await apiPut<DisplayTheme>("/display/theme", { themeId });
+      setThemeId(saved.themeId);
+      show("success", "Tema tampilan TV disimpan.");
+      reload();
+    } catch (cause) {
+      show("error", errorMessage(cause));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function saveLowPower(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy("lowpower");
+    try {
+      const saved = await apiPut<LowPowerConfig>("/display/low-power", lowPower);
+      setLowPower(saved);
+      show("success", "Mode hemat daya disimpan.");
+      reload();
+    } catch (cause) {
+      show("error", errorMessage(cause));
+    } finally {
+      setBusy(null);
+    }
   }
 
   async function saveSlides(event: FormEvent<HTMLFormElement>) {
@@ -156,19 +271,71 @@ export function DisplayPage() {
   if (loading && !data) return <Loading label="Memuat konfigurasi tampilan..." />;
   if (error || !data) return <ErrorState message={error ?? "Konfigurasi tidak tersedia."} onRetry={reload} />;
 
+  const activePreset = THEME_PRESETS.find((item) => item.id === themeId) ?? THEME_PRESETS[0];
+
   const previewStyle: CSSProperties = mode === "IMAGE" && imageUrl
     ? { backgroundImage: `url("${imageUrl}")`, backgroundSize: "cover", backgroundPosition: "center" }
     : mode === "COLOR"
       ? { backgroundColor: color }
-      : { background: "linear-gradient(150deg, #06131a, #0a1f2a)" };
+      : { background: activePreset.bg };
 
   return (
     <div className="page-stack">
       <PageHeader
         title="Tampilan TV"
-        description="Atur latar belakang, slide, durasi, dan urutan. Perubahan background berlaku pada TV tanpa restart."
+        description="Atur tema, latar belakang, slide, durasi, dan urutan. Perubahan berlaku pada TV tanpa restart."
       />
       <Notice notice={notice} onClose={clear} />
+
+      <Tabs<DisplayTab>
+        active={tab}
+        onChange={setTab}
+        tabs={[
+          { id: "theme-bg", label: "Tema & Latar" },
+          { id: "slides", label: "Rotasi Slide", badge: configs.filter((item) => item.enabled).length },
+          { id: "low-power", label: "Hemat Daya", badge: lowPower.enabled ? "Aktif" : undefined },
+        ]}
+      />
+
+      {tab === "theme-bg" ? (
+        <>
+          <form onSubmit={saveTheme} className="page-stack">
+        <Card title="Tema & template TV" description="Pilih kombinasi warna dan tata letak slide utama agar tampilan tidak membosankan.">
+          <div className="theme-grid">
+            {THEME_PRESETS.map((preset) => (
+              <label
+                key={preset.id}
+                className={`theme-option ${themeId === preset.id ? "active" : ""}`.trim()}
+              >
+                <input
+                  type="radio"
+                  name="display-theme"
+                  value={preset.id}
+                  checked={themeId === preset.id}
+                  onChange={() => setThemeId(preset.id)}
+                />
+                <div className="theme-swatch" style={{ background: preset.bg }}>
+                  <span style={{ background: preset.accent }} />
+                  <strong style={{ color: preset.text }}>11:56</strong>
+                </div>
+                <div className="theme-meta">
+                  <div className="theme-meta-head">
+                    <strong>{preset.name}</strong>
+                    <Badge tone={preset.isLight ? "amber" : "neutral"}>{preset.layout}</Badge>
+                  </div>
+                  <p className="muted small">{preset.description}</p>
+                </div>
+              </label>
+            ))}
+          </div>
+          <div className="form-actions">
+            <Button type="submit" disabled={busy !== null}>
+              {busy === "theme" ? "Menyimpan..." : "Simpan tema"}
+            </Button>
+            <Badge tone="teal">{activePreset.name}</Badge>
+          </div>
+        </Card>
+      </form>
 
       <form onSubmit={saveBackground} className="page-stack">
         <Card title="Latar tampilan" description="Berlaku di belakang seluruh slide normal TV.">
@@ -177,10 +344,15 @@ export function DisplayPage() {
               {mode !== "THEME" ? (
                 <div className="tv-preview-dim" style={{ background: `rgba(0, 0, 0, ${dim / 100})` }} />
               ) : null}
-              <div className="tv-preview-content">
-                <span>SMMS · MASJID</span>
-                <strong>Zuhur · 11:56</strong>
-                <small>Shalat berikutnya · 04:12:33</small>
+              <div
+                className="tv-preview-content"
+                style={mode === "THEME" && activePreset.isLight ? { textShadow: "none" } : undefined}
+              >
+                <span style={mode === "THEME" ? { color: activePreset.accent } : undefined}>SMMS · MASJID</span>
+                <strong style={mode === "THEME" ? { color: activePreset.text } : undefined}>Zuhur · 11:56</strong>
+                <small style={mode === "THEME" && activePreset.isLight ? { color: "#334155" } : undefined}>
+                  Shalat berikutnya · 04:12:33
+                </small>
               </div>
             </div>
             <div className="background-controls">
@@ -272,7 +444,74 @@ export function DisplayPage() {
           </div>
         </Card>
       </form>
+        </>
+      ) : null}
 
+      {tab === "low-power" ? (
+      <form onSubmit={saveLowPower} className="page-stack">
+        <Card
+          title="Mode Hemat Daya"
+          description="Malam hari TV menampilkan slide sederhana yang diredupkan. Ini peredupan visual, bukan perubahan brightness panel TV."
+        >
+          <div className="stack">
+            <label className="checkbox-row">
+              <input
+                type="checkbox"
+                checked={lowPower.enabled}
+                onChange={(event) => setLowPower({ ...lowPower, enabled: event.target.checked })}
+              />
+              <span>Aktifkan mode hemat daya otomatis</span>
+            </label>
+            <div className="form-grid three">
+              <Field label="Mulai">
+                <input
+                  className="input"
+                  type="time"
+                  value={lowPower.startTime}
+                  onChange={(event) => setLowPower({ ...lowPower, startTime: event.target.value })}
+                />
+              </Field>
+              <Field label="Durasi (menit)" hint="1–720 menit; boleh melewati tengah malam.">
+                <input
+                  className="input"
+                  type="number"
+                  min={1}
+                  max={720}
+                  value={lowPower.durationMinutes}
+                  onChange={(event) => setLowPower({ ...lowPower, durationMinutes: Number(event.target.value) })}
+                />
+              </Field>
+              <Field label="Peredupan" hint={`${lowPower.dimPercent}%`}>
+                <input
+                  className="range-input"
+                  type="range"
+                  min={0}
+                  max={60}
+                  step={5}
+                  value={lowPower.dimPercent}
+                  onChange={(event) => setLowPower({ ...lowPower, dimPercent: Number(event.target.value) })}
+                />
+              </Field>
+            </div>
+            <p className="muted small">
+              Slide menampilkan jam, tanggal, shalat berikutnya, dan waktu mode berakhir. Priority
+              azan/iqamah tetap tampil di atas mode ini.
+            </p>
+            <div className="form-actions">
+              <Button type="submit" disabled={busy !== null}>
+                {busy === "lowpower" ? "Menyimpan..." : "Simpan mode hemat daya"}
+              </Button>
+              <Badge tone={lowPower.enabled ? "teal" : "neutral"}>
+                {lowPower.enabled ? "Aktif" : "Nonaktif"}
+              </Badge>
+            </div>
+          </div>
+        </Card>
+      </form>
+      ) : null}
+
+      {tab === "slides" ? (
+        <>
       <form onSubmit={saveSlides} className="page-stack">
         <Card title="Rotasi slide" description="Slide tanpa data akan dilewati otomatis oleh TV.">
           <div className="display-configs">
@@ -334,10 +573,12 @@ export function DisplayPage() {
           <li>Countdown dihitung dari waktu absolut; perubahan jam memicu peringatan.</li>
         </ul>
         <div className="inline-group">
-          <Badge tone="teal">4 slide</Badge>
+          <Badge tone="teal">{configs.filter((item) => item.enabled).length} slide aktif</Badge>
           <Badge tone="neutral">Total durasi {configs.reduce((sum, item) => sum + (item.enabled ? item.durationSeconds : 0), 0)} detik</Badge>
         </div>
       </Card>
+        </>
+      ) : null}
     </div>
   );
 }

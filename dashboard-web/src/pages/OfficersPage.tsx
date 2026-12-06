@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from "react";
 import { apiDelete, apiGet, apiPatch, apiPost, errorMessage } from "../lib/api";
-import { useAsyncData, useNotice } from "../lib/hooks";
+import { useAsyncData, useNotice, usePagination } from "../lib/hooks";
 import type { Officer } from "../lib/types";
 import { CATEGORY_LABEL, OFFICER_CATEGORIES } from "../lib/format";
-import { Badge, Button, Card, ErrorState, Field, Loading, Modal, Notice, PageHeader, Toolbar } from "../components/ui";
+import { Badge, Button, Card, ErrorState, Field, Loading, Modal, Notice, PageHeader, Pagination, Toolbar } from "../components/ui";
 
 interface Editor {
   item: Officer | null;
@@ -18,12 +18,18 @@ export function OfficersPage() {
   const { data, error, loading, reload } = useAsyncData<Officer[]>(() => apiGet("/officers"), []);
   const [editor, setEditor] = useState<Editor | null>(null);
   const [search, setSearch] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"ALL" | "ACTIVE" | "ARCHIVED">("ALL");
   const [busy, setBusy] = useState(false);
 
   const officers = (data ?? []).filter((officer) => {
+    if (categoryFilter && officer.category !== categoryFilter) return false;
+    if (statusFilter === "ACTIVE" && !officer.isActive) return false;
+    if (statusFilter === "ARCHIVED" && officer.isActive) return false;
     const needle = search.trim().toLowerCase();
     return !needle || officer.name.toLowerCase().includes(needle) || officer.category.toLowerCase().includes(needle);
   });
+  const pagination = usePagination(officers, 10);
 
   function openCreate() {
     setEditor({ item: null, name: "", category: "IMAM", phone: "", notes: "" });
@@ -97,31 +103,80 @@ export function OfficersPage() {
       <Notice notice={notice} onClose={clear} />
       <Card>
         <Toolbar>
-          <input className="input" placeholder="Cari nama atau kategori..." value={search} onChange={(event) => setSearch(event.target.value)} />
+          <div className="filter-group">
+            <input
+              className="input search-input"
+              placeholder="Cari nama atau kategori..."
+              value={search}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                pagination.setPage(1);
+              }}
+            />
+            <select
+              className="input"
+              style={{ width: "auto", minWidth: 150 }}
+              value={categoryFilter}
+              onChange={(event) => {
+                setCategoryFilter(event.target.value);
+                pagination.setPage(1);
+              }}
+              aria-label="Filter kategori petugas"
+            >
+              <option value="">Semua kategori</option>
+              {OFFICER_CATEGORIES.map((category) => (
+                <option key={category} value={category}>{CATEGORY_LABEL[category]}</option>
+              ))}
+            </select>
+            <select
+              className="input"
+              style={{ width: "auto", minWidth: 140 }}
+              value={statusFilter}
+              onChange={(event) => {
+                setStatusFilter(event.target.value as "ALL" | "ACTIVE" | "ARCHIVED");
+                pagination.setPage(1);
+              }}
+              aria-label="Filter status petugas"
+            >
+              <option value="ALL">Semua status</option>
+              <option value="ACTIVE">Aktif</option>
+              <option value="ARCHIVED">Arsip</option>
+            </select>
+          </div>
           <Badge tone="neutral">{officers.length} petugas</Badge>
         </Toolbar>
         {officers.length === 0 ? (
           <p className="muted">Belum ada petugas yang cocok. Tambahkan petugas untuk mulai menyusun penugasan.</p>
         ) : (
-          <div className="table-scroll">
-            <table className="data-table">
-              <thead><tr><th>Nama</th><th>Kategori</th><th>Kontak</th><th>Status</th><th /></tr></thead>
-              <tbody>
-                {officers.map((officer) => (
-                  <tr key={officer.id}>
-                    <td><strong>{officer.name}</strong>{officer.notes ? <div className="muted small">{officer.notes}</div> : null}</td>
-                    <td>{CATEGORY_LABEL[officer.category] ?? officer.category}</td>
-                    <td>{officer.phone || <span className="muted">—</span>}</td>
-                    <td><Badge tone={officer.isActive ? "teal" : "neutral"}>{officer.isActive ? "Aktif" : "Arsip"}</Badge></td>
-                    <td className="actions-cell">
-                      <Button variant="ghost" onClick={() => openEdit(officer)}>Ubah</Button>
-                      {officer.isActive ? <Button variant="danger" onClick={() => archive(officer)} disabled={busy}>Arsipkan</Button> : null}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <>
+            <div className="table-scroll">
+              <table className="data-table">
+                <thead><tr><th>Nama</th><th>Kategori</th><th>Kontak</th><th>Status</th><th /></tr></thead>
+                <tbody>
+                  {pagination.pageItems.map((officer) => (
+                    <tr key={officer.id}>
+                      <td><strong>{officer.name}</strong>{officer.notes ? <div className="muted small">{officer.notes}</div> : null}</td>
+                      <td>{CATEGORY_LABEL[officer.category] ?? officer.category}</td>
+                      <td>{officer.phone || <span className="muted">—</span>}</td>
+                      <td><Badge tone={officer.isActive ? "teal" : "neutral"}>{officer.isActive ? "Aktif" : "Arsip"}</Badge></td>
+                      <td className="actions-cell">
+                        <Button variant="ghost" onClick={() => openEdit(officer)}>Ubah</Button>
+                        {officer.isActive ? <Button variant="danger" onClick={() => archive(officer)} disabled={busy}>Arsipkan</Button> : null}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <Pagination
+              page={pagination.page}
+              totalPages={pagination.totalPages}
+              totalItems={pagination.totalItems}
+              pageSize={pagination.pageSize}
+              onPageChange={pagination.setPage}
+              onPageSizeChange={pagination.setPageSize}
+            />
+          </>
         )}
       </Card>
 

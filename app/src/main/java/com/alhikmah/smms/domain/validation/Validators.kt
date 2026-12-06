@@ -2,7 +2,10 @@ package com.alhikmah.smms.domain.validation
 
 import com.alhikmah.smms.domain.DomainError
 import com.alhikmah.smms.domain.model.Announcement
+import com.alhikmah.smms.domain.model.AudioMarker
+import com.alhikmah.smms.domain.model.AuxiliaryTime
 import com.alhikmah.smms.domain.model.DisplayConfig
+import com.alhikmah.smms.domain.model.FridayConfig
 import com.alhikmah.smms.domain.model.IqamahRule
 import com.alhikmah.smms.domain.model.MosqueProfile
 import com.alhikmah.smms.domain.model.Officer
@@ -53,6 +56,37 @@ object Validators {
         } catch (_: DateTimeParseException) {
             null
         }
+
+    fun auxiliaryTime(time: AuxiliaryTime): DomainError? = null
+
+    fun audioMarker(marker: AudioMarker): DomainError? {
+        if (marker.enabled && marker.assetId.isNullOrBlank()) {
+            return DomainError.Validation(
+                "assetId",
+                "Pilih audio untuk ${marker.slot.label} atau nonaktifkan penanda.",
+            )
+        }
+        return null
+    }
+
+    fun fridayConfig(config: FridayConfig): DomainError? {
+        if (config.audioLeadMinutes !in 1..60) {
+            return DomainError.Validation("audioLeadMinutes", "Offset audio Jumat harus 1–60 menit")
+        }
+        if (config.khutbahMinutes !in 1..180) {
+            return DomainError.Validation("khutbahMinutes", "Durasi khutbah harus 1–180 menit")
+        }
+        if (config.shalatMinutes !in 1..180) {
+            return DomainError.Validation("shalatMinutes", "Durasi shalat Jumat harus 1–180 menit")
+        }
+        if (config.audioEnabled && config.audioAssetId.isNullOrBlank()) {
+            return DomainError.Validation(
+                "audioAssetId",
+                "Pilih audio Jumat atau nonaktifkan pemutaran audio.",
+            )
+        }
+        return null
+    }
 
     fun officer(officer: Officer): DomainError? {
         val name = officer.name.trim()

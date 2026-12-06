@@ -4,17 +4,36 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import com.alhikmah.smms.MainActivity
 import com.alhikmah.smms.server.WebServerService
 
 /**
- * Best-effort server restart after reboot. Android TV OEMs differ in whether background
- * foreground-service starts are allowed at boot, so failure is logged and ignored.
+ * Best-effort fallback after reboot or app update. Android 10+ restricts background activity
+ * starts, so the reliable signage path is SMMS as the TV's Home app; this receiver keeps the
+ * server and display attempt alive for devices where the OEM still allows it.
  */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
-        if (intent?.action != Intent.ACTION_BOOT_COMPLETED) return
-        Log.i(TAG, "Boot completed, starting SMMS server")
-        WebServerService.start(context)
+        val action = intent?.action
+        if (!BootActionPolicy.isBootAction(action)) return
+        Log.i(TAG, "Boot action received: $action")
+
+        val appContext = context.applicationContext
+        val display = Intent(appContext, MainActivity::class.java).apply {
+            addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP,
+            )
+        }
+        val launchAttempt = runCatching { appContext.startActivity(display) }
+        launchAttempt.onFailure {
+            Log.w(TAG, "System blocked automatic display launch", it)
+        }
+
+        // Also start the server as a fallback. When the display launch succeeds, MainActivity
+        // starts it from the foreground; the service start is idempotent either way.
+        WebServerService.start(appContext)
     }
 
     private companion object {

@@ -9,18 +9,23 @@ import io.ktor.client.plugins.cookies.HttpCookies
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.header
+import io.ktor.client.request.forms.MultiPartFormDataContent
+import io.ktor.client.request.forms.formData
 import io.ktor.client.request.patch
 import io.ktor.client.request.post
 import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
+import io.ktor.http.Headers
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.decodeFromString
@@ -214,6 +219,21 @@ class CrudRoutesTest {
     }
 
     @Test
+    fun `system status reports whether SMMS is the home launcher`() = testApplication {
+        val fixture = TestFixture()
+        runBlocking { fixture.seedAdmin() }
+        fixture.store.homeLauncher = true
+        application { smmsApiModule(fixture.api) }
+        val client = cookieClient()
+        login(client)
+
+        val response = client.get("/api/v1/system/status")
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertTrue(response.bodyAsText().contains("\"homeLauncher\":true"))
+    }
+
+    @Test
     fun `unknown api path returns 404 for an authenticated admin`() = testApplication {
         val fixture = TestFixture()
         runBlocking { fixture.seedAdmin() }
@@ -224,6 +244,50 @@ class CrudRoutesTest {
         val response = client.get("/api/v1/nope")
 
         assertEquals(HttpStatusCode.NotFound, response.status)
+    }
+
+    @Test
+    fun `mosque logo can be uploaded and deleted without profile save clearing it`() = testApplication {
+        val fixture = TestFixture()
+        runBlocking { fixture.seedAdmin() }
+        application { smmsApiModule(fixture.api) }
+        val client = cookieClient()
+        val csrf = login(client)
+
+        val uploaded = client.post("/api/v1/mosque/logo") {
+            header("X-CSRF-Token", csrf)
+            setBody(
+                MultiPartFormDataContent(
+                    formData {
+                        append(
+                            "file",
+                            byteArrayOf(1, 2, 3),
+                            Headers.build {
+                                append(HttpHeaders.ContentType, "image/png")
+                                append(HttpHeaders.ContentDisposition, "filename=\"logo.png\"")
+                            },
+                        )
+                    },
+                ),
+            )
+        }
+
+        assertEquals(HttpStatusCode.OK, uploaded.status)
+        assertEquals("logo-test.png", fixture.store.mosque?.logoPath)
+
+        val savedProfile = client.patch("/api/v1/mosque/profile") {
+            header("X-CSRF-Token", csrf)
+            contentType(ContentType.Application.Json)
+            setBody("""{"name":"Masjid Tanpa Logo Baru","timezone":"Asia/Makassar"}""")
+        }
+        assertEquals(HttpStatusCode.OK, savedProfile.status)
+        assertEquals("logo-test.png", fixture.store.mosque?.logoPath)
+
+        val deleted = client.delete("/api/v1/mosque/logo") {
+            header("X-CSRF-Token", csrf)
+        }
+        assertEquals(HttpStatusCode.OK, deleted.status)
+        assertNull(fixture.store.mosque?.logoPath)
     }
 
     private suspend fun createOfficer(client: HttpClient, csrf: String, name: String): OfficerDto {

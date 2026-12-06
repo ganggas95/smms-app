@@ -61,8 +61,9 @@ Respons sukses:
 }
 ```
 
-SMMS memakai lima waktu: `subuh`, `dzuhur`, `ashar`, `maghrib`, `isya`. `imsak`, `terbit`, dan
-`dhuha` belum disimpan.
+SMMS memakai lima waktu utama: `subuh`, `dzuhur`, `ashar`, `maghrib`, `isya`. Sejak SMMS 1.2,
+`imsak`, `terbit`, dan `dhuha` juga diambil dari API dan masuk ke kandidat sync/preview untuk
+disetujui, lalu disimpan di tabel `auxiliary_times`.
 
 ## 2. Perilaku yang terverifikasi live
 
@@ -190,7 +191,7 @@ curl -b cookies.txt -H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/json'
 - Jangan memanggil API langsung dari browser/TV; gunakan proxy server SMMS.
 - Jangan menjual/mendistribusikan data sebagai produk terpisah.
 - Tampilkan atribusi EQuran.id/Bimas Islam Kemenag saat menampilkan data hasil sync.
-- `imsak`, `terbit`, dan `dhuha` belum termasuk V1.
+- `imsak`, `terbit`, dan `dhuha` termasuk sync (preview/approval), dan juga dapat diisi manual.
 
 ## 9. Referensi
 

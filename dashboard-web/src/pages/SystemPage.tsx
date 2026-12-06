@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { apiGet } from "../lib/api";
-import { useAsyncData } from "../lib/hooks";
+import { useAsyncData, usePagination } from "../lib/hooks";
 import type { AuditPage, NetworkInfo, SystemStatus, VersionInfo } from "../lib/types";
 import { formatDateTime, formatDuration } from "../lib/format";
-import { Badge, Button, Card, EmptyState, ErrorState, Loading, PageHeader, Toolbar } from "../components/ui";
+import { Badge, Button, Card, EmptyState, ErrorState, Loading, PageHeader, Pagination, Tabs, Toolbar } from "../components/ui";
+
+type SystemTab = "overview" | "audit";
 
 interface SystemData {
   status: SystemStatus;
@@ -23,11 +25,25 @@ export function SystemPage() {
     return { status, network, version, audit };
   }, []);
   const [typeFilter, setTypeFilter] = useState("");
+  const [search, setSearch] = useState("");
+  const [tab, setTab] = useState<SystemTab>("overview");
+
+  const needle = search.trim().toLowerCase();
+  const audit = (data?.audit.items ?? []).filter((entry) => {
+    if (typeFilter && entry.entityType !== typeFilter) return false;
+    if (!needle) return true;
+    return (
+      entry.action.toLowerCase().includes(needle) ||
+      entry.entityType.toLowerCase().includes(needle) ||
+      (entry.changeSummary?.toLowerCase().includes(needle) ?? false) ||
+      (entry.ip?.toLowerCase().includes(needle) ?? false)
+    );
+  });
+  const auditPagination = usePagination(audit, 10);
 
   if (loading && !data) return <Loading label="Memuat status sistem..." />;
   if (error || !data) return <ErrorState message={error ?? "Status sistem tidak tersedia."} onRetry={reload} />;
 
-  const audit = data.audit.items.filter((entry) => !typeFilter || entry.entityType === typeFilter);
   const types = [...new Set(data.audit.items.map((entry) => entry.entityType))].sort();
 
   return (
@@ -43,8 +59,20 @@ export function SystemPage() {
         <div className="stat"><span>Port server</span><strong>{data.status.serverPort}</strong></div>
         <div className="stat"><span>Versi</span><strong>{data.version.version}</strong></div>
         <div className={`stat ${data.status.clockWarning ? "amber" : "teal"}`}><span>Jam perangkat</span><strong>{data.status.clockWarning ? "Perlu dicek" : "Normal"}</strong></div>
+        <div className={`stat ${data.status.homeLauncher ? "teal" : "amber"}`}><span>Auto-start</span><strong>{data.status.homeLauncher ? "SMMS Home" : "Belum"}</strong></div>
       </div>
 
+      <Tabs<SystemTab>
+        active={tab}
+        onChange={setTab}
+        tabs={[
+          { id: "overview", label: "Ringkasan Sistem" },
+          { id: "audit", label: "Audit Log", badge: data.audit.total },
+        ]}
+      />
+
+      {tab === "overview" ? (
+        <>
       <div className="split-grid">
         <Card title="Jaringan" description="Alamat yang dipakai dashboard dan QR TV.">
           <dl className="kv">
@@ -75,47 +103,105 @@ export function SystemPage() {
       </div>
 
       <Card
-        title="Audit log"
-        description={`${data.audit.total} entri tersimpan, menampilkan 50 terbaru.`}
-        actions={
-          <Toolbar>
-            <select className="input" value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)}>
-              <option value="">Semua tipe</option>
-              {types.map((type) => <option key={type} value={type}>{type}</option>)}
-            </select>
-          </Toolbar>
-        }
+        title="Auto-start setelah reboot"
+        description="Google TV tidak mengizinkan aplikasi biasa membuka layar dari background. Jadikan SMMS sebagai aplikasi Home agar layar, server, dan audio otomatis berjalan setelah listrik kembali."
       >
-        {audit.length === 0 ? (
-          <EmptyState title="Tidak ada audit" description="Perubahan data akan tercatat di sini." />
-        ) : (
-          <div className="table-scroll">
-            <table className="data-table audit-table">
-              <thead><tr><th>Waktu</th><th>Aksi</th><th>Entitas</th><th>Ringkasan</th><th>IP</th></tr></thead>
-              <tbody>
-                {audit.map((entry) => (
-                  <tr key={entry.id}>
-                    <td>{formatDateTime(entry.createdAt)}</td>
-                    <td><strong>{entry.action}</strong></td>
-                    <td>{entry.entityType}{entry.entityId ? <div className="muted small mono">{entry.entityId}</div> : null}</td>
-                    <td className="wrap">{entry.changeSummary ?? "—"}</td>
-                    <td className="mono small">{entry.ip ?? "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+        <div className="inline-group">
+          <Badge tone={data.status.homeLauncher ? "teal" : "amber"}>
+            {data.status.homeLauncher ? "SMMS SUDAH MENJADI HOME" : "BELUM MENJADI HOME"}
+          </Badge>
+        </div>
+        <p className="muted small">
+          {data.status.homeLauncher
+            ? "Auto-start aktif. Setelah reboot, SMMS akan dibuka sebagai Home dan server berjalan otomatis."
+            : "Pilih SMMS sebagai aplikasi Home/default launcher di Settings TV, atau gunakan perintah ADB di bawah."}
+        </p>
+        <p className="muted small">Lewat ADB:</p>
+        <p className="command-line">adb shell cmd package set-home-activity --user 0 com.alhikmah.smms/.MainActivity</p>
+        <p className="muted small">Kembalikan ke Google TV launcher:</p>
+        <p className="command-line">adb shell cmd package set-home-activity --user 0 com.google.android.tvlauncher/.MainActivity</p>
+        <p className="muted small">
+          Jika TV menolak launcher pihak ketiga, aktifkan opsi Auto-start/Startup app bawaan TV
+          atau gunakan MDM/device owner untuk kiosk.
+        </p>
       </Card>
 
       <Card title="Catatan operasional" description="Hal yang perlu diketahui takmir.">
         <ul className="check-list">
-          <li>Jangan mematikan TV saat proses backup/restore berjalan (fitur backup menyusul Phase 5).</li>
+          <li>Jangan mematikan TV saat proses backup/restore berjalan.</li>
           <li>Jika TV berganti IP, QR dan alamat dashboard mengikuti otomatis.</li>
           <li>Audit log tidak menyimpan password atau token sesi.</li>
           <li>Untuk keamanan, dashboard hanya menerima koneksi dari jaringan lokal.</li>
         </ul>
       </Card>
+        </>
+      ) : null}
+
+      {tab === "audit" ? (
+      <Card
+        title="Audit log"
+        description={`${data.audit.total} entri tersimpan, menampilkan 50 terbaru.`}
+      >
+        <Toolbar>
+          <div className="filter-group">
+            <input
+              className="input search-input"
+              placeholder="Cari aksi, ringkasan, atau IP..."
+              value={search}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                auditPagination.setPage(1);
+              }}
+            />
+            <select
+              className="input"
+              style={{ width: "auto", minWidth: 160 }}
+              value={typeFilter}
+              onChange={(event) => {
+                setTypeFilter(event.target.value);
+                auditPagination.setPage(1);
+              }}
+              aria-label="Filter tipe entitas"
+            >
+              <option value="">Semua tipe</option>
+              {types.map((type) => <option key={type} value={type}>{type}</option>)}
+            </select>
+          </div>
+          <Badge tone="neutral">{audit.length} entri</Badge>
+        </Toolbar>
+        {audit.length === 0 ? (
+          <EmptyState title="Tidak ada audit" description="Perubahan data akan tercatat di sini." />
+        ) : (
+          <>
+            <div className="table-scroll">
+              <table className="data-table audit-table">
+                <thead><tr><th>Waktu</th><th>Aksi</th><th>Entitas</th><th>Ringkasan</th><th>IP</th></tr></thead>
+                <tbody>
+                  {auditPagination.pageItems.map((entry) => (
+                    <tr key={entry.id}>
+                      <td>{formatDateTime(entry.createdAt)}</td>
+                      <td><strong>{entry.action}</strong></td>
+                      <td>{entry.entityType}{entry.entityId ? <div className="muted small mono">{entry.entityId}</div> : null}</td>
+                      <td className="wrap">{entry.changeSummary ?? "—"}</td>
+                      <td className="mono small">{entry.ip ?? "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <Pagination
+              page={auditPagination.page}
+              totalPages={auditPagination.totalPages}
+              totalItems={auditPagination.totalItems}
+              pageSize={auditPagination.pageSize}
+              onPageChange={auditPagination.setPage}
+              onPageSizeChange={auditPagination.setPageSize}
+              pageSizeOptions={[10, 25, 50]}
+            />
+          </>
+        )}
+      </Card>
+      ) : null}
     </div>
   );
 }

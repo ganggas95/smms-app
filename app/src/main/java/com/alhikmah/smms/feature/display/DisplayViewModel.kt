@@ -8,14 +8,20 @@ import com.alhikmah.smms.domain.display.FridayDisplaySelector
 import com.alhikmah.smms.domain.display.PriorityThresholds
 import com.alhikmah.smms.domain.model.Announcement
 import com.alhikmah.smms.domain.model.AudioEvent
+import com.alhikmah.smms.domain.model.AudioMarker
 import com.alhikmah.smms.domain.model.AudioPriorityEvent
+import com.alhikmah.smms.domain.model.AuxiliaryTime
+import com.alhikmah.smms.domain.model.AuxiliaryTimeName
 import com.alhikmah.smms.domain.model.DisplayBackground
 import com.alhikmah.smms.domain.model.DisplayConfig
+import com.alhikmah.smms.domain.model.DisplayThemeId
 import com.alhikmah.smms.domain.model.FridayAssignment
+import com.alhikmah.smms.domain.model.FridayConfig
 import com.alhikmah.smms.domain.model.FridayService
 import com.alhikmah.smms.domain.model.IqamahOverride
 import com.alhikmah.smms.domain.model.IqamahRule
 import com.alhikmah.smms.domain.model.InspirationItem
+import com.alhikmah.smms.domain.model.LowPowerConfig
 import com.alhikmah.smms.domain.model.MediaAsset
 import com.alhikmah.smms.domain.model.MediaSlide
 import com.alhikmah.smms.domain.model.MosqueProfile
@@ -37,10 +43,14 @@ import com.alhikmah.smms.domain.repository.SettingsRepository
 import com.alhikmah.smms.domain.settings.AppSettingKeys
 import com.alhikmah.smms.platform.AppClock
 import com.alhikmah.smms.platform.AppContainer
+import java.io.File
+import java.time.DayOfWeek
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -56,6 +66,9 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DisplayViewModel(
@@ -76,6 +89,9 @@ class DisplayViewModel(
     private val _frame = MutableStateFlow(DisplayFrame())
     val frame: StateFlow<DisplayFrame> = _frame.asStateFlow()
 
+    private val _clockState = MutableStateFlow(DisplayClockState())
+    val clockState: StateFlow<DisplayClockState> = _clockState.asStateFlow()
+
     val background: StateFlow<DisplayBackground> = backgrounds.observe()
         .stateIn(
             scope = viewModelScope,
@@ -83,11 +99,23 @@ class DisplayViewModel(
             initialValue = DisplayBackground(),
         )
 
+    val themeId: StateFlow<DisplayThemeId> = settings.observe(AppSettingKeys.DISPLAY_THEME)
+        .map { DisplayThemeId.resolve(it) }
+        .distinctUntilChanged()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = DisplayThemeId.DEFAULT,
+        )
+
     private val data = MutableStateFlow(DisplayData())
+    private val recomputeMutex = Mutex()
+    private var hasEmittedFrame = false
     private var thresholds = PriorityThresholds()
     private var rotationStartedAt: Instant? = null
     private var lastPlanSignature: String = ""
     private var lastPriorityActive: Boolean = false
+    private var lastLowPowerActive: Boolean = false
     private val clockMonitor = ClockMonitor()
 
     private val zoneFlow = mosques.observeProfile()
@@ -108,6 +136,37 @@ class DisplayViewModel(
     private val scheduleFlow = todayFlow.flatMapLatest { date ->
         prayers.observeRange(date, date.plusDays(2))
     }
+    private val auxiliaryTimesFlow = todayFlow.flatMapLatest { date ->
+        prayers.observeAuxiliaryRange(date, date)
+    }
+    private val auxiliaryEnabledFlow = settings.observe(AppSettingKeys.DISPLAY_AUXILIARY_TIMES)
+        .map { raw ->
+            raw.orEmpty().split(',')
+                .mapNotNull { AuxiliaryTimeName.fromId(it) }
+                .toSet()
+        }
+        .distinctUntilChanged()
+    private val lowPowerFlow = combine(
+        settings.observe(AppSettingKeys.DISPLAY_LOW_POWER_ENABLED),
+        settings.observe(AppSettingKeys.DISPLAY_LOW_POWER_START),
+        settings.observe(AppSettingKeys.DISPLAY_LOW_POWER_DURATION_MINUTES),
+        settings.observe(AppSettingKeys.DISPLAY_LOW_POWER_DIM_PERCENT),
+    ) { enabled, start, duration, dim ->
+        LowPowerConfig(
+            enabled = enabled?.toBooleanStrictOrNull() ?: false,
+            start = start?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
+                ?: LocalTime.MIDNIGHT,
+            durationMinutes = duration?.toIntOrNull()
+                ?.coerceIn(
+                    LowPowerConfig.MIN_DURATION_MINUTES,
+                    LowPowerConfig.MAX_DURATION_MINUTES,
+                )
+                ?: LowPowerConfig.DEFAULT_DURATION_MINUTES,
+            dimPercent = dim?.toIntOrNull()
+                ?.coerceIn(0, LowPowerConfig.MAX_DIM_PERCENT)
+                ?: LowPowerConfig.DEFAULT_DIM_PERCENT,
+        )
+    }.distinctUntilChanged()
     private val assignmentFlow = todayFlow.flatMapLatest { date ->
         assignments.observeDay(date)
     }
@@ -159,50 +218,96 @@ class DisplayViewModel(
         fridayDataFlow,
         announcements.observeAll(),
         displayConfigs.observeAll(),
-    ) { fridayData, allAnnouncements, configs ->
-        DisplayData(fridayData, allAnnouncements, configs)
+        friday.observeConfig(),
+    ) { fridayData, allAnnouncements, configs, fridayConfig ->
+        DisplayData(
+            friday = fridayData,
+            announcements = allAnnouncements,
+            configs = configs,
+            fridayConfig = fridayConfig,
+        )
+    }
+
+    private val audioContentFlow = combine(
+        mediaRepository.observeAudioEvents(),
+        mediaRepository.observeAudioPriorityEvents(),
+        mediaRepository.observeAudioMarkers(),
+    ) { audioEvents, priorityEvents, markers ->
+        AudioContentData(audioEvents, priorityEvents, markers)
     }
 
     private val contentFlow = combine(
         inspirations.observeAll(),
         mediaRepository.observeAssets(),
         mediaRepository.observeMediaSlides(),
-        mediaRepository.observeAudioEvents(),
-        mediaRepository.observeAudioPriorityEvents(),
-    ) { allInspirations, allAssets, allSlides, allAudioEvents, allPriorityAudio ->
-        ContentData(allInspirations, allAssets, allSlides, allAudioEvents, allPriorityAudio)
+        audioContentFlow,
+    ) { allInspirations, allAssets, allSlides, audio ->
+        val existingPaths = withContext(Dispatchers.IO) {
+            allAssets.mapNotNull { asset ->
+                val path = asset.filePath
+                if (path != null && File(path).isFile) path else null
+            }.toSet()
+        }
+        ContentData(
+            inspirations = allInspirations,
+            assets = allAssets,
+            mediaSlides = allSlides,
+            audioEvents = audio.events,
+            audioPriorityEvents = audio.priorityEvents,
+            audioMarkers = audio.markers,
+            existingFilePaths = existingPaths,
+        )
     }
 
-    private val dataFlow: Flow<DisplayData> = combine(baseDataFlow, contentFlow) { base, content ->
+    private val auxiliaryFlow = combine(
+        auxiliaryTimesFlow,
+        auxiliaryEnabledFlow,
+    ) { times, enabled ->
+        AuxiliaryData(times = times, enabled = enabled)
+    }
+
+    private val dataFlow: Flow<DisplayData> = combine(
+        baseDataFlow,
+        contentFlow,
+        auxiliaryFlow,
+        lowPowerFlow,
+    ) { base, content, auxiliary, lowPower ->
         base.copy(
             inspirations = content.inspirations,
             assets = content.assets,
             mediaSlides = content.mediaSlides,
             audioEvents = content.audioEvents,
             audioPriorityEvents = content.audioPriorityEvents,
+            audioMarkers = content.audioMarkers,
+            existingFilePaths = content.existingFilePaths,
+            auxiliaryTimes = auxiliary.times,
+            auxiliaryEnabled = auxiliary.enabled,
+            lowPowerConfig = lowPower,
         )
     }
 
     init {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.Default) {
             thresholds = loadThresholds()
             recompute()
         }
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.Default) {
             dataFlow.collect {
                 data.value = it
                 recompute()
             }
         }
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.Default) {
             while (true) {
                 recompute()
-                delay(500)
+                val millisInSecond = clock.nowMillis() % 1000L
+                val nextDelay = (1000L - millisInSecond).coerceIn(200L, 1000L)
+                delay(nextDelay)
             }
         }
     }
 
-    private fun recompute() {
+    private suspend fun recompute() = recomputeMutex.withLock {
         val snapshot = data.value
         val profile = snapshot.friday.people.core.profile
         val zone = zoneOf(profile)
@@ -218,6 +323,16 @@ class DisplayViewModel(
         val prayerTimes = snapshot.friday.people.core.schedules
             .filter { it.date == today }
             .associate { it.prayer to it.time }
+        val isFriday = today.dayOfWeek == DayOfWeek.FRIDAY
+        val iqamahIntervals = snapshot.friday.people.core.rules.associate { it.prayer to it.intervalMinutes }
+        val iqamahOverrides = snapshot.friday.people.core.overrides
+            .filter { it.date == today }
+            .associate { it.prayer to it.intervalMinutes }
+        val iqamahTimes = prayerTimes.mapNotNull { (prayer, time) ->
+            val minutes = iqamahOverrides[prayer] ?: iqamahIntervals[prayer] ?: 0
+            prayer to today.atTime(time).atZone(zone).toInstant()
+                .plusSeconds(minutes * 60L)
+        }.toMap()
         val audioCue = AudioEventScheduler.resolve(
             now = now,
             zone = zone,
@@ -226,6 +341,11 @@ class DisplayViewModel(
             events = snapshot.audioEvents,
             assets = assets,
             priorityEvents = snapshot.audioPriorityEvents,
+            markers = snapshot.audioMarkers,
+            iqamahTimes = iqamahTimes,
+            fridayConfig = snapshot.fridayConfig,
+            isFriday = isFriday,
+            existingFilePaths = snapshot.existingFilePaths,
         )
         val hijri = profile?.let { HijriDateProvider.format(today, it.hijriOffsetDays) }
 
@@ -250,6 +370,11 @@ class DisplayViewModel(
             thresholds = thresholds,
             rotationElapsedMillis = elapsed,
             hijriDate = hijri,
+            auxiliaryTimes = snapshot.auxiliaryTimes,
+            enabledAuxiliary = snapshot.auxiliaryEnabled,
+            fridayConfig = snapshot.fridayConfig,
+            lowPowerConfig = snapshot.lowPowerConfig,
+            existingFilePaths = snapshot.existingFilePaths,
         )
 
         val signatureChanged = frame.planSignature != lastPlanSignature
@@ -263,6 +388,10 @@ class DisplayViewModel(
         } else if (lastPriorityActive) {
             rotationStartedAt = now
             lastPriorityActive = false
+        }
+        if (frame.lowPower.active != lastLowPowerActive) {
+            rotationStartedAt = now
+            lastLowPowerActive = frame.lowPower.active
         }
         if (rotationStartedAt == null) {
             rotationStartedAt = now
@@ -288,10 +417,34 @@ class DisplayViewModel(
                 thresholds = thresholds,
                 rotationElapsedMillis = 0L,
                 hijriDate = hijri,
+                auxiliaryTimes = snapshot.auxiliaryTimes,
+                enabledAuxiliary = snapshot.auxiliaryEnabled,
+                fridayConfig = snapshot.fridayConfig,
+                lowPowerConfig = snapshot.lowPowerConfig,
+                existingFilePaths = snapshot.existingFilePaths,
             )
         }
         clockMonitor.sample(clock.nowMillis(), System.nanoTime() / 1_000_000L)
-        _frame.value = frame.copy(clockWarning = clockMonitor.warning)
+        _clockState.value = DisplayClockState(
+            now = frame.now,
+            countdownSeconds = frame.countdownSeconds,
+        )
+        val currentFrame = _frame.value
+        val normalizedFrame = if (!hasEmittedFrame) {
+            hasEmittedFrame = true
+            frame.copy(clockWarning = clockMonitor.warning)
+        } else {
+            // Preserve previous now/countdownSeconds on the structural frame so Compose
+            // does not recompose the entire screen tree on every 1-second clock tick.
+            frame.copy(
+                now = currentFrame.now,
+                countdownSeconds = currentFrame.countdownSeconds,
+                clockWarning = clockMonitor.warning,
+            )
+        }
+        if (normalizedFrame != currentFrame) {
+            _frame.value = normalizedFrame
+        }
     }
 
     private suspend fun loadThresholds(): PriorityThresholds {
@@ -329,12 +482,25 @@ class DisplayViewModel(
         val assignments: Map<String, List<FridayAssignment>> = emptyMap(),
     )
 
+    private data class AudioContentData(
+        val events: List<AudioEvent> = emptyList(),
+        val priorityEvents: List<AudioPriorityEvent> = emptyList(),
+        val markers: List<AudioMarker> = emptyList(),
+    )
+
+    private data class AuxiliaryData(
+        val times: List<AuxiliaryTime> = emptyList(),
+        val enabled: Set<AuxiliaryTimeName> = emptySet(),
+    )
+
     private data class ContentData(
         val inspirations: List<InspirationItem> = emptyList(),
         val assets: List<MediaAsset> = emptyList(),
         val mediaSlides: List<MediaSlide> = emptyList(),
         val audioEvents: List<AudioEvent> = emptyList(),
         val audioPriorityEvents: List<AudioPriorityEvent> = emptyList(),
+        val audioMarkers: List<AudioMarker> = emptyList(),
+        val existingFilePaths: Set<String> = emptySet(),
     )
 
     private data class DisplayData(
@@ -346,6 +512,12 @@ class DisplayViewModel(
         val mediaSlides: List<MediaSlide> = emptyList(),
         val audioEvents: List<AudioEvent> = emptyList(),
         val audioPriorityEvents: List<AudioPriorityEvent> = emptyList(),
+        val audioMarkers: List<AudioMarker> = emptyList(),
+        val existingFilePaths: Set<String> = emptySet(),
+        val auxiliaryTimes: List<AuxiliaryTime> = emptyList(),
+        val auxiliaryEnabled: Set<AuxiliaryTimeName> = emptySet(),
+        val fridayConfig: FridayConfig = FridayConfig(),
+        val lowPowerConfig: LowPowerConfig = LowPowerConfig(),
     )
 }
 

@@ -48,24 +48,28 @@ class MainActivity : ComponentActivity() {
                 val setupPin by container.setupPinManager.pin.collectAsStateWithLifecycle()
                 val frame by displayViewModel.frame.collectAsStateWithLifecycle()
                 val background by displayViewModel.background.collectAsStateWithLifecycle()
+                val themeId by displayViewModel.themeId.collectAsStateWithLifecycle()
                 val mediaController = container.mediaController
                 val audioCue = frame.audioCue
+                val media = frame.media
+                val showVideo = !frame.lowPower.active &&
+                    frame.currentSlide == com.alhikmah.smms.domain.model.SlideType.MEDIA &&
+                    media != null && !media.youtube && audioCue == null
                 LaunchedEffect(audioCue?.key) {
                     if (audioCue == null) mediaController.stopAudio() else mediaController.playAudio(audioCue)
                 }
-                LaunchedEffect(frame.currentSlide, frame.media?.source, audioCue?.key) {
-                    val media = frame.media
-                    val showVideo = frame.currentSlide == com.alhikmah.smms.domain.model.SlideType.MEDIA &&
-                        media != null && !media.youtube && audioCue == null
-                    if (showVideo) mediaController.playVideo(media) else mediaController.stopVideo()
+                LaunchedEffect(showVideo, media?.source) {
+                    if (showVideo && media != null) mediaController.playVideo(media) else mediaController.stopVideo()
                 }
                 DisplayScreen(
                     frame = frame,
                     network = network,
+                    clockStateFlow = displayViewModel.clockState,
                     background = background,
+                    themeId = themeId,
                     setupPin = setupPin,
                     overlayVisible = overlayVisible,
-                    videoPlayer = mediaController.videoPlayer,
+                    videoPlayer = if (showVideo) mediaController.getOrCreateVideoPlayer() else null,
                     audioActive = audioCue != null,
                 )
             }

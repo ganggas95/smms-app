@@ -5,8 +5,10 @@ import com.alhikmah.smms.data.db.AppDatabase
 import com.alhikmah.smms.data.db.DatabaseGate
 import com.alhikmah.smms.data.db.entity.AppSettingEntity
 import com.alhikmah.smms.data.db.entity.AudioEventEntity
+import com.alhikmah.smms.data.db.entity.AudioMarkerEntity
 import com.alhikmah.smms.data.db.entity.AudioPriorityEventEntity
 import com.alhikmah.smms.data.db.entity.DisplayConfigEntity
+import com.alhikmah.smms.data.db.entity.FridayConfigEntity
 import com.alhikmah.smms.data.repository.AuditWriter
 import com.alhikmah.smms.data.repository.dbOutcome
 import com.alhikmah.smms.domain.DomainError
@@ -14,6 +16,8 @@ import com.alhikmah.smms.domain.Outcome
 import com.alhikmah.smms.domain.backup.BackupInfo
 import com.alhikmah.smms.domain.backup.BackupService
 import com.alhikmah.smms.domain.backup.RestoreResult
+import com.alhikmah.smms.domain.model.AudioMarkerSlot
+import com.alhikmah.smms.domain.model.FridayConfig
 import com.alhikmah.smms.domain.model.SlideType
 import com.alhikmah.smms.domain.settings.AppSettingKeys
 import com.alhikmah.smms.platform.AppClock
@@ -65,6 +69,7 @@ class BackupServiceImpl(
 ) : BackupService {
     private val backupDir = File(filesDir, "backups")
     private val displayDir = File(filesDir, "display")
+    private val logoDir = File(filesDir, "logo")
     private val mediaDir = File(filesDir, "media")
     private val mutex = Mutex()
     private val json = Json { prettyPrint = true; encodeDefaults = true }
@@ -126,6 +131,7 @@ class BackupServiceImpl(
             }
             val filesRestored = restoreFiles(
                 extracted.displayFiles,
+                extracted.logoFiles,
                 extracted.mediaFiles,
                 extracted.databaseFile.parentFile ?: staging,
             )
@@ -251,6 +257,11 @@ class BackupServiceImpl(
                 ?.filter { it.length() <= MAX_FILE_BYTES }
                 ?.forEach { file -> put("files/display/${file.name}", file.readBytes()) }
         }
+        if (logoDir.isDirectory) {
+            logoDir.listFiles { file -> file.isFile }
+                ?.filter { it.length() <= MAX_FILE_BYTES }
+                ?.forEach { file -> put("files/logo/${file.name}", file.readBytes()) }
+        }
         if (mediaDir.isDirectory) {
             mediaDir.walkTopDown()
                 .filter { it.isFile && it.length() <= MAX_FILE_BYTES }
@@ -325,6 +336,7 @@ class BackupServiceImpl(
         val manifest: BackupManifest,
         val databaseFile: File,
         val displayFiles: List<File>,
+        val logoFiles: List<File>,
         val mediaFiles: List<File>,
     )
 
@@ -351,6 +363,7 @@ class BackupServiceImpl(
                     }
                     if (entry.name.endsWith(".db") || entry.name == "manifest.json" ||
                         entry.name.startsWith("files/display/") ||
+                        entry.name.startsWith("files/logo/") ||
                         entry.name.startsWith("files/media/")
                     ) {
                         destination.parentFile?.mkdirs()
@@ -390,10 +403,13 @@ class BackupServiceImpl(
         val displayFiles = File(root, "files/display").listFiles { file -> file.isFile }
             ?.toList()
             .orEmpty()
+        val logoFiles = File(root, "files/logo").listFiles { file -> file.isFile }
+            ?.toList()
+            .orEmpty()
         val mediaFiles = File(root, "files/media").walkTopDown()
             .filter { it.isFile }
             .toList()
-        (displayFiles + mediaFiles).forEach { file ->
+        (displayFiles + logoFiles + mediaFiles).forEach { file ->
             val relative = file.relativeTo(File(root, "files")).invariantSeparatorsPath
             val expected = checksums["files/$relative"]
                 ?: throw DomainError.Validation("file", "Checksum file tidak ditemukan.")
@@ -402,7 +418,7 @@ class BackupServiceImpl(
                 throw DomainError.Validation("file", "Checksum file ${file.name} tidak cocok.")
             }
         }
-        return ExtractedBackup(manifest, databaseFile, displayFiles, mediaFiles)
+        return ExtractedBackup(manifest, databaseFile, displayFiles, logoFiles, mediaFiles)
     }
 
     private fun validateDatabase(file: File) {
@@ -484,6 +500,25 @@ class BackupServiceImpl(
                 },
             )
         }
+        if (database.audioMarkerDao().getAll().isEmpty()) {
+            database.audioMarkerDao().upsertAll(
+                AudioMarkerSlot.entries.map { slot ->
+                    AudioMarkerEntity(
+                        markerSlot = slot.id,
+                        enabled = false,
+                        updatedAt = clock.nowMillis(),
+                    )
+                },
+            )
+        }
+        if (database.fridayDao().getConfig() == null) {
+            database.fridayDao().upsertConfig(
+                FridayConfigEntity(
+                    id = FridayConfig.DEFAULT_ID,
+                    updatedAt = clock.nowMillis(),
+                ),
+            )
+        }
         if (database.audioPriorityEventDao().getAll().isEmpty()) {
             database.audioPriorityEventDao().upsertAll(
                 com.alhikmah.smms.domain.model.PrayerName.entries.map { prayer ->
@@ -501,12 +536,14 @@ class BackupServiceImpl(
 
     private fun restoreFiles(
         displayFiles: List<File>,
+        logoFiles: List<File>,
         mediaFiles: List<File>,
         stagingRoot: File,
     ): Int {
         replaceDirectory(displayDir, File(stagingRoot, "files/display"))
+        replaceDirectory(logoDir, File(stagingRoot, "files/logo"))
         replaceDirectory(mediaDir, File(stagingRoot, "files/media"))
-        return displayFiles.size + mediaFiles.size
+        return displayFiles.size + logoFiles.size + mediaFiles.size
     }
 
     private fun replaceDirectory(target: File, stagedRoot: File) {

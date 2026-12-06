@@ -194,6 +194,7 @@ export interface SystemStatus {
   lastBackupAt: number | null;
   lastSyncAt: number | null;
   clockWarning: boolean;
+  homeLauncher: boolean;
 }
 
 export interface NetworkInfo {
@@ -232,6 +233,17 @@ export interface DisplayBackground {
   dimPercent: number;
   imageVersion: number | null;
   imageUrl: string | null;
+}
+
+export interface DisplayTheme {
+  themeId: string;
+}
+
+export interface LowPowerConfig {
+  enabled: boolean;
+  startTime: string;
+  durationMinutes: number;
+  dimPercent: number;
 }
 
 export interface BackupInfo {
@@ -282,6 +294,7 @@ export interface Inspiration {
   isActive: boolean;
   createdAt: number;
   updatedAt: number;
+  fridayOnly: boolean;
 }
 
 export interface InspirationList {
@@ -321,6 +334,43 @@ export interface AudioPriorityEvent extends AudioEvent {}
 
 export interface AudioPriorityEvents {
   events: AudioPriorityEvent[];
+}
+
+export interface AudioMarker {
+  slot: string;
+  assetId: string | null;
+  enabled: boolean;
+}
+
+export interface AudioMarkers {
+  markers: AudioMarker[];
+}
+
+export interface AuxiliaryTime {
+  id: string;
+  date: string;
+  timeName: string;
+  time: string;
+  source: string;
+  updatedAt: number;
+}
+
+export interface AuxiliaryTimeList {
+  items: AuxiliaryTime[];
+}
+
+export interface AuxiliaryVisibility {
+  enabled: string[];
+}
+
+export interface FridayConfig {
+  enabled: boolean;
+  audioEnabled: boolean;
+  audioAssetId: string | null;
+  audioLeadMinutes: number;
+  audioLoop: boolean;
+  khutbahMinutes: number;
+  shalatMinutes: number;
 }
 
 export interface MediaSlide {

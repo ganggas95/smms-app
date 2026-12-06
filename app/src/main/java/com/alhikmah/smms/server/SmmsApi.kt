@@ -33,6 +33,7 @@ class SmmsApi(
     val networkIp: () -> String?,
     val networkPort: () -> Int,
     val networkConnected: () -> Boolean,
+    val homeLauncher: () -> Boolean,
     val qrPng: (String) -> ByteArray?,
     val auth: AuthService,
     val setupPin: SetupPinManager,

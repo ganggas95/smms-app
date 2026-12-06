@@ -3,12 +3,14 @@ package com.alhikmah.smms.sync
 import androidx.room.withTransaction
 import com.alhikmah.smms.data.db.AppDatabase
 import com.alhikmah.smms.data.db.DbFormats
+import com.alhikmah.smms.data.db.entity.AuxiliaryTimeEntity
 import com.alhikmah.smms.data.db.entity.PrayerScheduleEntity
 import com.alhikmah.smms.data.db.entity.SyncCandidateEntity
 import com.alhikmah.smms.data.db.entity.SyncMetadataEntity
 import com.alhikmah.smms.data.db.entity.SyncMonthCacheEntity
 import com.alhikmah.smms.domain.DomainError
 import com.alhikmah.smms.domain.Outcome
+import com.alhikmah.smms.domain.model.AuxiliaryTimeName
 import com.alhikmah.smms.domain.model.PrayerName
 import com.alhikmah.smms.domain.repository.AuditRepository
 import com.alhikmah.smms.domain.repository.MosqueRepository
@@ -48,6 +50,7 @@ class EquranSyncService(
 ) : SyncService {
     private val syncDao = database.syncDao()
     private val prayerDao = database.prayerScheduleDao()
+    private val auxiliaryDao = database.auxiliaryTimeDao()
     private val mutex = Mutex()
 
     private var provinceCache: CacheEntry<List<String>>? = null
@@ -422,8 +425,13 @@ class EquranSyncService(
         }
 
         val conflicts = found.count { candidate ->
-            val existing = prayerDao.find(candidate.prayerDate, candidate.prayerName)
-            existing != null && existing.source != "SYNC"
+            if (AuxiliaryTimeName.fromId(candidate.prayerName) != null) {
+                val existing = auxiliaryDao.find(candidate.prayerDate, candidate.prayerName)
+                existing != null && existing.source != "SYNC"
+            } else {
+                val existing = prayerDao.find(candidate.prayerDate, candidate.prayerName)
+                existing != null && existing.source != "SYNC"
+            }
         }
         if (conflicts > 0 && !confirmConflicts) {
             return Outcome.Failure(
@@ -438,6 +446,38 @@ class EquranSyncService(
         var remaining = 0
         database.withTransaction {
             for (candidate in found) {
+                val auxiliary = AuxiliaryTimeName.fromId(candidate.prayerName)
+                if (auxiliary != null) {
+                    val existing = auxiliaryDao.find(candidate.prayerDate, auxiliary.id)
+                    val entity = AuxiliaryTimeEntity(
+                        id = existing?.id ?: UUID.randomUUID().toString(),
+                        prayerDate = candidate.prayerDate,
+                        timeName = auxiliary.id,
+                        prayerTime = candidate.newTime,
+                        source = "SYNC",
+                        createdAt = existing?.createdAt ?: now,
+                        updatedAt = now,
+                        updatedBy = provider.id,
+                    )
+                    auxiliaryDao.upsert(entity)
+                    syncDao.updateCandidateStatus(candidate.id, "APPROVED", now)
+                    audit.record(
+                        adminId = adminId,
+                        action = "SYNC_APPLY",
+                        entityType = "auxiliary_time",
+                        entityId = entity.id,
+                        summary = mapOf(
+                            "date" to candidate.prayerDate,
+                            "name" to auxiliary.id,
+                            "oldTime" to existing?.prayerTime,
+                            "newTime" to candidate.newTime,
+                            "oldSource" to existing?.source,
+                        ),
+                        ip = ip,
+                    )
+                    applied++
+                    continue
+                }
                 val existing = prayerDao.find(candidate.prayerDate, candidate.prayerName)
                 val entity = PrayerScheduleEntity(
                     id = existing?.id ?: UUID.randomUUID().toString(),
@@ -571,6 +611,8 @@ class EquranSyncService(
         val maxDate = months.flatMap { it.days }.maxOf { it.date }
         val existing = prayerDao.getBetween(minDate.toString(), maxDate.toString())
             .associateBy { it.prayerDate to it.prayerName }
+        val existingAuxiliary = auxiliaryDao.getBetween(minDate.toString(), maxDate.toString())
+            .associateBy { it.prayerDate to it.timeName }
         val candidates = mutableListOf<SyncCandidateEntity>()
         for (month in months) {
             for (day in month.days) {
@@ -582,6 +624,22 @@ class EquranSyncService(
                         id = UUID.randomUUID().toString(),
                         prayerDate = day.date.toString(),
                         prayerName = prayer.id,
+                        oldTime = existingRow?.prayerTime,
+                        oldSource = existingRow?.source,
+                        newTime = newTime,
+                        provider = provider.id,
+                        status = "PENDING",
+                        fetchedAt = fetchedAt,
+                    )
+                }
+                for ((name, time) in day.auxiliaryTimes) {
+                    val newTime = DbFormats.formatTime(time)
+                    val existingRow = existingAuxiliary[day.date.toString() to name.id]
+                    if (existingRow?.prayerTime == newTime) continue
+                    candidates += SyncCandidateEntity(
+                        id = UUID.randomUUID().toString(),
+                        prayerDate = day.date.toString(),
+                        prayerName = name.id,
                         oldTime = existingRow?.prayerTime,
                         oldSource = existingRow?.source,
                         newTime = newTime,
@@ -653,7 +711,9 @@ class EquranSyncService(
     }
 
     private fun SyncCandidateEntity.toDomainOrNull(): SyncCandidate? {
-        val prayer = PrayerName.fromId(prayerName) ?: return null
+        val prayer = PrayerName.fromId(prayerName)
+        val auxiliary = AuxiliaryTimeName.fromId(prayerName)
+        if (prayer == null && auxiliary == null) return null
         val date = runCatching { DbFormats.parseDate(prayerDate) }.getOrNull() ?: return null
         val newTime = runCatching { DbFormats.parseTime(newTime) }.getOrNull() ?: return null
         val old = oldTime?.let { runCatching { DbFormats.parseTime(it) }.getOrNull() }
@@ -666,6 +726,7 @@ class EquranSyncService(
             id = id,
             date = date,
             prayer = prayer,
+            auxiliaryTime = auxiliary,
             oldTime = old,
             newTime = newTime,
             oldSource = oldSource,

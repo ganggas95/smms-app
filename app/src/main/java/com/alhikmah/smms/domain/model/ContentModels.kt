@@ -22,6 +22,7 @@ data class InspirationItem(
     val isActive: Boolean = true,
     val createdAt: Long = 0L,
     val updatedAt: Long = 0L,
+    val fridayOnly: Boolean = false,
 )
 
 enum class MediaKind(val id: String) {
@@ -40,6 +41,8 @@ enum class MediaCategory(val id: String, val label: String) {
     TILAWAH("TILAWAH", "Tilawah"),
     TARHIM("TARHIM", "Tarhim"),
     SHOLAWAT("SHOLAWAT", "Sholawat"),
+    ADZAN("ADZAN", "Azan"),
+    IQAMAH("IQAMAH", "Iqamah"),
     ;
 
     companion object {
@@ -100,6 +103,44 @@ data class AudioPriorityEvent(
     val assetId: String? = null,
     val leadMinutes: Int = 15,
     val loop: Boolean = false,
+    val enabled: Boolean = false,
+    val updatedAt: Long = 0L,
+)
+
+enum class AudioMarkerKind(val id: String) {
+    AZAN("AZAN"),
+    IQAMAH("IQAMAH"),
+}
+
+/**
+ * One slot per prayer for the azan marker, plus one shared slot for iqamah. Markers fire once at
+ * the exact instant and are independent of the pre-prayer audio events.
+ */
+enum class AudioMarkerSlot(
+    val id: String,
+    val label: String,
+    val kind: AudioMarkerKind,
+    val prayer: PrayerName? = null,
+) {
+    AZAN_SUBUH("AZAN_SUBUH", "Azan Subuh", AudioMarkerKind.AZAN, PrayerName.SUBUH),
+    AZAN_ZUHUR("AZAN_ZUHUR", "Azan Zuhur", AudioMarkerKind.AZAN, PrayerName.ZUHUR),
+    AZAN_ASAR("AZAN_ASAR", "Azan Asar", AudioMarkerKind.AZAN, PrayerName.ASAR),
+    AZAN_MAGRIB("AZAN_MAGRIB", "Azan Magrib", AudioMarkerKind.AZAN, PrayerName.MAGRIB),
+    AZAN_ISYA("AZAN_ISYA", "Azan Isya", AudioMarkerKind.AZAN, PrayerName.ISYA),
+    IQAMAH("IQAMAH", "Iqamah (semua shalat)", AudioMarkerKind.IQAMAH),
+    ;
+
+    companion object {
+        fun fromId(value: String?): AudioMarkerSlot? =
+            entries.firstOrNull { it.id.equals(value.orEmpty().trim(), ignoreCase = true) }
+
+        val azanSlots: List<AudioMarkerSlot> = entries.filter { it.kind == AudioMarkerKind.AZAN }
+    }
+}
+
+data class AudioMarker(
+    val slot: AudioMarkerSlot,
+    val assetId: String? = null,
     val enabled: Boolean = false,
     val updatedAt: Long = 0L,
 )

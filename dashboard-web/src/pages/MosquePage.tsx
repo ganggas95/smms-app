@@ -1,5 +1,5 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { apiGet, apiPatch, errorMessage } from "../lib/api";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { apiDelete, apiGet, apiPatch, apiUploadForm, errorMessage } from "../lib/api";
 import { useAsyncData, useNotice } from "../lib/hooks";
 import type { Mosque } from "../lib/types";
 import { Button, Card, ErrorState, Field, FormActions, Loading, Notice, PageHeader } from "../components/ui";
@@ -10,7 +10,7 @@ const TIMEZONES = [
   { value: "Asia/Jayapura", label: "WIT · Asia/Jayapura" },
 ];
 
-type MosqueForm = Omit<Mosque, "id" | "createdAt" | "updatedAt">;
+type MosqueForm = Omit<Mosque, "id" | "createdAt" | "updatedAt" | "logoPath">;
 
 const EMPTY: MosqueForm = {
   name: "",
@@ -22,7 +22,6 @@ const EMPTY: MosqueForm = {
   latitude: null,
   longitude: null,
   timezone: "Asia/Makassar",
-  logoPath: "",
   contact: "",
   hijriOffsetDays: 0,
 };
@@ -32,6 +31,9 @@ export function MosquePage() {
   const { data, error, loading, reload } = useAsyncData<Mosque>(() => apiGet("/mosque/profile"), []);
   const [form, setForm] = useState<MosqueForm>(EMPTY);
   const [busy, setBusy] = useState(false);
+  const [logoFile, setLogoFile] = useState<File | null>(null);
+  const [logoBusy, setLogoBusy] = useState<"upload" | "delete" | null>(null);
+  const logoInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (data) {
@@ -45,7 +47,6 @@ export function MosquePage() {
         latitude: data.latitude,
         longitude: data.longitude,
         timezone: data.timezone,
-        logoPath: data.logoPath ?? "",
         contact: data.contact ?? "",
         hijriOffsetDays: data.hijriOffsetDays,
       });
@@ -54,6 +55,46 @@ export function MosquePage() {
 
   function update<K extends keyof MosqueForm>(key: K, value: MosqueForm[K]) {
     setForm((current) => ({ ...current, [key]: value }));
+  }
+
+  async function uploadLogo() {
+    if (!logoFile) {
+      show("error", "Pilih file logo terlebih dahulu.");
+      return;
+    }
+    if (logoFile.size > 2 * 1024 * 1024) {
+      show("error", "Ukuran logo maksimal 2 MB.");
+      return;
+    }
+    setLogoBusy("upload");
+    try {
+      const body = new FormData();
+      body.append("file", logoFile, logoFile.name);
+      await apiUploadForm<Mosque>("/mosque/logo", body);
+      setLogoFile(null);
+      if (logoInputRef.current) logoInputRef.current.value = "";
+      show("success", "Logo masjid berhasil diunggah.");
+      reload();
+    } catch (cause) {
+      show("error", errorMessage(cause));
+    } finally {
+      setLogoBusy(null);
+    }
+  }
+
+  async function deleteLogo() {
+    if (!data?.logoPath) return;
+    if (!window.confirm("Hapus logo masjid?")) return;
+    setLogoBusy("delete");
+    try {
+      await apiDelete("/mosque/logo");
+      show("success", "Logo masjid dihapus.");
+      reload();
+    } catch (cause) {
+      show("error", errorMessage(cause));
+    } finally {
+      setLogoBusy(null);
+    }
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -72,7 +113,6 @@ export function MosquePage() {
         district: blankToNull(form.district),
         regency: blankToNull(form.regency),
         province: blankToNull(form.province),
-        logoPath: blankToNull(form.logoPath),
         contact: blankToNull(form.contact),
       });
       show("success", "Profil masjid berhasil disimpan.");
@@ -91,7 +131,7 @@ export function MosquePage() {
     <div className="page-stack">
       <PageHeader
         title="Data Masjid"
-        description="Identitas, lokasi, dan zona waktu yang dipakai TV serta sinkronisasi."
+        description="Identitas, logo, lokasi, dan zona waktu yang dipakai TV serta sinkronisasi."
       />
       <Notice notice={notice} onClose={clear} />
       <form onSubmit={submit} className="page-stack">
@@ -160,14 +200,41 @@ export function MosquePage() {
             />
           </Field>
           <p className="muted small">
-            Path logo belum diunggah lewat dashboard. Untuk saat ini kolom logo disimpan sebagai metadata.
+            Logo dikelola sebagai file gambar dan tampil di kiri nama serta alamat masjid pada layar TV.
           </p>
         </Card>
 
-        <Card title="Logo" description="Opsional. Path aset lokal bila tersedia.">
-          <Field label="Path logo">
-            <input className="input" value={form.logoPath ?? ""} onChange={(event) => update("logoPath", event.target.value)} placeholder="logo/masjid.png" />
-          </Field>
+        <Card title="Logo masjid" description="PNG transparan disarankan. Maksimal 2 MB; logo ditampilkan di header layar TV.">
+          <div className="logo-editor">
+            {data.logoPath ? (
+              <div className="logo-preview">
+                <img src={`/api/v1/mosque/logo?v=${data.updatedAt}`} alt="Logo masjid" />
+              </div>
+            ) : (
+              <div className="logo-preview empty">Belum ada logo</div>
+            )}
+            <div className="stack">
+              <Field label="Unggah file logo" hint="PNG, JPG, atau WebP. File akan diperkecil dan disimpan sebagai PNG.">
+                <input
+                  ref={logoInputRef}
+                  className="input file-input"
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={(event) => setLogoFile(event.target.files?.[0] ?? null)}
+                />
+              </Field>
+              <div className="form-actions">
+                <Button onClick={() => void uploadLogo()} disabled={!logoFile || logoBusy !== null}>
+                  {logoBusy === "upload" ? "Mengunggah..." : "Unggah logo"}
+                </Button>
+                {data.logoPath ? (
+                  <Button variant="danger" onClick={() => void deleteLogo()} disabled={logoBusy !== null}>
+                    {logoBusy === "delete" ? "Menghapus..." : "Hapus logo"}
+                  </Button>
+                ) : null}
+              </div>
+            </div>
+          </div>
         </Card>
 
         <FormActions>
