@@ -7,7 +7,7 @@ yang disajikan langsung dari APK. Fungsi inti tetap berjalan tanpa internet.
 **Status saat ini:** Phase 0–6 selesai, ditambah SMMS 1.1.0 (audio penanda azan/iqamah,
 waktu tambahan Imsak/Terbit/Dhuha, mode Jumat tanpa iqamah, running text khusus Jumat) dan
 SMMS 1.2.x (mode hemat daya malam dengan slide sederhana + peredupan visual, sync
-EQuran untuk Imsak/Terbit/Dhuha, satu audio prioritas global, audio prioritas Jumat/tarhim,
+EQuran untuk Imsak/Terbit/Dhuha, satu audio prioritas global, audio utama Jumat + audio prioritas Jumat/tarhim,
 dan logo masjid yang diunggah dari dashboard lalu tampil di header TV, plus mode SMMS sebagai
 Home app agar layar/server otomatis kembali setelah reboot/listrik menyala).
 Fondasi lain tetap: data core, server/auth, sync EQuran.id, TV display, dashboard web,
@@ -18,7 +18,7 @@ dan background TV. Release APK sudah ditandatangani dan siap diuji di Google TV.
 [docs/SMMS_DEVELOPMENT_PLAN.md](docs/SMMS_DEVELOPMENT_PLAN.md).
 
 TV menampilkan jadwal harian, countdown, Hijriah, petugas, dua jadwal Jumat berikutnya, pengumuman,
-running text (termasuk konten khusus Jumat), rotasi slide, priority azan/iqamah, audio sebelum
+running text 3 konten acak/hari (termasuk konten khusus Jumat), rotasi slide, priority azan/iqamah, audio sebelum
 shalat, penanda azan per shalat + penanda iqamah, waktu tambahan opsional, video/live takeover,
 mode hemat daya malam, dan overlay QR/status dari remote. Dashboard takmir berjalan dari TV yang sama untuk mengelola jadwal,
 petugas, pengumuman, tampilan, konten, audio, media, Jumat, dan sinkronisasi.
@@ -82,7 +82,7 @@ pnpm run typecheck
 Untuk uji perangkat, gunakan **release APK** yang sudah ditandatangani:
 
 ```bash
-adb install -r dist/smms-1.2.5-google-tv.apk
+adb install -r dist/smms-1.2.8-google-tv.apk
 # atau hasil build: app/build/outputs/apk/release/app-release.apk
 ```
 
@@ -93,6 +93,9 @@ adb install -r dist/smms-1.2.5-google-tv.apk
    pertama kali dijalankan.
 4. Buka URL dashboard dari HP/laptop di LAN yang sama, lalu isi PIN TV, username, dan password
    pada halaman setup. Setelah itu login dengan akun yang baru dibuat.
+5. Opsional: allow **Display over other apps** untuk SMMS di Settings TV agar fallback
+   auto-start setelah reboot lebih mungkin berhasil (lihat
+   [docs/AUTO_START.md](docs/AUTO_START.md) §3).
 
 Checklist lengkap Google TV, skenario uji, soak test, dan rollback ada di
 [docs/PRE_PRODUCTION.md](docs/PRE_PRODUCTION.md).
@@ -173,9 +176,9 @@ pnpm --dir dashboard-web run build
 ```
 
 Test plan lengkap dan traceability ke ID QA ada di [docs/TEST_PLAN.md](docs/TEST_PLAN.md).
-Saat ini: **186 unit test JVM** (termasuk auth/CSRF/CRUD/sync/display/tema/background/backup/CSV,
-penanda audio, waktu tambahan, alur Jumat, low power, logo masjid) lulus; **35 instrumented test**
-terkompilasi (33 lulus pada sesi sebelumnya; 2 test logo/auto-start baru); lint **0 error**; build
+Saat ini: **190 unit test JVM** (termasuk auth/CSRF/CRUD/sync/display/tema/background/backup/CSV,
+penanda audio, waktu tambahan, alur Jumat, low power, logo masjid) lulus; **36 instrumented test**
+terkompilasi (suite sesi sebelumnya + 1 test manifest overlay baru); lint **0 error**; build
 debug/release berhasil. Dashboard: `pnpm --dir dashboard-web run typecheck` dan
 `pnpm --dir dashboard-web run build`.
 

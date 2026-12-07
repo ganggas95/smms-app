@@ -63,7 +63,68 @@ adb shell cmd package set-home-activity --user 0 com.google.android.tvlauncher/.
 Nama paket launcher bawaan dapat berbeda per perangkat. Ambil nama yang benar dari hasil
 `query-activities` sebelum mengubahnya.
 
-## 3. Verifikasi
+## 3. Izin "Display over other apps" (bantu fallback boot)
+
+Sejak Android 10, peluncuran Activity dari background (termasuk dari receiver `BOOT_COMPLETED`)
+dibatasi oleh *background activity start* (BAL). Android memberi pengecualian bila aplikasi
+memiliki izin **Display over other apps** (`SYSTEM_ALERT_WINDOW`) yang diberikan pengguna; lihat
+[Activity security](https://developer.android.com/guide/components/activities/secure-bal).
+SMMS 1.2.8 mendeklarasikan izin itu sehingga muncul di daftar special app access dan bisa
+di-allow.
+
+Izin ini **tidak** membuat SMMS menjadi jendela mengambang. SMMS tidak membuat overlay window;
+grant hanya dipakai sebagai pengecualian BAL, dan tetap bukan jaminan auto-start di semua merek.
+
+### 3.1 Lewat pengaturan TV
+
+1. Pasang SMMS 1.2.8+ lalu buka sekali; paket harus keluar dari status *stopped*.
+2. Buka **Settings → Apps → Special app access → Display over other apps**. Nama menu berbeda
+   per merek, misalnya *Akses aplikasi khusus*, *Special app access*, atau *Draw over other apps*.
+3. Pilih **SMMS**, lalu aktifkan **Allow display over other apps**.
+4. Reboot TV dan lanjut ke verifikasi di §4.
+
+Jika SMMS belum muncul di daftar, tutup-buka Settings TV atau reboot; daftar app bisa di-cache.
+
+### 3.2 Lewat ADB
+
+Buka halaman yang tepat untuk paket SMMS:
+
+```bash
+adb shell am start -a android.settings.action.MANAGE_OVERLAY_PERMISSION \
+  -d package:com.alhikmah.smms
+```
+
+Cek status grant:
+
+```bash
+adb shell appops get com.alhikmah.smms SYSTEM_ALERT_WINDOW
+# contoh keluaran: SYSTEM_ALERT_WINDOW: allow
+```
+
+Jika halaman Settings tidak tersedia di TV, grant bisa dilakukan lewat ADB untuk operasional:
+
+```bash
+adb shell appops set com.alhikmah.smms SYSTEM_ALERT_WINDOW allow
+```
+
+Batalkan grant:
+
+```bash
+adb shell appops set com.alhikmah.smms SYSTEM_ALERT_WINDOW default
+```
+
+Untuk build debug, ganti nama paket menjadi `com.alhikmah.smms.debug`.
+
+### 3.3 Batasan
+
+- Grant Display over other apps hanya membuka pengecualian BAL. Aplikasi tidak menggambar
+  overlay, jadi tidak ada tampilan mengambang di atas aplikasi lain.
+- Pada Android 15+, memulai *foreground service* langsung dari `BOOT_COMPLETED` juga
+  mensyaratkan overlay window yang terlihat; SMMS tidak membuatnya. Jalur utama tetap SMMS
+  sebagai Home app (§2), dan receiver boot tetap best-effort.
+- Hasil bisa berbeda per OEM/firmware TV.
+
+## 4. Verifikasi
 
 ```bash
 adb reboot
@@ -82,7 +143,7 @@ Yang harus terlihat:
 
 Uji juga dengan memutus listrik TV, menyalakan kembali, dan mengulangi pemeriksaan.
 
-## 4. Jika TV menolak launcher pihak ketiga
+## 5. Jika TV menolak launcher pihak ketiga
 
 Beberapa Google TV tidak mengizinkan penggantian Home app. Gunakan salah satu fallback:
 
@@ -96,7 +157,7 @@ Beberapa Google TV tidak mengizinkan penggantian Home app. Gunakan salah satu fa
 Jika tidak ada satu pun yang tersedia, auto-start universal memang tidak dapat dijamin oleh
 aplikasi biasa.
 
-## 5. Batasan dan catatan
+## 6. Batasan dan catatan
 
 - Aplikasi yang belum pernah dibuka setelah instalasi berada di status *stopped*; broadcast boot
   tidak diterima sampai SMMS dibuka manual sekali.

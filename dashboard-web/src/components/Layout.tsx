@@ -67,8 +67,42 @@ export function Layout({
     setMenuOpen(false);
   }, [path]);
 
+  useEffect(() => {
+    if (!menuOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMenuOpen(false);
+    };
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [menuOpen]);
+
+  useEffect(() => {
+    const desktop = window.matchMedia("(min-width: 1041px)");
+    const closeOnDesktop = () => {
+      if (desktop.matches) setMenuOpen(false);
+    };
+    desktop.addEventListener("change", closeOnDesktop);
+    return () => desktop.removeEventListener("change", closeOnDesktop);
+  }, []);
+
   return (
     <div className="app-shell">
+      <button
+        type="button"
+        className="menu-button"
+        onClick={() => setMenuOpen((value) => !value)}
+        aria-label={menuOpen ? "Tutup menu" : "Buka menu"}
+        aria-expanded={menuOpen}
+        aria-controls="app-sidebar"
+        title={menuOpen ? "Tutup menu" : "Buka menu"}
+      >
+        {menuOpen ? <CloseIcon /> : <MenuIcon />}
+      </button>
       {menuOpen ? (
         <div
           className="sidebar-backdrop"
@@ -76,7 +110,7 @@ export function Layout({
           aria-hidden="true"
         />
       ) : null}
-      <aside className={`sidebar ${menuOpen ? "open" : ""}`.trim()}>
+      <aside id="app-sidebar" className={`sidebar ${menuOpen ? "open" : ""}`.trim()}>
         <Link className="sidebar-brand" to="/">
           <span className="brand-mark">SMMS</span>
           <span className="brand-subtitle">Panel Takmir</span>
@@ -113,16 +147,7 @@ export function Layout({
 
       <div className="main-column">
         <header className="topbar">
-          <button
-            type="button"
-            className="menu-button"
-            onClick={() => setMenuOpen((value) => !value)}
-            aria-label="Buka menu"
-            aria-expanded={menuOpen}
-          >
-            ☰
-          </button>
-          <div>
+          <div className="topbar-title">
             <span className="topbar-kicker">SMMS V1.1</span>
             <strong>{TITLES[path] ?? "Panel"}</strong>
           </div>
@@ -138,6 +163,22 @@ export function Layout({
         </footer>
       </div>
     </div>
+  );
+}
+
+function MenuIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+      <path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function CloseIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+      <path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+    </svg>
   );
 }
 

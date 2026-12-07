@@ -19,7 +19,7 @@
 Urutan prioritas audio:
 
 ```text
-Penanda iqamah > Penanda azan > Audio prioritas Jumat > Audio prioritas global > Audio sebelum shalat
+Penanda iqamah > Penanda azan > Audio prioritas Jumat (tarhim) > Audio utama Jumat > Audio prioritas global > Audio utama
 ```
 
 ## 2. Waktu tambahan: Imsak, Terbit, Dhuha
@@ -50,9 +50,13 @@ Hari Jumat memakai jadwal **Zuhur** sebagai waktu azan Jumat.
 - **Tanpa iqamah** untuk Zuhur Jumat.
 - Alur prioritas: `PRE_AZAN` → `AZAN_TIME` → `KHUTBAH JUMAT` → `SHALAT JUMAT` → `RECOVERY`.
 - Durasi khutbah dan shalat dapat diatur (default 20 dan 15 menit).
-- **Audio prioritas Jumat** opsional: satu file (umumnya tarhim), mulai X menit sebelum azan,
-  berhenti tepat saat azan. Dikonfigurasi di tab **Pengaturan Jumat** pada halaman `/friday`;
-  audio ini menggantikan audio utama dan audio prioritas global pada Zuhur Jumat.
+- **Audio utama Jumat** opsional: satu file (mis. Qur'an/tilawah), mulai X menit sebelum azan.
+  Audio ini diputar lebih awal dan berhenti saat window audio prioritas dimulai.
+- **Audio prioritas Jumat (tarhim)** opsional: satu file, mulai Y menit sebelum azan, menggantikan
+  audio utama, dan berhenti tepat saat azan. Jika keduanya aktif, X harus lebih besar dari Y.
+- Keduanya dikonfigurasi di tab **Pengaturan Jumat** pada halaman `/friday`. Audio utama disimpan
+  di `app_settings` (`friday.main_audio.*`); audio prioritas tetap di `friday_config.audio*`.
+  Jika salah satu audio Jumat aktif, audio global Zuhur ditekan agar tidak bentrok.
 - Master switch Jumat default aktif; dapat dimatikan untuk kembali ke perilaku iqamah biasa.
 
 ## 4. Running text khusus Jumat
@@ -60,7 +64,11 @@ Hari Jumat memakai jadwal **Zuhur** sebagai waktu azan Jumat.
 - Setiap konten di `/inspirations` memiliki centang **“Hanya tampilkan di hari Jumat”**.
 - Konten biasa tetap tampil setiap hari.
 - Konten Jumat-saja hanya muncul pada hari Jumat; pada hari Jumat keduanya digabung.
-- Filter dilakukan sebelum batas 20 item / 8.000 karakter.
+- TV menampilkan **3 konten acak per hari** dari data aktif, bukan seluruh database.
+- Bila ketiga kategori tersedia, dipilih satu dari masing-masing kategori (Mutiara, Hadis, Qur'an)
+  lalu sisa slot diisi acak; jika kategori tidak lengkap, tetap diisi dari data yang ada.
+- Pilihan stabil sepanjang hari (seed tanggal) dan berubah saat tanggal berganti.
+- Batas tampilan teks tetap 8.000 karakter.
 
 ## 5. API
 

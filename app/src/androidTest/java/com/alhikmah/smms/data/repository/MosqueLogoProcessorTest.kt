@@ -14,7 +14,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class MosqueLogoProcessorTest {
     @Test
-    fun `logo is normalized to a bounded png`() = runBlocking {
+    fun logoIsNormalizedToBoundedPng() = runBlocking {
         val source = Bitmap.createBitmap(800, 400, Bitmap.Config.ARGB_8888)
         source.eraseColor(Color.RED)
         val encoded = ByteArrayOutputStream()

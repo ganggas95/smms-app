@@ -231,6 +231,50 @@ class ContentSelectorsTest {
     }
 
     @Test
+    fun `daily running text picks exactly three stable items with category variety`() {
+        val items = InspirationCategory.entries.flatMapIndexed { categoryIndex, category ->
+            (1..3).map { index ->
+                InspirationItem(
+                    id = "${category.id}-$index",
+                    category = category,
+                    text = "${category.label} nomor $index",
+                    sortOrder = categoryIndex * 10 + index,
+                )
+            }
+        }
+
+        val first = InspirationFormatter.ticker(items, seed = 42L)
+        val second = InspirationFormatter.ticker(items, seed = 42L)
+        val selected = items.filter { first?.contains(it.text) == true }
+
+        assertEquals(first, second)
+        assertEquals(3, selected.size)
+        assertEquals(InspirationCategory.entries.toSet(), selected.map { it.category }.toSet())
+    }
+
+    @Test
+    fun `daily running text shows all items when fewer than three exist`() {
+        val items = listOf(
+            InspirationItem(
+                id = "one",
+                category = InspirationCategory.QUOTE,
+                text = "Hanya satu",
+            ),
+            InspirationItem(
+                id = "two",
+                category = InspirationCategory.HADITH,
+                text = "Hanya dua",
+                sortOrder = 2,
+            ),
+        )
+
+        val ticker = InspirationFormatter.ticker(items, seed = 7L)
+
+        assertTrue(ticker?.contains("Hanya satu") == true)
+        assertTrue(ticker?.contains("Hanya dua") == true)
+    }
+
+    @Test
     fun `friday only running text is filtered outside friday`() {
         val items = listOf(
             InspirationItem(

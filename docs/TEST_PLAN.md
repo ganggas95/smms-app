@@ -416,3 +416,35 @@ Rincian ada di [LOW_POWER.md](LOW_POWER.md).
 - [x] Nama petugas tampil besar (24sp bold) dan lebar; grid 2×2 per card.
 - [x] 186 unit test JVM lulus; lint 0 error; release 1.2.5 (versionCode 8) ditandatangani.
 - [ ] Uji visual keterbacaan nama dari jarak jauh pada TV fisik.
+
+
+## 24. Status SMMS 1.2.6 — Audio utama Jumat sebelum tarhim
+
+- [x] Audio utama Jumat dapat diatur di `/friday` dan diputar sebelum tarhim.
+- [x] Tarhim menggantikan audio utama saat window prioritas dimulai; berhenti saat azan.
+- [x] Field audio utama disimpan di `app_settings` tanpa migrasi Room/backup schema.
+- [x] Validasi urutan main > prioritas dan durasi loop/non-loop.
+- [x] 188 unit test JVM; 35 instrumented test terkompilasi; lint 0 error; release 1.2.6 (versionCode 9).
+- [ ] Uji audio nyata main→tarhim→azan di TV fisik.
+
+
+## 25. Status SMMS 1.2.7 — Running text 3 acak/hari + sidebar mobile
+
+- [x] Running text memilih maksimal 3 konten per hari dengan seed tanggal yang stabil.
+- [x] Jika tersedia, ketiga kategori (Mutiara, Hadis, Qur'an) terwakili.
+- [x] Sidebar mobile memakai tombol hamburger yang berubah menjadi X saat terbuka.
+- [x] Drawer dapat ditutup lewat tombol, backdrop, Escape, dan navigasi.
+- [x] 190 unit test JVM; 35 instrumented test terkompilasi; lint 0 error; release 1.2.7 (versionCode 10).
+- [ ] Uji visual ticker dan sidebar pada lebar mobile 375/768/1024px di perangkat/emulator.
+
+
+## 26. Status SMMS 1.2.8 — Izin Display over other apps
+
+- [x] `SYSTEM_ALERT_WINDOW` dideklarasikan di `AndroidManifest.xml`.
+- [x] SMMS muncul di Settings → Apps → Special app access → Display over other apps pada emulator TV API 36.
+- [x] Grant bisa lewat toggle Settings maupun `adb shell appops set com.alhikmah.smms SYSTEM_ALERT_WINDOW allow`.
+- [x] `BootReceiver` mencatat status grant di logcat sebelum mencoba membuka layar.
+- [x] `OverlayPermissionManifestTest` ditambahkan; 190 unit test JVM; 36 instrumented test; lint 0 error; release 1.2.8 (versionCode 11).
+- [x] Uji A/B reboot emulator API 36: tanpa grant BAL memblokir peluncuran layar; dengan grant `BootReceiver` membuka `MainActivity`.
+- [x] Nama method test androidTest dinormalisasi (tanpa spasi) agar D8 menerima DEX < 040.
+- [ ] Uji toggle + reboot di Google TV fisik; verifikasi log `BootReceiver` dan perilaku auto-start.

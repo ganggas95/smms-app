@@ -125,7 +125,7 @@ export function InspirationsPage() {
         actions={<Button onClick={openCreate}>Tambah konten</Button>}
       />
       <Notice notice={notice} onClose={clear} />
-      <Card title="Preview running text" description="Tampilan perkiraan. Teks Arab dan terjemahan digabung.">
+      <Card title="Preview running text" description="Tampilan perkiraan semua konten aktif. TV memilih 3 konten acak per hari.">
         {ticker ? (
           <div className="ticker-preview">
             <span>INFO</span>
@@ -136,6 +136,7 @@ export function InspirationsPage() {
         )}
         <div className="inline-group">
           <Badge tone="teal">{previewActive.length} aktif hari ini</Badge>
+          <Badge tone="amber">TV: 3 acak/hari</Badge>
           <Badge tone="neutral">{sorted.length} total</Badge>
         </div>
       </Card>

@@ -73,6 +73,12 @@ object Validators {
         if (config.audioLeadMinutes !in 1..60) {
             return DomainError.Validation("audioLeadMinutes", "Offset audio Jumat harus 1–60 menit")
         }
+        if (config.mainAudioLeadMinutes !in 1..60) {
+            return DomainError.Validation(
+                "mainAudioLeadMinutes",
+                "Offset audio utama Jumat harus 1–60 menit",
+            )
+        }
         if (config.khutbahMinutes !in 1..180) {
             return DomainError.Validation("khutbahMinutes", "Durasi khutbah harus 1–180 menit")
         }
@@ -82,7 +88,21 @@ object Validators {
         if (config.audioEnabled && config.audioAssetId.isNullOrBlank()) {
             return DomainError.Validation(
                 "audioAssetId",
-                "Pilih audio Jumat atau nonaktifkan pemutaran audio.",
+                "Pilih audio prioritas Jumat atau nonaktifkan pemutaran audio.",
+            )
+        }
+        if (config.mainAudioEnabled && config.mainAudioAssetId.isNullOrBlank()) {
+            return DomainError.Validation(
+                "mainAudioAssetId",
+                "Pilih audio utama Jumat atau nonaktifkan audio utama.",
+            )
+        }
+        if (config.mainAudioEnabled && config.audioEnabled &&
+            config.mainAudioLeadMinutes <= config.audioLeadMinutes
+        ) {
+            return DomainError.Validation(
+                "mainAudioLeadMinutes",
+                "Audio utama harus mulai lebih awal dari audio prioritas Jumat.",
             )
         }
         return null

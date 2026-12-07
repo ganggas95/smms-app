@@ -1,6 +1,6 @@
-# Pre-Production SMMS V1.2.5 — Google TV
+# Pre-Production SMMS V1.2.8 — Google TV
 
-**Tanggal:** 2026-12-06  
+**Tanggal:** 2026-12-07  
 **Target:** satu masjid, satu perangkat Google TV, local-first  
 **Status:** siap untuk uji perangkat. Automated gate hijau, release APK sudah ditandatangani.
 UAT dan soak test perangkat masih harus dilakukan.
@@ -18,13 +18,13 @@ rencana fitur di [SMMS_DEVELOPMENT_PLAN.md](SMMS_DEVELOPMENT_PLAN.md), dan test 
 |---|---|---|
 | Fitur inti FR-001 s.d. FR-016 | Selesai | Matriks §2 |
 | Fitur tambahan Phase 6 + tema + SMMS 1.1/1.2 | Selesai | Matriks §2, [PRAYER_EXTRAS.md](PRAYER_EXTRAS.md), [LOW_POWER.md](LOW_POWER.md), [PHASE_6_REPORT.md](PHASE_6_REPORT.md), [DISPLAY_THEMES.md](DISPLAY_THEMES.md) |
-| Unit test JVM | **186 test, 0 gagal** | `:app:testDebugUnitTest` |
-| Instrumented test | **35 test** (33 lulus sesi sebelumnya; 2 test logo/auto-start baru terkompilasi) | `:app:connectedDebugAndroidTest` di emulator TV API 36 |
-| Lint | **0 error, 30 warning** | `:app:lintDebug` |
+| Unit test JVM | **190 test, 0 gagal** | `:app:testDebugUnitTest` |
+| Instrumented test | **36 test** (suite sesi sebelumnya + 1 test manifest overlay baru) | `:app:connectedDebugAndroidTest` di emulator TV API 36 |
+| Lint | **0 error, 36 warning** | `:app:lintDebug` |
 | Build debug | Berhasil | `app-debug.apk` |
 | Build release + R8 | Berhasil | `app-release.apk` (signed) |
 | Dashboard typecheck + build | Berhasil | `pnpm build` (tsc + Vite) |
-| Smoke test release di emulator TV 4K | Berhasil pada 1.2.2; verifikasi visual 1.2.5 belum | §4, screenshot |
+| Smoke test release di emulator TV 4K | Berhasil pada 1.2.2; verifikasi visual 1.2.8 belum | §4, screenshot |
 | Uji perangkat Google TV | **Belum** | Checklist §6 |
 | Soak 168 jam | **Belum** | §7 |
 | UAT takmir | **Belum** | §9 |
@@ -72,6 +72,9 @@ di TV fisik.
 | 1.2.3 | Perbaikan layout ticker, kartu Jumat, badge waktu tambahan | S + M | `DisplayScreen.kt`; uji visual TV |
 | 1.2.4 | Auto-start lewat SMMS sebagai Home app + fallback boot | S + M | [AUTO_START.md](AUTO_START.md), `/system` status Home |
 | 1.2.5 | Slide Jumat tanpa tema/wrapper, dua card vertikal, nama petugas besar | S + M | `DisplayScreen.kt`; uji visual TV |
+| 1.2.6 | Audio utama Jumat sebelum tarhim | S + M | `/friday` tab Pengaturan Jumat, `friday.main_audio.*` |
+| 1.2.7 | Running text 3 konten acak/hari; sidebar mobile hamburger/X | S + M | `InspirationFormatter.kt`, `Layout.tsx`, `styles.css` |
+| 1.2.8 | Deklarasi izin Display over other apps agar SMMS muncul di special app access dan bisa di-allow (bantu fallback boot) | S + M | `AndroidManifest.xml`, [AUTO_START.md](AUTO_START.md) |
 
 Catatan: **S** berarti ada test otomatis dan build berhasil; tetap lakukan checklist manual
 karena tampilan, audio, remote, dan jaringan hanya bisa divalidasi di perangkat.
@@ -83,9 +86,9 @@ karena tampilan, audio, remote, dan jaringan hanya bisa divalidasi di perangkat.
 | Item | Nilai |
 |---|---|
 | APK build | `app/build/outputs/apk/release/app-release.apk` |
-| APK distribusi | `dist/smms-1.2.5-google-tv.apk` (salinan + `dist/release-info.txt`) |
+| APK distribusi | `dist/smms-1.2.8-google-tv.apk` (salinan + `dist/release-info.txt`) |
 | applicationId | `com.alhikmah.smms` |
-| versionName / versionCode | `1.2.5` / `8` |
+| versionName / versionCode | `1.2.8` / `11` |
 | Ukuran | ±16 MB |
 | Signature | APK Signature Scheme v2, RSA 4096 |
 | Alias | `smms` |
@@ -116,7 +119,7 @@ di-install**; Gradle akan memberi peringatan.
 
 Dijalankan pada emulator Android TV API 36, layout 4K (3840×2160) dan 1080p.
 
-Catatan: smoke test ini berasal dari rilis 1.2.2. Perubahan 1.2.3–1.2.5 (logo upload, audio prioritas Jumat, layout ticker/badge, auto-start Home, layout slide Jumat) masih perlu diverifikasi visual di perangkat.
+Catatan: smoke test ini berasal dari rilis 1.2.2. Perubahan 1.2.3–1.2.8 (logo upload, audio Jumat, layout ticker/badge, auto-start Home, layout slide Jumat, running text 3 acak/hari, sidebar mobile, izin overlay) masih perlu diverifikasi visual di perangkat.
 
 - APK release terpasang dan launcher berjalan; aplikasi tidak crash.
 - Embedded server port 8080, `/api/v1/health` 200, dashboard 200, aset JS/CSS 200.
@@ -142,6 +145,10 @@ Catatan: smoke test ini berasal dari rilis 1.2.2. Perubahan 1.2.3–1.2.5 (logo 
 - QR endpoint menghasilkan PNG 512×512.
 - Reboot: proses aplikasi dan server otomatis hidup; **display tidak otomatis muncul**
   (lihat §8).
+- 1.2.8: izin `SYSTEM_ALERT_WINDOW` terdaftar dan SMMS tampil di daftar "Display over other apps"
+  pada emulator TV API 36; toggle bisa di-allow. Uji A/B reboot di emulator: tanpa grant sistem
+  mencatat `Background activity launch blocked` dan layar tidak terbuka; dengan grant
+  `BootReceiver` berhasil membuka `MainActivity`.
 
 Screenshot:
 
@@ -179,7 +186,7 @@ Screenshot:
    ```
 4. **Pasang APK release**:
    ```bash
-   adb install -r dist/smms-1.2.5-google-tv.apk
+   adb install -r dist/smms-1.2.8-google-tv.apk
    # atau: adb install -r app/build/outputs/apk/release/app-release.apk
    ```
    Jika muncul `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, APK lama ditandatangani kunci berbeda;
@@ -257,7 +264,7 @@ Centang setiap baris; catat tanggal, hasil, dan catatan.
 - [ ] Set penanda azan per shalat (Subuh–Isya); masing-masing berbunyi tepat saat azan.
 - [ ] Set satu penanda iqamah; berbunyi tepat saat iqamah semua shalat.
 - [ ] Penanda mengalahkan audio/video yang sedang berjalan.
-- [ ] Running text tampil di slide normal (kecuali slide Jumat) dan hilang di slide media/priority.
+- [ ] Running text menampilkan tepat 3 konten acak/hari (stabil dalam hari yang sama) dan hilang di slide media/priority/Jumat.
 - [ ] Centang “Hanya tampilkan di hari Jumat” pada satu konten; pastikan hanya muncul hari Jumat.
 - [ ] Upload MP4; putar sebagai `TAKEOVER`; priority azan tetap di atas video.
 - [ ] Direct URL HTTPS berfungsi.
@@ -276,7 +283,7 @@ Centang setiap baris; catat tanggal, hasil, dan catatan.
 ### F2. Waktu tambahan dan mode Jumat
 - [ ] Isi Imsak, Terbit, Dhuha di `/prayers`; aktifkan toggle dan pastikan strip muncul di TV.
 - [ ] Matikan salah satu toggle; baris tersebut hilang tanpa mengubah countdown.
-- [ ] Hari Jumat: pilih tarhim pada section “Audio prioritas Jumat” di `/friday` + offset; audio berhenti tepat saat azan.
+- [ ] Hari Jumat: atur audio utama (mis. 30 menit) dan tarhim (mis. 15 menit); audio utama berganti ke tarhim lalu berhenti saat azan.
 - [ ] Hari Jumat: tidak ada iqamah Zuhur; setelah azan muncul fase “KHUTBAH JUMAT”.
 - [ ] Setelah durasi khutbah, muncul “SHALAT JUMAT”; setelah durasi shalat, kembali normal.
 - [ ] Running text Jumat-saja muncul pada hari Jumat dan tidak muncul di hari lain.
@@ -291,6 +298,7 @@ Centang setiap baris; catat tanggal, hasil, dan catatan.
 
 ### H. Ketahanan perangkat
 - [ ] Set SMMS sebagai Home app; reboot TV; SMMS tampil otomatis dan `/system` menunjukkan Home aktif.
+- [ ] SMMS muncul di Settings → Apps → Special app access → Display over other apps; toggle bisa di-allow; `adb shell appops get com.alhikmah.smms SYSTEM_ALERT_WINDOW` = `allow`.
 - [ ] Revert ke Google TV launcher; reboot; launcher bawaan kembali.
 - [ ] Reboot TV: server hidup; buka SMMS, data dan jadwal tetap ada.
 - [ ] `adb shell am force-stop com.alhikmah.smms`, buka lagi; data tetap.
@@ -359,6 +367,23 @@ Target: API P95 < 500 ms, dashboard < 5 detik, update display < 2 detik, countdo
 Android 10+ membatasi peluncuran Activity dari background, dan Android TV/Google TV kembali ke
 launcher bawaan setelah reboot. `BOOT_COMPLETED` tetap dijalankan sebagai fallback best-effort,
 tetapi tidak dapat menjamin layar tampil.
+
+Sejak 1.2.8 SMMS mendeklarasikan izin **Display over other apps** (`SYSTEM_ALERT_WINDOW`) sehingga
+muncul di daftar special app access dan bisa di-allow. Grant izin ini memberi pengecualian
+*background activity start* untuk fallback boot:
+
+```bash
+# buka halaman izin untuk SMMS
+adb shell am start -a android.settings.action.MANAGE_OVERLAY_PERMISSION \
+  -d package:com.alhikmah.smms
+
+# cek / grant lewat ADB (fallback bila halaman Settings tidak tersedia)
+adb shell appops get com.alhikmah.smms SYSTEM_ALERT_WINDOW
+adb shell appops set com.alhikmah.smms SYSTEM_ALERT_WINDOW allow
+```
+
+Izin ini tidak membuat SMMS menjadi jendela mengambang, dan bukan jaminan auto-start; lihat
+[AUTO_START.md](AUTO_START.md) §3 untuk langkah lengkap dan batasannya (termasuk Android 15+).
 
 **Untuk operasional masjid, jadikan SMMS sebagai Home app/default launcher.** Caranya lewat
 Settings TV atau ADB:

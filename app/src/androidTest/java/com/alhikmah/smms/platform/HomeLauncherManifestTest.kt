@@ -12,7 +12,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class HomeLauncherManifestTest {
     @Test
-    fun `main activity is a home launcher candidate`() {
+    fun mainActivityIsAHomeLauncherCandidate() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
         val candidates = context.packageManager.queryIntentActivities(

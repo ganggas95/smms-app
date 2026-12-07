@@ -3,6 +3,7 @@ package com.alhikmah.smms.data.repository
 import androidx.room.withTransaction
 import com.alhikmah.smms.data.db.AppDatabase
 import com.alhikmah.smms.data.db.DbFormats
+import com.alhikmah.smms.data.db.entity.AppSettingEntity
 import com.alhikmah.smms.data.db.entity.FridayAssignmentEntity
 import com.alhikmah.smms.data.db.entity.FridayServiceEntity
 import com.alhikmah.smms.data.db.toDomain
@@ -14,10 +15,12 @@ import com.alhikmah.smms.domain.model.FridayConfig
 import com.alhikmah.smms.domain.model.FridayRole
 import com.alhikmah.smms.domain.model.FridayService
 import com.alhikmah.smms.domain.repository.FridayRepository
+import com.alhikmah.smms.domain.settings.AppSettingKeys
 import com.alhikmah.smms.domain.validation.Validators
 import com.alhikmah.smms.platform.AppClock
 import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 
 class RoomFridayRepository(
@@ -27,6 +30,7 @@ class RoomFridayRepository(
 ) : FridayRepository {
     private val dao = database.fridayDao()
     private val officerDao = database.officerDao()
+    private val settingsDao = database.appSettingDao()
 
     override fun observeUpcoming(fromDate: LocalDate, limit: Int): Flow<List<FridayService>> =
         dao.observeUpcoming(DbFormats.formatDate(fromDate), limit)
@@ -36,11 +40,28 @@ class RoomFridayRepository(
         dao.observeAssignments(serviceId)
             .map { rows -> rows.map { it.toDomain() } }
 
-    override fun observeConfig(): Flow<FridayConfig> =
-        dao.observeConfig().map { it?.toDomain() ?: FridayConfig() }
+    override fun observeConfig(): Flow<FridayConfig> = combine(
+        dao.observeConfig(),
+        settingsDao.observe(AppSettingKeys.FRIDAY_MAIN_AUDIO_ENABLED),
+        settingsDao.observe(AppSettingKeys.FRIDAY_MAIN_AUDIO_ASSET_ID),
+        settingsDao.observe(AppSettingKeys.FRIDAY_MAIN_AUDIO_LEAD_MINUTES),
+        settingsDao.observe(AppSettingKeys.FRIDAY_MAIN_AUDIO_LOOP),
+    ) { row, enabled, assetId, leadMinutes, loop ->
+        (row?.toDomain() ?: FridayConfig()).withMainAudioSettings(
+            enabled = enabled,
+            assetId = assetId,
+            leadMinutes = leadMinutes,
+            loop = loop,
+        )
+    }
 
     override suspend fun getConfig(): FridayConfig =
-        dao.getConfig()?.toDomain() ?: FridayConfig()
+        (dao.getConfig()?.toDomain() ?: FridayConfig()).withMainAudioSettings(
+            enabled = settingsDao.get(AppSettingKeys.FRIDAY_MAIN_AUDIO_ENABLED),
+            assetId = settingsDao.get(AppSettingKeys.FRIDAY_MAIN_AUDIO_ASSET_ID),
+            leadMinutes = settingsDao.get(AppSettingKeys.FRIDAY_MAIN_AUDIO_LEAD_MINUTES),
+            loop = settingsDao.get(AppSettingKeys.FRIDAY_MAIN_AUDIO_LOOP),
+        )
 
     override suspend fun updateConfig(
         config: FridayConfig,
@@ -51,15 +72,23 @@ class RoomFridayRepository(
         return dbOutcome {
             if (config.audioEnabled) {
                 val asset = config.audioAssetId?.let { database.mediaAssetDao().getById(it) }
-                    ?: throw DomainError.Validation("audioAssetId", "Pilih audio Jumat.")
+                    ?: throw DomainError.Validation("audioAssetId", "Pilih audio prioritas Jumat.")
                 if (asset.kind != "AUDIO") {
                     throw DomainError.Validation("audioAssetId", "Asset harus berupa audio.")
+                }
+            }
+            if (config.mainAudioEnabled) {
+                val asset = config.mainAudioAssetId?.let { database.mediaAssetDao().getById(it) }
+                    ?: throw DomainError.Validation("mainAudioAssetId", "Pilih audio utama Jumat.")
+                if (asset.kind != "AUDIO") {
+                    throw DomainError.Validation("mainAudioAssetId", "Asset harus berupa audio.")
                 }
             }
             val now = clock.nowMillis()
             val saved = config.copy(updatedAt = now)
             database.withTransaction {
                 dao.upsertConfig(saved.toEntity())
+                putMainAudioSettings(saved, now)
                 audit.record(
                     adminId = adminId,
                     action = "FRIDAY_CONFIG_UPDATE",
@@ -68,6 +97,7 @@ class RoomFridayRepository(
                     summary = mapOf(
                         "enabled" to saved.enabled.toString(),
                         "audioEnabled" to saved.audioEnabled.toString(),
+                        "mainAudioEnabled" to saved.mainAudioEnabled.toString(),
                         "khutbahMinutes" to saved.khutbahMinutes.toString(),
                         "shalatMinutes" to saved.shalatMinutes.toString(),
                     ),
@@ -77,6 +107,49 @@ class RoomFridayRepository(
             saved
         }
     }
+
+    private suspend fun putMainAudioSettings(config: FridayConfig, now: Long) {
+        settingsDao.put(
+            AppSettingEntity(
+                key = AppSettingKeys.FRIDAY_MAIN_AUDIO_ENABLED,
+                value = config.mainAudioEnabled.toString(),
+                updatedAt = now,
+            ),
+        )
+        settingsDao.put(
+            AppSettingEntity(
+                key = AppSettingKeys.FRIDAY_MAIN_AUDIO_ASSET_ID,
+                value = config.mainAudioAssetId.orEmpty(),
+                updatedAt = now,
+            ),
+        )
+        settingsDao.put(
+            AppSettingEntity(
+                key = AppSettingKeys.FRIDAY_MAIN_AUDIO_LEAD_MINUTES,
+                value = config.mainAudioLeadMinutes.toString(),
+                updatedAt = now,
+            ),
+        )
+        settingsDao.put(
+            AppSettingEntity(
+                key = AppSettingKeys.FRIDAY_MAIN_AUDIO_LOOP,
+                value = config.mainAudioLoop.toString(),
+                updatedAt = now,
+            ),
+        )
+    }
+
+    private fun FridayConfig.withMainAudioSettings(
+        enabled: String?,
+        assetId: String?,
+        leadMinutes: String?,
+        loop: String?,
+    ): FridayConfig = copy(
+        mainAudioEnabled = enabled?.toBooleanStrictOrNull() ?: false,
+        mainAudioAssetId = assetId?.takeIf { it.isNotBlank() },
+        mainAudioLeadMinutes = leadMinutes?.toIntOrNull() ?: 30,
+        mainAudioLoop = loop?.toBooleanStrictOrNull() ?: true,
+    )
 
     override suspend fun getByDate(date: LocalDate): FridayService? =
         dao.getByDate(DbFormats.formatDate(date))?.toDomain()

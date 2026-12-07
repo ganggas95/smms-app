@@ -37,4 +37,8 @@ object AppSettingKeys {
     const val SYNC_EQURAN_LAST_FETCH_AT = "sync.equran.last_fetch_at"
     const val SYNC_LAST_SUCCESS_AT = "sync.last_success_at"
     const val HIJRI_OFFSET_DAYS = "hijri.offset_days"
+    const val FRIDAY_MAIN_AUDIO_ENABLED = "friday.main_audio.enabled"
+    const val FRIDAY_MAIN_AUDIO_ASSET_ID = "friday.main_audio.asset_id"
+    const val FRIDAY_MAIN_AUDIO_LEAD_MINUTES = "friday.main_audio.lead_minutes"
+    const val FRIDAY_MAIN_AUDIO_LOOP = "friday.main_audio.loop"
 }

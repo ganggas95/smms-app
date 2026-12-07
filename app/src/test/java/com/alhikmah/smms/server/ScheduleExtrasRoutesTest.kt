@@ -161,11 +161,12 @@ class ScheduleExtrasRoutesTest {
             header("X-CSRF-Token", csrf)
             contentType(ContentType.Application.Json)
             setBody(
-                """{"enabled":true,"audioEnabled":false,"audioAssetId":null,"audioLeadMinutes":20,"audioLoop":true,"khutbahMinutes":25,"shalatMinutes":12}""",
+                """{"enabled":true,"audioEnabled":false,"audioAssetId":null,"audioLeadMinutes":20,"audioLoop":true,"mainAudioEnabled":false,"mainAudioAssetId":null,"mainAudioLeadMinutes":35,"mainAudioLoop":false,"khutbahMinutes":25,"shalatMinutes":12}""",
             )
         }
         assertEquals(HttpStatusCode.OK, updated.status)
         assertTrue(updated.bodyAsText().contains("\"khutbahMinutes\":25"))
+        assertTrue(updated.bodyAsText().contains("\"mainAudioLeadMinutes\":35"))
 
         val inspiration = client.post("/api/v1/inspirations") {
             header("X-CSRF-Token", csrf)

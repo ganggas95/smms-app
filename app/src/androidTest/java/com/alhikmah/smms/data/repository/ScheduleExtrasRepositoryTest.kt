@@ -118,12 +118,27 @@ class ScheduleExtrasRepositoryTest {
             audioEnabled = false,
             audioLeadMinutes = 20,
             audioLoop = true,
+            mainAudioLeadMinutes = 40,
+            mainAudioLoop = false,
             khutbahMinutes = 25,
             shalatMinutes = 12,
         )
         assertIs<Outcome.Success<FridayConfig>>(friday.updateConfig(config))
         assertEquals(25, friday.getConfig().khutbahMinutes)
         assertEquals(20, friday.getConfig().audioLeadMinutes)
+        assertEquals(40, friday.getConfig().mainAudioLeadMinutes)
+        assertEquals(false, friday.getConfig().mainAudioLoop)
+
+        val invalidMainOrder = config.copy(
+            audioEnabled = true,
+            audioAssetId = "missing",
+            audioLeadMinutes = 15,
+            mainAudioEnabled = true,
+            mainAudioAssetId = "missing",
+            mainAudioLeadMinutes = 15,
+        )
+        val orderFailure = assertIs<Outcome.Failure>(friday.updateConfig(invalidMainOrder))
+        assertEquals("VALIDATION_ERROR", orderFailure.error.code)
 
         val invalid = config.copy(khutbahMinutes = 0)
         val failure = assertIs<Outcome.Failure>(friday.updateConfig(invalid))

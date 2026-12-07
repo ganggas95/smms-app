@@ -369,6 +369,10 @@ export interface FridayConfig {
   audioAssetId: string | null;
   audioLeadMinutes: number;
   audioLoop: boolean;
+  mainAudioEnabled: boolean;
+  mainAudioAssetId: string | null;
+  mainAudioLeadMinutes: number;
+  mainAudioLoop: boolean;
   khutbahMinutes: number;
   shalatMinutes: number;
 }

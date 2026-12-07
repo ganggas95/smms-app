@@ -470,6 +470,10 @@ data class FridayConfigDto(
     val audioAssetId: String? = null,
     val audioLeadMinutes: Int = 15,
     val audioLoop: Boolean = false,
+    val mainAudioEnabled: Boolean = false,
+    val mainAudioAssetId: String? = null,
+    val mainAudioLeadMinutes: Int = 30,
+    val mainAudioLoop: Boolean = true,
     val khutbahMinutes: Int = 20,
     val shalatMinutes: Int = 15,
 )

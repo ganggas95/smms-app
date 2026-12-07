@@ -80,12 +80,21 @@ data class AuxiliaryTime(
     val updatedBy: String? = null,
 )
 
+/**
+ * Friday audio has two layers:
+ * - [mainAudio*] starts earlier and is stored in app settings for schema compatibility.
+ * - [audio*] is the priority/tarhim layer and remains in the `friday_config` table.
+ */
 data class FridayConfig(
     val enabled: Boolean = true,
     val audioEnabled: Boolean = false,
     val audioAssetId: String? = null,
     val audioLeadMinutes: Int = 15,
     val audioLoop: Boolean = false,
+    val mainAudioEnabled: Boolean = false,
+    val mainAudioAssetId: String? = null,
+    val mainAudioLeadMinutes: Int = 30,
+    val mainAudioLoop: Boolean = true,
     val khutbahMinutes: Int = 20,
     val shalatMinutes: Int = 15,
     val updatedAt: Long = 0L,

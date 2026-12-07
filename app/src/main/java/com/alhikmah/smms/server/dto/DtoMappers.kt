@@ -326,6 +326,10 @@ fun FridayConfig.toDto(): FridayConfigDto = FridayConfigDto(
     audioAssetId = audioAssetId,
     audioLeadMinutes = audioLeadMinutes,
     audioLoop = audioLoop,
+    mainAudioEnabled = mainAudioEnabled,
+    mainAudioAssetId = mainAudioAssetId,
+    mainAudioLeadMinutes = mainAudioLeadMinutes,
+    mainAudioLoop = mainAudioLoop,
     khutbahMinutes = khutbahMinutes,
     shalatMinutes = shalatMinutes,
 )
@@ -336,6 +340,10 @@ fun FridayConfigDto.toDomain(): FridayConfig = FridayConfig(
     audioAssetId = audioAssetId,
     audioLeadMinutes = audioLeadMinutes,
     audioLoop = audioLoop,
+    mainAudioEnabled = mainAudioEnabled,
+    mainAudioAssetId = mainAudioAssetId,
+    mainAudioLeadMinutes = mainAudioLeadMinutes,
+    mainAudioLoop = mainAudioLoop,
     khutbahMinutes = khutbahMinutes,
     shalatMinutes = shalatMinutes,
 )

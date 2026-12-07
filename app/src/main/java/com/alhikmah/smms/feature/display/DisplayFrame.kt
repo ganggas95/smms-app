@@ -276,7 +276,11 @@ object DisplayFrameBuilder {
             officerRows = officerRows,
             fridays = fridays,
             announcements = activeAnnouncements.map { AnnouncementDisplay(it.title, it.content) },
-            runningText = InspirationFormatter.ticker(inspirations, isFriday),
+            runningText = InspirationFormatter.ticker(
+                items = inspirations,
+                isFriday = isFriday,
+                seed = today.toEpochDay(),
+            ),
             media = media,
             audioCue = audioCue,
             missingPrayers = timeline.missing,

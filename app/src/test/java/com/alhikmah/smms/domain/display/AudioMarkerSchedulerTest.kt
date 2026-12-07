@@ -216,6 +216,76 @@ class AudioMarkerSchedulerTest {
     }
 
     @Test
+    fun `friday main audio is replaced by priority tarhim`() {
+        val azan = friday.atTime(LocalTime.parse("12:05")).atZone(zone).toInstant()
+        val assets = mapOf(
+            "main" to asset("main", "Qur'an Jumat", 60 * 60_000L),
+            "tarhim" to asset("tarhim", "Tarhim", 60 * 60_000L),
+        )
+        val config = FridayConfig(
+            enabled = true,
+            mainAudioEnabled = true,
+            mainAudioAssetId = "main",
+            mainAudioLeadMinutes = 30,
+            mainAudioLoop = true,
+            audioEnabled = true,
+            audioAssetId = "tarhim",
+            audioLeadMinutes = 15,
+            audioLoop = true,
+        )
+        val times = mapOf(PrayerName.ZUHUR to LocalTime.parse("12:05"))
+
+        fun resolveAt(minutesBeforeAzan: Long) = AudioEventScheduler.resolve(
+            now = azan.minusSeconds(minutesBeforeAzan * 60),
+            zone = zone,
+            date = friday,
+            prayerTimes = times,
+            events = emptyList(),
+            assets = assets,
+            fridayConfig = config,
+            isFriday = true,
+        )
+
+        assertNull(resolveAt(31))
+        val main = resolveAt(20)
+        assertEquals("Qur'an Jumat", main?.title)
+        assertTrue(main?.priority == false)
+        assertEquals(azan.minusSeconds(15 * 60), main?.stopAt)
+        val tarhim = resolveAt(10)
+        assertEquals("Tarhim", tarhim?.title)
+        assertTrue(tarhim?.priority == true)
+        assertNull(resolveAt(0))
+    }
+
+    @Test
+    fun `friday main audio respects duration when looping is disabled`() {
+        val azan = friday.atTime(LocalTime.parse("12:05")).atZone(zone).toInstant()
+        val assets = mapOf("main" to asset("main", "Qur'an Jumat", 5 * 60_000L))
+        val config = FridayConfig(
+            enabled = true,
+            mainAudioEnabled = true,
+            mainAudioAssetId = "main",
+            mainAudioLeadMinutes = 30,
+            mainAudioLoop = false,
+        )
+        val times = mapOf(PrayerName.ZUHUR to LocalTime.parse("12:05"))
+
+        fun resolveAt(minutesBeforeAzan: Long) = AudioEventScheduler.resolve(
+            now = azan.minusSeconds(minutesBeforeAzan * 60),
+            zone = zone,
+            date = friday,
+            prayerTimes = times,
+            events = emptyList(),
+            assets = assets,
+            fridayConfig = config,
+            isFriday = true,
+        )
+
+        assertEquals("Qur'an Jumat", resolveAt(28)?.title)
+        assertNull(resolveAt(24))
+    }
+
+    @Test
     fun `disabled and missing markers are ignored`() {
         val azan = saturday.atTime(LocalTime.parse("04:45")).atZone(zone).toInstant()
         val assets = mapOf("azan" to asset("azan", "Azan"))

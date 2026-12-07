@@ -61,7 +61,8 @@ object AudioEventScheduler {
         val fridayMode = isFriday && fridayConfig.enabled
         // Only suppress the regular Zuhur audio when a Friday audio is actually configured;
         // otherwise existing Zuhur pre-prayer audio keeps working.
-        val suppressZuhurAudio = fridayMode && fridayConfig.audioEnabled
+        val suppressZuhurAudio = fridayMode &&
+            (fridayConfig.audioEnabled || fridayConfig.mainAudioEnabled)
         val markerCues = resolveMarkers(
             now = now,
             date = date,
@@ -84,15 +85,27 @@ object AudioEventScheduler {
         azanMarker?.let { return it }
 
         if (fridayMode) {
-            resolveFridayAudio(
-                now = now,
-                date = date,
-                zone = zone,
-                prayerTimes = prayerTimes,
-                config = fridayConfig,
-                assets = assets,
-                existingFilePaths = existingFilePaths,
-            )?.let { return it }
+            val azan = prayerTimes[PrayerName.ZUHUR]
+                ?.let { date.atTime(it).atZone(zone).toInstant() }
+            if (azan != null) {
+                val priorityWindow = fridayPriorityWindow(
+                    config = fridayConfig,
+                    azan = azan,
+                    assets = assets,
+                    existingFilePaths = existingFilePaths,
+                )
+                val mainWindow = fridayMainWindow(
+                    config = fridayConfig,
+                    azan = azan,
+                    priorityStart = priorityWindow?.start,
+                    assets = assets,
+                    existingFilePaths = existingFilePaths,
+                )
+                val priorityCue = priorityWindow?.activeCue(now, date)
+                if (priorityCue != null) return priorityCue
+                val mainCue = mainWindow?.activeCue(now, date)
+                if (mainCue != null) return mainCue
+            }
         }
 
         val mainCues = events.mapNotNull { event ->
@@ -200,33 +213,80 @@ object AudioEventScheduler {
         )
     }
 
-    private fun resolveFridayAudio(
-        now: Instant,
-        date: LocalDate,
-        zone: ZoneId,
-        prayerTimes: Map<PrayerName, LocalTime>,
+    private data class FridayAudioWindow(
+        val asset: MediaAsset,
+        val source: String,
+        val start: Instant,
+        val stop: Instant,
+        val loop: Boolean,
+        val priority: Boolean,
+    ) {
+        fun activeCue(now: Instant, date: LocalDate): AudioCue? {
+            if (now.isBefore(start) || !now.isBefore(stop)) return null
+            val tag = if (priority) "PRIORITY" else "MAIN"
+            return AudioCue(
+                key = "${date}:FRIDAY:$tag:${asset.id}:${start.epochSecond}",
+                title = asset.title,
+                source = source,
+                loop = loop,
+                prayer = PrayerName.ZUHUR,
+                startAt = start,
+                stopAt = stop,
+                priority = priority,
+                kind = AudioCueKind.FRIDAY_AUDIO,
+            )
+        }
+    }
+
+    private fun fridayPriorityWindow(
         config: FridayConfig,
+        azan: Instant,
         assets: Map<String, MediaAsset>,
         existingFilePaths: Set<String>?,
-    ): AudioCue? {
+    ): FridayAudioWindow? {
         if (!config.audioEnabled) return null
         if (config.audioLeadMinutes !in 1..60) return null
-        val time = prayerTimes[PrayerName.ZUHUR] ?: return null
         val asset = config.audioAssetId?.let { assets[it] } ?: return null
         val source = sourceOf(asset, existingFilePaths) ?: return null
-        val azan = date.atTime(time).atZone(zone).toInstant()
-        val start = azan.minusSeconds(config.audioLeadMinutes * 60L)
-        if (now.isBefore(start) || !now.isBefore(azan)) return null
-        return AudioCue(
-            key = "${date}:FRIDAY:${asset.id}:${start.epochSecond}",
-            title = asset.title,
+        return FridayAudioWindow(
+            asset = asset,
             source = source,
+            start = azan.minusSeconds(config.audioLeadMinutes * 60L),
+            stop = azan,
             loop = config.audioLoop,
-            prayer = PrayerName.ZUHUR,
-            startAt = start,
-            stopAt = azan,
+            priority = true,
+        )
+    }
+
+    private fun fridayMainWindow(
+        config: FridayConfig,
+        azan: Instant,
+        priorityStart: Instant?,
+        assets: Map<String, MediaAsset>,
+        existingFilePaths: Set<String>?,
+    ): FridayAudioWindow? {
+        if (!config.mainAudioEnabled) return null
+        if (config.mainAudioLeadMinutes !in 1..60) return null
+        val asset = config.mainAudioAssetId?.let { assets[it] } ?: return null
+        val source = sourceOf(asset, existingFilePaths) ?: return null
+        val start = azan.minusSeconds(config.mainAudioLeadMinutes * 60L)
+        // Keep the two Friday layers sequential; invalid legacy ordering must not overlap.
+        if (priorityStart != null && !start.isBefore(priorityStart)) return null
+        val stopLimit = priorityStart ?: azan
+        val durationEnd = if (!config.mainAudioLoop && (asset.durationMs ?: 0L) > 0L) {
+            start.plusMillis(asset.durationMs!!)
+        } else {
+            stopLimit
+        }
+        val stop = if (durationEnd.isBefore(stopLimit)) durationEnd else stopLimit
+        if (!start.isBefore(stop)) return null
+        return FridayAudioWindow(
+            asset = asset,
+            source = source,
+            start = start,
+            stop = stop,
+            loop = config.mainAudioLoop,
             priority = false,
-            kind = AudioCueKind.FRIDAY_AUDIO,
         )
     }
 

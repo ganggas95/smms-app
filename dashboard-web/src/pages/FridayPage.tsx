@@ -52,6 +52,10 @@ export function FridayPage() {
     audioAssetId: null,
     audioLeadMinutes: 15,
     audioLoop: false,
+    mainAudioEnabled: false,
+    mainAudioAssetId: null,
+    mainAudioLeadMinutes: 30,
+    mainAudioLoop: true,
     khutbahMinutes: 20,
     shalatMinutes: 15,
   });
@@ -66,6 +70,27 @@ export function FridayPage() {
   const tarhimAssets = (data?.audioAssets ?? []).filter(isTarhim);
   const otherAudioAssets = (data?.audioAssets ?? []).filter((asset) => !isTarhim(asset));
   const selectedAudio = data?.audioAssets.find((asset) => asset.id === config.audioAssetId);
+  const selectedMainAudio = data?.audioAssets.find((asset) => asset.id === config.mainAudioAssetId);
+  const mainAudioCandidates = [...(data?.audioAssets ?? [])].sort((left, right) => {
+    const rank = (asset: MediaAsset) => asset.category === "QURAN"
+      ? 0
+      : asset.category === "TILAWAH"
+        ? 1
+        : isTarhim(asset)
+          ? 3
+          : 2;
+    return rank(left) - rank(right);
+  });
+
+  function toggleMainAudio(enabled: boolean) {
+    setConfig((current) => ({
+      ...current,
+      mainAudioEnabled: enabled,
+      mainAudioAssetId: enabled && !current.mainAudioAssetId
+        ? (mainAudioCandidates[0]?.id ?? null)
+        : current.mainAudioAssetId,
+    }));
+  }
 
   function toggleFridayAudio(enabled: boolean) {
     setConfig((current) => ({
@@ -138,6 +163,19 @@ export function FridayPage() {
     }
     if (config.audioEnabled && (config.audioLeadMinutes < 1 || config.audioLeadMinutes > 60)) {
       show("error", "Waktu mulai audio prioritas Jumat harus 1–60 menit sebelum azan.");
+      return;
+    }
+    if (config.mainAudioEnabled && !config.mainAudioAssetId) {
+      show("error", "Pilih audio utama Jumat atau nonaktifkan audio utama.");
+      return;
+    }
+    if (config.mainAudioEnabled && (config.mainAudioLeadMinutes < 1 || config.mainAudioLeadMinutes > 60)) {
+      show("error", "Waktu mulai audio utama Jumat harus 1–60 menit sebelum azan.");
+      return;
+    }
+    if (config.mainAudioEnabled && config.audioEnabled &&
+      config.mainAudioLeadMinutes <= config.audioLeadMinutes) {
+      show("error", "Audio utama harus mulai lebih awal dari audio prioritas Jumat.");
       return;
     }
     setConfigBusy(true);
@@ -221,8 +259,66 @@ export function FridayPage() {
             </Field>
           </div>
           <div className="divider" />
+          {!config.enabled ? (
+            <InlineNotice kind="info">
+              Aktifkan alur khusus Jumat agar audio utama dan audio prioritas diputar.
+            </InlineNotice>
+          ) : null}
           <div className="inline-group">
-            <h3>Audio prioritas Jumat</h3>
+            <h3>Audio utama Jumat</h3>
+            <Badge tone={config.mainAudioEnabled ? "teal" : "neutral"}>
+              {config.mainAudioEnabled ? "AKTIF" : "NONAKTIF"}
+            </Badge>
+            <Link className="text-link" to="/audio">Kelola audio →</Link>
+          </div>
+          <p className="muted small">
+            Audio utama diputar lebih awal sebelum tarhim. Saat window audio prioritas (tarhim)
+            dimulai, audio utama diganti tarhim; keduanya berhenti tepat saat azan.
+          </p>
+          <label className="checkbox-row">
+            <input type="checkbox" checked={config.mainAudioEnabled} onChange={(event) => toggleMainAudio(event.target.checked)} />
+            <span>Aktifkan audio utama Jumat</span>
+          </label>
+          <div className="form-grid two">
+            <Field
+              label="Audio utama"
+              hint="Qur'an/Tilawah diurutkan lebih dulu; audio prioritas Jumat tetap tersedia."
+            >
+              <select
+                className="input"
+                value={config.mainAudioAssetId ?? ""}
+                onChange={(event) => setConfig({ ...config, mainAudioAssetId: event.target.value || null })}
+              >
+                <option value="">— Pilih audio utama —</option>
+                {mainAudioCandidates.map((asset) => <option key={asset.id} value={asset.id}>{audioLabel(asset)}</option>)}
+              </select>
+            </Field>
+            <Field label="Mulai (menit sebelum azan)" hint="1–60 menit; harus lebih awal dari audio prioritas.">
+              <input
+                className="input"
+                type="number"
+                min={1}
+                max={60}
+                value={config.mainAudioLeadMinutes}
+                onChange={(event) => setConfig({ ...config, mainAudioLeadMinutes: Number(event.target.value) })}
+              />
+            </Field>
+          </div>
+          <label className="checkbox-row">
+            <input type="checkbox" checked={config.mainAudioLoop} onChange={(event) => setConfig({ ...config, mainAudioLoop: event.target.checked })} />
+            <span>Ulangi audio utama sampai tarhim/azan</span>
+          </label>
+          {selectedMainAudio ? (
+            <audio
+              className="audio-preview"
+              controls
+              preload="none"
+              src={`/api/v1/media/assets/${selectedMainAudio.id}/stream`}
+            />
+          ) : null}
+          <div className="divider" />
+          <div className="inline-group">
+            <h3>Audio prioritas Jumat (Tarhim)</h3>
             <Badge tone={config.audioEnabled ? "amber" : "neutral"}>
               {config.audioEnabled ? "AKTIF" : "NONAKTIF"}
             </Badge>
@@ -230,17 +326,19 @@ export function FridayPage() {
             <Link className="text-link" to="/audio">Kelola audio →</Link>
           </div>
           <p className="muted small">
-            Putar tarhim sebelum azan Jumat. Audio ini menggantikan audio utama dan audio
-            prioritas global pada Zuhur Jumat, lalu berhenti tepat saat azan.
+            Tarhim mulai setelah audio utama dan menggantikan audio utama serta audio global pada
+            Zuhur Jumat. Audio berhenti tepat saat azan.
           </p>
-          {!config.enabled ? (
-            <InlineNotice kind="info">
-              Aktifkan alur khusus Jumat agar audio prioritas ini diputar.
-            </InlineNotice>
-          ) : null}
           {tarhimAssets.length === 0 ? (
             <InlineNotice kind="warning">
               Belum ada audio kategori Tarhim. Unggah atau ubah kategori audio di halaman Audio.
+            </InlineNotice>
+          ) : null}
+          {config.mainAudioEnabled && config.audioEnabled &&
+          config.mainAudioLeadMinutes <= config.audioLeadMinutes ? (
+            <InlineNotice kind="warning">
+              Audio utama harus mulai lebih awal dari audio prioritas. Naikkan menit audio utama
+              atau turunkan menit tarhim.
             </InlineNotice>
           ) : null}
           <label className="checkbox-row">
