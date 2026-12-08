@@ -5,23 +5,27 @@ host tunggal: display Compose for TV, embedded Ktor server, database Room/SQLite
 yang disajikan langsung dari APK. Fungsi inti tetap berjalan tanpa internet.
 
 **Status saat ini:** Phase 0–6 selesai, ditambah SMMS 1.1.0 (audio penanda azan/iqamah,
-waktu tambahan Imsak/Terbit/Dhuha, mode Jumat tanpa iqamah, running text khusus Jumat) dan
+waktu tambahan Imsak/Terbit/Dhuha, mode Jumat tanpa iqamah, running text khusus Jumat),
 SMMS 1.2.x (mode hemat daya malam dengan slide sederhana + peredupan visual, sync
 EQuran untuk Imsak/Terbit/Dhuha, satu audio prioritas global, audio utama Jumat + audio prioritas Jumat/tarhim,
-dan logo masjid yang diunggah dari dashboard lalu tampil di header TV, plus mode SMMS sebagai
-Home app agar layar/server otomatis kembali setelah reboot/listrik menyala).
+logo masjid, dan mode SMMS sebagai Home app), serta SMMS 1.3.0 (fitur Ramadhan: petugas
+Tarawih per malam, audio hitung mundur Imsak 20/10/5/tepat waktu, slide petugas Tarawih,
+dan running text bercentang Ramadhan).
 Fondasi lain tetap: data core, server/auth, sync EQuran.id, TV display, dashboard web,
 backup/restore, CSV, audio pra-shalat/prioritas, video/live termasuk YouTube Embed, 6 tema,
 dan background TV. Release APK sudah ditandatangani dan siap diuji di Google TV. Lihat
 [docs/PRE_PRODUCTION.md](docs/PRE_PRODUCTION.md), [docs/AUTO_START.md](docs/AUTO_START.md), [docs/PRAYER_EXTRAS.md](docs/PRAYER_EXTRAS.md), [docs/LOW_POWER.md](docs/LOW_POWER.md),
+[docs/RAMADHAN.md](docs/RAMADHAN.md),
 [docs/TV_PERFORMANCE.md](docs/TV_PERFORMANCE.md), [docs/PHASE_6_REPORT.md](docs/PHASE_6_REPORT.md), dan
 [docs/SMMS_DEVELOPMENT_PLAN.md](docs/SMMS_DEVELOPMENT_PLAN.md).
 
 TV menampilkan jadwal harian, countdown, Hijriah, petugas, dua jadwal Jumat berikutnya, pengumuman,
-running text 3 konten acak/hari (termasuk konten khusus Jumat), rotasi slide, priority azan/iqamah, audio sebelum
+running text 3 konten acak/hari (termasuk konten khusus Jumat dan Ramadhan), rotasi slide, petugas
+Tarawih malam ini + malam berikutnya selama Ramadhan, waktu Imsak dengan hitung mundur dan audio
+20/10/5/tepat waktu, priority azan/iqamah, audio sebelum
 shalat, penanda azan per shalat + penanda iqamah, waktu tambahan opsional, video/live takeover,
 mode hemat daya malam, dan overlay QR/status dari remote. Dashboard takmir berjalan dari TV yang sama untuk mengelola jadwal,
-petugas, pengumuman, tampilan, konten, audio, media, Jumat, dan sinkronisasi.
+petugas, pengumuman, tampilan, konten, audio, media, Jumat, Ramadhan, dan sinkronisasi.
 
 ![Dashboard](docs/assets/phase4-overview.png)
 
@@ -82,7 +86,7 @@ pnpm run typecheck
 Untuk uji perangkat, gunakan **release APK** yang sudah ditandatangani:
 
 ```bash
-adb install -r dist/smms-1.2.8-google-tv.apk
+adb install -r dist/smms-1.3.0-google-tv.apk
 # atau hasil build: app/build/outputs/apk/release/app-release.apk
 ```
 
@@ -121,7 +125,8 @@ otomasi; detail kontrak, timezone, cache, error, dan atribusi ada di
 Setelah APK terpasang, buka `http://IP_TV:8080/` dari HP/laptop di LAN yang sama. Pada instalasi
 pertama, PIN tampil di layar TV dan dipakai di halaman `/setup`. Setelah itu login dengan akun
 takmir. Halaman tersedia: Ringkasan, Masjid, Jadwal Shalat, Iqamah, Petugas, Penugasan, Jumat,
-Pengumuman, Tampilan TV, Inspirasi, Audio, Media, Sinkronisasi, Sistem & Audit, Backup, dan Akun.
+Ramadhan, Pengumuman, Tampilan TV, Inspirasi, Audio, Media, Sinkronisasi, Sistem & Audit, Backup,
+dan Akun.
 
 Latar belakang TV dapat diatur di halaman **Tampilan TV** (tema, warna solid, atau gambar)
 dengan peredup agar teks tetap terbaca. Detail ada di
@@ -136,7 +141,7 @@ retensi 10 file, safety backup sebelum restore. Impor/ekspor CSV tersedia di hal
 app/                         Aplikasi Android TV (satu modul, package berlapis)
 ├── src/main/java/com/alhikmah/smms/
 │   ├── platform/            AppContainer, AppClock, NetworkAddressProvider, BootReceiver
-│   ├── data/db/             Room v6 (26 tabel), DAO, migrasi 1→6, schema
+│   ├── data/db/             Room v7 (29 tabel), DAO, migrasi 1→7, schema
 │   ├── data/repository/     Repository Room, audit, seeder
 │   ├── domain/              Model, validasi, timeline, prioritas, rotasi
 │   ├── server/              Ktor module, routes, DTO, auth/CSRF/session, static dashboard
@@ -176,9 +181,9 @@ pnpm --dir dashboard-web run build
 ```
 
 Test plan lengkap dan traceability ke ID QA ada di [docs/TEST_PLAN.md](docs/TEST_PLAN.md).
-Saat ini: **190 unit test JVM** (termasuk auth/CSRF/CRUD/sync/display/tema/background/backup/CSV,
-penanda audio, waktu tambahan, alur Jumat, low power, logo masjid) lulus; **36 instrumented test**
-terkompilasi (suite sesi sebelumnya + 1 test manifest overlay baru); lint **0 error**; build
+Saat ini: **unit test JVM** (termasuk auth/CSRF/CRUD/sync/display/tema/background/backup/CSV,
+penanda audio, waktu tambahan, alur Jumat, Ramadhan, low power, logo masjid) lulus;
+**38 instrumented test** lulus di emulator TV API 36 (termasuk migrasi 6→7); lint **0 error**; build
 debug/release berhasil. Dashboard: `pnpm --dir dashboard-web run typecheck` dan
 `pnpm --dir dashboard-web run build`.
 
@@ -197,6 +202,7 @@ debug/release berhasil. Dashboard: `pnpm --dir dashboard-web run typecheck` dan
 - [Panduan background TV](docs/DISPLAY_BACKGROUND.md)
 - [Tema & template tampilan TV](docs/DISPLAY_THEMES.md)
 - [Audio penanda, waktu tambahan, dan mode Jumat](docs/PRAYER_EXTRAS.md)
+- [Fitur Ramadhan: petugas Tarawih, Imsak, running text](docs/RAMADHAN.md)
 - [Mode hemat daya malam](docs/LOW_POWER.md)
 - [Laporan Phase 5 — Reliability, Backup, CSV](docs/PHASE_5_REPORT.md)
 - [Laporan Phase 6 — Running text, audio, video](docs/PHASE_6_REPORT.md)

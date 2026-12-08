@@ -1,7 +1,7 @@
 # Audio Penanda, Waktu Tambahan, dan Mode Jumat
 
 **Status:** Selesai (SMMS 1.1.0)  
-**Database:** Room v6 / backup schema 6  
+**Database:** Room v7 / backup schema 7 (fitur Ramadhan menambah tabel `ramadhan_*`; tabel audio/waktu tambahan tidak berubah)
 **Dashboard:** `/audio`, `/prayers`, `/friday`, `/inspirations`
 
 ## 1. Audio penanda azan dan iqamah
@@ -19,13 +19,16 @@
 Urutan prioritas audio:
 
 ```text
-Penanda iqamah > Penanda azan > Audio prioritas Jumat (tarhim) > Audio utama Jumat > Audio prioritas global > Audio utama
+Penanda iqamah > Penanda azan > Audio hitung mundur Imsak (Ramadhan) > Audio prioritas Jumat (tarhim)
+> Audio utama Jumat > Audio prioritas global > Audio utama
 ```
 
 ## 2. Waktu tambahan: Imsak, Terbit, Dhuha
 
 - Disimpan terpisah dari lima shalat pada tabel `auxiliary_times`.
 - **Hanya informasi.** Tidak memengaruhi countdown shalat berikutnya, priority azan/iqamah, atau audio.
+  Pengecualian: fitur Ramadhan dapat memakai waktu Imsak untuk audio hitung mundur (lihat
+  [RAMADHAN.md](RAMADHAN.md)); jadwal shalat dan priority tetap tidak berubah.
 - Default **nonaktif**; admin mengaktifkan per jenis di halaman **Jadwal Shalat**.
 - Baris yang aktif tetapi belum punya waktu untuk hari itu tidak ditampilkan.
 - Tampil sebagai strip kecil di bawah lima jadwal shalat: `Imsak 04:08 · Terbit 05:36 · Dhuha 06:05`.

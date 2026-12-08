@@ -33,6 +33,9 @@ import com.alhikmah.smms.domain.model.MosqueProfile
 import com.alhikmah.smms.domain.model.Officer
 import com.alhikmah.smms.domain.model.OfficerAssignment
 import com.alhikmah.smms.domain.model.PrayerSchedule
+import com.alhikmah.smms.domain.model.RamadhanConfig
+import com.alhikmah.smms.domain.model.RamadhanOfficerAssignment
+import com.alhikmah.smms.domain.model.RamadhanRole
 import com.alhikmah.smms.domain.model.SlideType
 import com.alhikmah.smms.domain.repository.AdminRepository
 import com.alhikmah.smms.domain.repository.AnnouncementRepository
@@ -47,6 +50,7 @@ import com.alhikmah.smms.domain.repository.IqamahRepository
 import com.alhikmah.smms.domain.repository.MosqueRepository
 import com.alhikmah.smms.domain.repository.OfficerRepository
 import com.alhikmah.smms.domain.repository.PrayerRepository
+import com.alhikmah.smms.domain.repository.RamadhanRepository
 import com.alhikmah.smms.domain.repository.SessionRepository
 import com.alhikmah.smms.domain.repository.SettingsRepository
 import com.alhikmah.smms.domain.settings.AppSettingKeys
@@ -1013,6 +1017,62 @@ class FakeSyncService(
     ): Outcome<Unit> = Outcome.Success(Unit)
 }
 
+class FakeRamadhanRepository : RamadhanRepository {
+    private val configState = kotlinx.coroutines.flow.MutableStateFlow(RamadhanConfig())
+    private val officersState =
+        kotlinx.coroutines.flow.MutableStateFlow<List<RamadhanOfficerAssignment>>(emptyList())
+
+    override fun observeConfig() = configState
+    override fun observeOfficers() = officersState
+    override suspend fun getConfig() = configState.value
+    override suspend fun getOfficers() = officersState.value
+
+    override suspend fun updateConfig(
+        config: RamadhanConfig,
+        adminId: String?,
+        ip: String?,
+    ): Outcome<RamadhanConfig> {
+        if (config.nights !in RamadhanConfig.MIN_NIGHTS..RamadhanConfig.MAX_NIGHTS) {
+            return Outcome.Failure(DomainError.Validation("nights", "Jumlah malam harus 29 atau 30"))
+        }
+        if (config.imsakOffsetMinutes !in
+            RamadhanConfig.MIN_IMSAK_OFFSET_MINUTES..RamadhanConfig.MAX_IMSAK_OFFSET_MINUTES
+        ) {
+            return Outcome.Failure(
+                DomainError.Validation("imsakOffsetMinutes", "Offset Imsak tidak valid"),
+            )
+        }
+        val saved = config.copy(updatedAt = 1L)
+        configState.value = saved
+        return Outcome.Success(saved)
+    }
+
+    override suspend fun replaceOfficers(
+        assignments: Map<Pair<LocalDate, RamadhanRole>, String>,
+        adminId: String?,
+        ip: String?,
+    ): Outcome<List<RamadhanOfficerAssignment>> {
+        val firstNight = configState.value.firstNightDate
+            ?: return Outcome.Failure(
+                DomainError.Validation("firstNightDate", "Atur tanggal malam pertama Tarawih."),
+            )
+        val lastNight = firstNight.plusDays(configState.value.effectiveNights.toLong() - 1)
+        if (assignments.keys.any { (date, _) -> date.isBefore(firstNight) || date.isAfter(lastNight) }) {
+            return Outcome.Failure(DomainError.Validation("date", "Tanggal di luar rentang Ramadhan"))
+        }
+        val saved = assignments.entries.mapIndexed { index, (key, officerId) ->
+            RamadhanOfficerAssignment(
+                id = "ro-${index + 1}",
+                date = key.first,
+                role = key.second,
+                officerId = officerId,
+            )
+        }
+        officersState.value = saved
+        return Outcome.Success(saved)
+    }
+}
+
 class TestFixture(
     val clock: TestClock = TestClock(Instant.parse("2026-12-05T00:00:00Z")),
 ) {
@@ -1032,6 +1092,7 @@ class TestFixture(
     val officerRepository = FakeOfficerRepository(store, clock)
     val assignmentRepository = FakeAssignmentRepository(store, clock)
     val fridayRepository = FakeFridayRepository(store, clock)
+    val ramadhanRepository = FakeRamadhanRepository()
     val announcementRepository = FakeAnnouncementRepository(store, clock)
     val displayConfigRepository = FakeDisplayConfigRepository(store)
     val sync = FakeSyncService()
@@ -1064,6 +1125,7 @@ class TestFixture(
         officers = officerRepository,
         assignments = assignmentRepository,
         friday = fridayRepository,
+        ramadhan = ramadhanRepository,
         announcements = announcementRepository,
         display = displayConfigRepository,
         background = background,

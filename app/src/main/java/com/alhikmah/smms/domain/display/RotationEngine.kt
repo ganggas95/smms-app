@@ -12,6 +12,7 @@ data class SlideConfig(
 data class SlideAvailability(
     val hasOfficers: Boolean = false,
     val hasFriday: Boolean = false,
+    val hasTarawih: Boolean = false,
     val hasAnnouncements: Boolean = false,
     val hasMedia: Boolean = false,
 )
@@ -89,6 +90,7 @@ object RotationEngine {
             SlideType.PRAYER -> true
             SlideType.OFFICERS -> availability.hasOfficers
             SlideType.FRIDAY -> availability.hasFriday
+            SlideType.TARAWIH -> availability.hasTarawih
             SlideType.ANNOUNCEMENTS -> availability.hasAnnouncements
             SlideType.MEDIA -> availability.hasMedia
         }

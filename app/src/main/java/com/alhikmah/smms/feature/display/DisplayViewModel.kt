@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import com.alhikmah.smms.domain.display.AudioEventScheduler
 import com.alhikmah.smms.domain.display.FridayDisplaySelector
 import com.alhikmah.smms.domain.display.PriorityThresholds
+import com.alhikmah.smms.domain.display.RamadhanDisplayState
+import com.alhikmah.smms.domain.display.RamadhanResolver
 import com.alhikmah.smms.domain.model.Announcement
 import com.alhikmah.smms.domain.model.AudioEvent
 import com.alhikmah.smms.domain.model.AudioMarker
@@ -28,6 +30,8 @@ import com.alhikmah.smms.domain.model.MosqueProfile
 import com.alhikmah.smms.domain.model.Officer
 import com.alhikmah.smms.domain.model.OfficerAssignment
 import com.alhikmah.smms.domain.model.PrayerSchedule
+import com.alhikmah.smms.domain.model.RamadhanConfig
+import com.alhikmah.smms.domain.model.RamadhanOfficerAssignment
 import com.alhikmah.smms.domain.repository.AnnouncementRepository
 import com.alhikmah.smms.domain.repository.AssignmentRepository
 import com.alhikmah.smms.domain.repository.DisplayBackgroundRepository
@@ -39,6 +43,7 @@ import com.alhikmah.smms.domain.repository.MediaRepository
 import com.alhikmah.smms.domain.repository.MosqueRepository
 import com.alhikmah.smms.domain.repository.OfficerRepository
 import com.alhikmah.smms.domain.repository.PrayerRepository
+import com.alhikmah.smms.domain.repository.RamadhanRepository
 import com.alhikmah.smms.domain.repository.SettingsRepository
 import com.alhikmah.smms.domain.settings.AppSettingKeys
 import com.alhikmah.smms.platform.AppClock
@@ -78,6 +83,7 @@ class DisplayViewModel(
     private val officers: OfficerRepository,
     private val assignments: AssignmentRepository,
     private val friday: FridayRepository,
+    private val ramadhan: RamadhanRepository,
     private val announcements: AnnouncementRepository,
     private val displayConfigs: DisplayConfigRepository,
     private val backgrounds: DisplayBackgroundRepository,
@@ -189,6 +195,11 @@ class DisplayViewModel(
         }
     }
 
+    private val ramadhanFlow = combine(
+        ramadhan.observeConfig(),
+        ramadhan.observeOfficers(),
+    ) { config, officers -> RamadhanData(config, officers) }
+
     private val coreFlow = combine(
         mosques.observeProfile(),
         scheduleFlow,
@@ -271,7 +282,8 @@ class DisplayViewModel(
         contentFlow,
         auxiliaryFlow,
         lowPowerFlow,
-    ) { base, content, auxiliary, lowPower ->
+        ramadhanFlow,
+    ) { base, content, auxiliary, lowPower, ramadhanData ->
         base.copy(
             inspirations = content.inspirations,
             assets = content.assets,
@@ -283,6 +295,7 @@ class DisplayViewModel(
             auxiliaryTimes = auxiliary.times,
             auxiliaryEnabled = auxiliary.enabled,
             lowPowerConfig = lowPower,
+            ramadhan = ramadhanData,
         )
     }
 
@@ -324,6 +337,20 @@ class DisplayViewModel(
             .filter { it.date == today }
             .associate { it.prayer to it.time }
         val isFriday = today.dayOfWeek == DayOfWeek.FRIDAY
+        val officerNames = snapshot.friday.people.officers.associate { it.id to it.name }
+        val auxiliaryImsak = snapshot.auxiliaryTimes
+            .firstOrNull { it.date == today && it.name == AuxiliaryTimeName.IMSAK }
+            ?.time
+        val ramadhanState: RamadhanDisplayState = RamadhanResolver.resolve(
+            config = snapshot.ramadhan.config,
+            today = today,
+            now = now,
+            zone = zone,
+            prayerTimes = prayerTimes,
+            auxiliaryImsak = auxiliaryImsak,
+            assignments = snapshot.ramadhan.officers,
+            officerNames = officerNames,
+        )
         val iqamahIntervals = snapshot.friday.people.core.rules.associate { it.prayer to it.intervalMinutes }
         val iqamahOverrides = snapshot.friday.people.core.overrides
             .filter { it.date == today }
@@ -346,6 +373,7 @@ class DisplayViewModel(
             fridayConfig = snapshot.fridayConfig,
             isFriday = isFriday,
             existingFilePaths = snapshot.existingFilePaths,
+            imsakSchedule = ramadhanState.imsakSchedule,
         )
         val hijri = profile?.let { HijriDateProvider.format(today, it.hijriOffsetDays) }
 
@@ -375,6 +403,7 @@ class DisplayViewModel(
             fridayConfig = snapshot.fridayConfig,
             lowPowerConfig = snapshot.lowPowerConfig,
             existingFilePaths = snapshot.existingFilePaths,
+            ramadhan = ramadhanState,
         )
 
         val signatureChanged = frame.planSignature != lastPlanSignature
@@ -422,6 +451,7 @@ class DisplayViewModel(
                 fridayConfig = snapshot.fridayConfig,
                 lowPowerConfig = snapshot.lowPowerConfig,
                 existingFilePaths = snapshot.existingFilePaths,
+                ramadhan = ramadhanState,
             )
         }
         clockMonitor.sample(clock.nowMillis(), System.nanoTime() / 1_000_000L)
@@ -493,6 +523,11 @@ class DisplayViewModel(
         val enabled: Set<AuxiliaryTimeName> = emptySet(),
     )
 
+    private data class RamadhanData(
+        val config: RamadhanConfig = RamadhanConfig(),
+        val officers: List<RamadhanOfficerAssignment> = emptyList(),
+    )
+
     private data class ContentData(
         val inspirations: List<InspirationItem> = emptyList(),
         val assets: List<MediaAsset> = emptyList(),
@@ -518,6 +553,7 @@ class DisplayViewModel(
         val auxiliaryEnabled: Set<AuxiliaryTimeName> = emptySet(),
         val fridayConfig: FridayConfig = FridayConfig(),
         val lowPowerConfig: LowPowerConfig = LowPowerConfig(),
+        val ramadhan: RamadhanData = RamadhanData(),
     )
 }
 
@@ -534,6 +570,7 @@ class DisplayViewModelFactory(
                 officers = container.officerRepository,
                 assignments = container.assignmentRepository,
                 friday = container.fridayRepository,
+                ramadhan = container.ramadhanRepository,
                 announcements = container.announcementRepository,
                 displayConfigs = container.displayConfigRepository,
                 backgrounds = container.displayBackgroundRepository,

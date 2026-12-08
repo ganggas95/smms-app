@@ -298,4 +298,29 @@ class ContentSelectorsTest {
         assertTrue(friday?.contains("Setiap hari") == true)
         assertTrue(friday?.contains("Hanya Jumat") == true)
     }
+
+    @Test
+    fun `ramadhan only running text is filtered outside ramadhan`() {
+        val items = listOf(
+            InspirationItem(
+                id = "normal",
+                category = InspirationCategory.QUOTE,
+                text = "Setiap hari",
+            ),
+            InspirationItem(
+                id = "ramadhan",
+                category = InspirationCategory.QUOTE,
+                text = "Hanya Ramadhan",
+                ramadhanOnly = true,
+            ),
+        )
+
+        val normal = InspirationFormatter.ticker(items, isRamadhan = false)
+        val ramadhan = InspirationFormatter.ticker(items, isRamadhan = true)
+
+        assertTrue(normal?.contains("Setiap hari") == true)
+        assertTrue(normal?.contains("Hanya Ramadhan") == false)
+        assertTrue(ramadhan?.contains("Setiap hari") == true)
+        assertTrue(ramadhan?.contains("Hanya Ramadhan") == true)
+    }
 }

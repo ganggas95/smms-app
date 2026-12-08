@@ -120,6 +120,22 @@ data class FridayInspirationFlagEntity(
 )
 
 @Entity(
+    tableName = "ramadhan_inspiration_flags",
+    foreignKeys = [
+        ForeignKey(
+            entity = InspirationEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["inspiration_id"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+)
+data class RamadhanInspirationFlagEntity(
+    @PrimaryKey @ColumnInfo(name = "inspiration_id") val inspirationId: String,
+    @ColumnInfo(name = "created_at") val createdAt: Long = 0L,
+)
+
+@Entity(
     tableName = "media_slides",
     foreignKeys = [
         ForeignKey(

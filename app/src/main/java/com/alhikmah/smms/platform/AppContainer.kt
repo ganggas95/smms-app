@@ -26,6 +26,7 @@ import com.alhikmah.smms.data.repository.RoomIqamahRepository
 import com.alhikmah.smms.data.repository.RoomMosqueRepository
 import com.alhikmah.smms.data.repository.RoomOfficerRepository
 import com.alhikmah.smms.data.repository.RoomPrayerRepository
+import com.alhikmah.smms.data.repository.RoomRamadhanRepository
 import com.alhikmah.smms.data.repository.RoomSessionRepository
 import com.alhikmah.smms.data.repository.RoomSettingsRepository
 import com.alhikmah.smms.security.PasswordHasher
@@ -92,6 +93,9 @@ class AppContainer(context: Context) {
     }
     val fridayRepository: RoomFridayRepository by lazy {
         RoomFridayRepository(database, clock, auditWriter)
+    }
+    val ramadhanRepository: RoomRamadhanRepository by lazy {
+        RoomRamadhanRepository(database, clock, auditWriter)
     }
     val announcementRepository: RoomAnnouncementRepository by lazy {
         RoomAnnouncementRepository(database, clock, auditWriter)
@@ -218,6 +222,7 @@ class AppContainer(context: Context) {
             officers = officerRepository,
             assignments = assignmentRepository,
             friday = fridayRepository,
+            ramadhan = ramadhanRepository,
             announcements = announcementRepository,
             display = displayConfigRepository,
             background = displayBackgroundRepository,

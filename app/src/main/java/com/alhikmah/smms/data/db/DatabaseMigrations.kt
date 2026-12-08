@@ -266,12 +266,96 @@ object DatabaseMigrations {
         }
     }
 
+    val MIGRATION_6_7: Migration = object : Migration(6, 7) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `ramadhan_config` (
+                    `id` TEXT NOT NULL,
+                    `enabled` INTEGER NOT NULL,
+                    `first_night_date` TEXT,
+                    `nights` INTEGER NOT NULL,
+                    `imsak_offset_minutes` INTEGER NOT NULL,
+                    `imsak_20_asset_id` TEXT,
+                    `imsak_10_asset_id` TEXT,
+                    `imsak_5_asset_id` TEXT,
+                    `imsak_now_asset_id` TEXT,
+                    `updated_at` INTEGER NOT NULL,
+                    PRIMARY KEY(`id`),
+                    FOREIGN KEY(`imsak_20_asset_id`) REFERENCES `media_assets`(`id`)
+                        ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(`imsak_10_asset_id`) REFERENCES `media_assets`(`id`)
+                        ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(`imsak_5_asset_id`) REFERENCES `media_assets`(`id`)
+                        ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(`imsak_now_asset_id`) REFERENCES `media_assets`(`id`)
+                        ON UPDATE NO ACTION ON DELETE RESTRICT
+                )
+                """.trimIndent(),
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_ramadhan_config_imsak_20_asset_id` " +
+                    "ON `ramadhan_config` (`imsak_20_asset_id`)",
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_ramadhan_config_imsak_10_asset_id` " +
+                    "ON `ramadhan_config` (`imsak_10_asset_id`)",
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_ramadhan_config_imsak_5_asset_id` " +
+                    "ON `ramadhan_config` (`imsak_5_asset_id`)",
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_ramadhan_config_imsak_now_asset_id` " +
+                    "ON `ramadhan_config` (`imsak_now_asset_id`)",
+            )
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `ramadhan_officers` (
+                    `id` TEXT NOT NULL,
+                    `night_date` TEXT NOT NULL,
+                    `role` TEXT NOT NULL,
+                    `officer_id` TEXT NOT NULL,
+                    PRIMARY KEY(`id`),
+                    FOREIGN KEY(`officer_id`) REFERENCES `officers`(`id`)
+                        ON UPDATE NO ACTION ON DELETE RESTRICT
+                )
+                """.trimIndent(),
+            )
+            db.execSQL(
+                "CREATE UNIQUE INDEX IF NOT EXISTS " +
+                    "`index_ramadhan_officers_night_date_role` " +
+                    "ON `ramadhan_officers` (`night_date`, `role`)",
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_ramadhan_officers_night_date` " +
+                    "ON `ramadhan_officers` (`night_date`)",
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_ramadhan_officers_officer_id` " +
+                    "ON `ramadhan_officers` (`officer_id`)",
+            )
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `ramadhan_inspiration_flags` (
+                    `inspiration_id` TEXT NOT NULL,
+                    `created_at` INTEGER NOT NULL,
+                    PRIMARY KEY(`inspiration_id`),
+                    FOREIGN KEY(`inspiration_id`) REFERENCES `inspiration_items`(`id`)
+                        ON UPDATE NO ACTION ON DELETE CASCADE
+                )
+                """.trimIndent(),
+            )
+        }
+    }
+
     val ALL: Array<Migration> = arrayOf(
         MIGRATION_1_2,
         MIGRATION_2_3,
         MIGRATION_3_4,
         MIGRATION_4_5,
         MIGRATION_5_6,
+        MIGRATION_6_7,
     )
 
     private fun migrateMosques(db: SupportSQLiteDatabase) {

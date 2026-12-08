@@ -24,6 +24,8 @@ import com.alhikmah.smms.data.db.dao.MediaSlideDao
 import com.alhikmah.smms.data.db.dao.MosqueDao
 import com.alhikmah.smms.data.db.dao.OfficerDao
 import com.alhikmah.smms.data.db.dao.PrayerScheduleDao
+import com.alhikmah.smms.data.db.dao.RamadhanDao
+import com.alhikmah.smms.data.db.dao.RamadhanInspirationFlagDao
 import com.alhikmah.smms.data.db.dao.SessionDao
 import com.alhikmah.smms.data.db.dao.SyncDao
 import com.alhikmah.smms.data.db.entity.AdminEntity
@@ -49,6 +51,9 @@ import com.alhikmah.smms.data.db.entity.MosqueEntity
 import com.alhikmah.smms.data.db.entity.OfficerAssignmentEntity
 import com.alhikmah.smms.data.db.entity.OfficerEntity
 import com.alhikmah.smms.data.db.entity.PrayerScheduleEntity
+import com.alhikmah.smms.data.db.entity.RamadhanConfigEntity
+import com.alhikmah.smms.data.db.entity.RamadhanInspirationFlagEntity
+import com.alhikmah.smms.data.db.entity.RamadhanOfficerEntity
 import com.alhikmah.smms.data.db.entity.SyncCandidateEntity
 import com.alhikmah.smms.data.db.entity.SyncMetadataEntity
 import com.alhikmah.smms.data.db.entity.SyncMonthCacheEntity
@@ -81,8 +86,11 @@ import com.alhikmah.smms.data.db.entity.SyncMonthCacheEntity
         FridayConfigEntity::class,
         FridayInspirationFlagEntity::class,
         MediaSlideEntity::class,
+        RamadhanConfigEntity::class,
+        RamadhanOfficerEntity::class,
+        RamadhanInspirationFlagEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -107,6 +115,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun auxiliaryTimeDao(): AuxiliaryTimeDao
     abstract fun fridayInspirationFlagDao(): FridayInspirationFlagDao
     abstract fun mediaSlideDao(): MediaSlideDao
+    abstract fun ramadhanDao(): RamadhanDao
+    abstract fun ramadhanInspirationFlagDao(): RamadhanInspirationFlagDao
 
     companion object {
         const val NAME = "smms.db"

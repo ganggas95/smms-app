@@ -20,6 +20,7 @@ enum class AudioCueKind {
     AZAN_MARKER,
     IQAMAH_MARKER,
     FRIDAY_AUDIO,
+    IMSAK_COUNTDOWN,
 }
 
 data class AudioCue(
@@ -32,6 +33,7 @@ data class AudioCue(
     val stopAt: Instant,
     val priority: Boolean = false,
     val kind: AudioCueKind = AudioCueKind.PRE_PRAYER,
+    val eventLabel: String? = null,
 )
 
 /**
@@ -57,6 +59,7 @@ object AudioEventScheduler {
         fridayConfig: FridayConfig = FridayConfig(),
         isFriday: Boolean = false,
         existingFilePaths: Set<String>? = null,
+        imsakSchedule: ImsakSchedule? = null,
     ): AudioCue? {
         val fridayMode = isFriday && fridayConfig.enabled
         // Only suppress the regular Zuhur audio when a Friday audio is actually configured;
@@ -83,6 +86,11 @@ object AudioEventScheduler {
         // An iqamah marker wins if both markers overlap (for example an iqamah interval of 0).
         iqamahMarker?.let { return it }
         azanMarker?.let { return it }
+
+        // Imsak countdown beats pre-prayer/Friday/global audio but never the azan/iqamah markers.
+        imsakSchedule?.let { schedule ->
+            resolveImsakCue(now, schedule, assets, existingFilePaths)?.let { return it }
+        }
 
         if (fridayMode) {
             val azan = prayerTimes[PrayerName.ZUHUR]
@@ -331,6 +339,44 @@ object AudioEventScheduler {
             priority = priority,
             kind = kind,
         )
+    }
+
+    private fun resolveImsakCue(
+        now: Instant,
+        schedule: ImsakSchedule,
+        assets: Map<String, MediaAsset>,
+        existingFilePaths: Set<String>?,
+    ): AudioCue? {
+        val slots = listOf(
+            20 to schedule.audio20AssetId,
+            10 to schedule.audio10AssetId,
+            5 to schedule.audio5AssetId,
+            0 to schedule.audioNowAssetId,
+        )
+        return slots.mapNotNull { (leadMinutes, assetId) ->
+            val asset = assetId?.takeIf { it.isNotBlank() }?.let { assets[it] }
+                ?: return@mapNotNull null
+            val source = sourceOf(asset, existingFilePaths) ?: return@mapNotNull null
+            val start = schedule.imsakAt.minusSeconds(leadMinutes * 60L)
+            val stop = start.plusMillis(markerDuration(asset))
+            if (now.isBefore(start) || !now.isBefore(stop)) return@mapNotNull null
+            AudioCue(
+                key = "${schedule.imsakAt.epochSecond}:IMSAK:${leadMinutes}:${asset.id}",
+                title = asset.title,
+                source = source,
+                loop = false,
+                prayer = PrayerName.SUBUH,
+                startAt = start,
+                stopAt = stop,
+                priority = false,
+                kind = AudioCueKind.IMSAK_COUNTDOWN,
+                eventLabel = if (leadMinutes == 0) {
+                    "Waktu Imsak"
+                } else {
+                    "Imsak $leadMinutes menit lagi"
+                },
+            )
+        }.maxByOrNull { it.startAt }
     }
 
     private fun markerDuration(asset: MediaAsset): Long {

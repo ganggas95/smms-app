@@ -18,6 +18,8 @@ import com.alhikmah.smms.domain.model.OfficerCategory
 import com.alhikmah.smms.domain.model.PrayerName
 import com.alhikmah.smms.domain.model.PrayerSchedule
 import com.alhikmah.smms.domain.model.PrayerSource
+import com.alhikmah.smms.domain.model.RamadhanConfig
+import com.alhikmah.smms.domain.model.RamadhanRole
 import com.alhikmah.smms.domain.settings.AppSettingKeys
 import com.alhikmah.smms.platform.AppClock
 import java.time.Instant
@@ -44,6 +46,7 @@ class RepositoryTest {
     private lateinit var assignments: RoomAssignmentRepository
     private lateinit var announcements: RoomAnnouncementRepository
     private lateinit var friday: RoomFridayRepository
+    private lateinit var ramadhan: RoomRamadhanRepository
     private lateinit var displayConfigs: RoomDisplayConfigRepository
     private lateinit var settings: RoomSettingsRepository
     private lateinit var admins: RoomAdminRepository
@@ -65,6 +68,7 @@ class RepositoryTest {
         assignments = RoomAssignmentRepository(database, clock, audit)
         announcements = RoomAnnouncementRepository(database, clock, audit)
         friday = RoomFridayRepository(database, clock, audit)
+        ramadhan = RoomRamadhanRepository(database, clock, audit)
         displayConfigs = RoomDisplayConfigRepository(database, clock, audit)
         settings = RoomSettingsRepository(database, clock)
         admins = RoomAdminRepository(database, clock, audit)
@@ -248,6 +252,34 @@ class RepositoryTest {
         assertNotNull(sessions.findByHash("token-hash"))
         sessions.deleteExpired(nowMillis + 120_000)
         assertTrue(sessions.findByHash("token-hash") == null)
+    }
+
+    @Test
+    fun ramadhanConfigAndMonthlyOfficersRoundTrip() = runBlocking {
+        val officer = createOfficer("Ustaz Ramadhan")
+        val firstNight = LocalDate.of(2027, 2, 17)
+        val config = RamadhanConfig(
+            firstNightDate = firstNight,
+            nights = 30,
+            imsakOffsetMinutes = 10,
+        )
+        assertIs<Outcome.Success<RamadhanConfig>>(ramadhan.updateConfig(config))
+        assertEquals(firstNight, ramadhan.getConfig().firstNightDate)
+
+        val saved = ramadhan.replaceOfficers(
+            mapOf((firstNight to RamadhanRole.IMAM) to officer.id),
+        )
+        assertIs<Outcome.Success<*>>(saved)
+        val officersForNight = ramadhan.getOfficers()
+        assertEquals(1, officersForNight.size)
+        assertEquals(RamadhanRole.IMAM, officersForNight.single().role)
+        assertEquals(officer.id, officersForNight.single().officerId)
+
+        val outsideRange = ramadhan.replaceOfficers(
+            mapOf((firstNight.plusDays(40) to RamadhanRole.IMAM) to officer.id),
+        )
+        assertIs<Outcome.Failure>(outsideRange)
+        assertEquals(1, ramadhan.getOfficers().size)
     }
 
     private suspend fun createOfficer(name: String): Officer {

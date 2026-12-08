@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import com.alhikmah.smms.data.db.AppDatabase
 import com.alhikmah.smms.data.db.entity.FridayInspirationFlagEntity
 import com.alhikmah.smms.data.db.entity.MediaAssetEntity
+import com.alhikmah.smms.data.db.entity.RamadhanInspirationFlagEntity
 import com.alhikmah.smms.data.db.toDomain
 import com.alhikmah.smms.data.db.toEntity
 import com.alhikmah.smms.domain.DomainError
@@ -39,15 +40,32 @@ class RoomInspirationRepository(
 ) : InspirationRepository {
     private val dao = database.inspirationDao()
     private val flagDao = database.fridayInspirationFlagDao()
+    private val ramadhanFlagDao = database.ramadhanInspirationFlagDao()
 
     override fun observeActive(): Flow<List<InspirationItem>> =
-        combine(dao.observeActive(), flagDao.observeAll()) { rows, flags ->
-            applyFridayFlags(rows, flags.map { it.inspirationId }.toSet())
+        combine(
+            dao.observeActive(),
+            flagDao.observeAll(),
+            ramadhanFlagDao.observeAll(),
+        ) { rows, fridayFlags, ramadhanFlags ->
+            applyFlags(
+                rows,
+                fridayFlags.map { it.inspirationId }.toSet(),
+                ramadhanFlags.map { it.inspirationId }.toSet(),
+            )
         }
 
     override fun observeAll(): Flow<List<InspirationItem>> =
-        combine(dao.observeAll(), flagDao.observeAll()) { rows, flags ->
-            applyFridayFlags(rows, flags.map { it.inspirationId }.toSet())
+        combine(
+            dao.observeAll(),
+            flagDao.observeAll(),
+            ramadhanFlagDao.observeAll(),
+        ) { rows, fridayFlags, ramadhanFlags ->
+            applyFlags(
+                rows,
+                fridayFlags.map { it.inspirationId }.toSet(),
+                ramadhanFlags.map { it.inspirationId }.toSet(),
+            )
         }
 
     override suspend fun getAll(): List<InspirationItem> =
@@ -70,7 +88,7 @@ class RoomInspirationRepository(
         )
         database.withTransaction {
             dao.upsert(saved.toEntity())
-            writeFridayFlag(saved)
+            writeFlags(saved)
             audit.record(
                 adminId = adminId,
                 action = "INSPIRATION_CREATE",
@@ -79,6 +97,7 @@ class RoomInspirationRepository(
                 summary = mapOf(
                     "category" to saved.category.id,
                     "fridayOnly" to saved.fridayOnly.toString(),
+                    "ramadhanOnly" to saved.ramadhanOnly.toString(),
                 ),
                 ip = ip,
             )
@@ -102,7 +121,7 @@ class RoomInspirationRepository(
         )
         database.withTransaction {
             dao.upsert(saved.toEntity())
-            writeFridayFlag(saved)
+            writeFlags(saved)
             audit.record(
                 adminId = adminId,
                 action = "INSPIRATION_UPDATE",
@@ -111,6 +130,7 @@ class RoomInspirationRepository(
                 summary = mapOf(
                     "category" to saved.category.id,
                     "fridayOnly" to saved.fridayOnly.toString(),
+                    "ramadhanOnly" to saved.ramadhanOnly.toString(),
                 ),
                 ip = ip,
             )
@@ -118,7 +138,7 @@ class RoomInspirationRepository(
         saved
     }
 
-    private suspend fun writeFridayFlag(item: InspirationItem) {
+    private suspend fun writeFlags(item: InspirationItem) {
         if (item.fridayOnly) {
             flagDao.upsert(
                 FridayInspirationFlagEntity(
@@ -129,13 +149,27 @@ class RoomInspirationRepository(
         } else {
             flagDao.delete(item.id)
         }
+        if (item.ramadhanOnly) {
+            ramadhanFlagDao.upsert(
+                RamadhanInspirationFlagEntity(
+                    inspirationId = item.id,
+                    createdAt = item.updatedAt,
+                ),
+            )
+        } else {
+            ramadhanFlagDao.delete(item.id)
+        }
     }
 
-    private fun applyFridayFlags(
+    private fun applyFlags(
         rows: List<com.alhikmah.smms.data.db.entity.InspirationEntity>,
         fridayIds: Set<String>,
+        ramadhanIds: Set<String>,
     ): List<InspirationItem> = rows.map { row ->
-        row.toDomain().copy(fridayOnly = row.id in fridayIds)
+        row.toDomain().copy(
+            fridayOnly = row.id in fridayIds,
+            ramadhanOnly = row.id in ramadhanIds,
+        )
     }
 
     override suspend fun delete(id: String, adminId: String?, ip: String?): Outcome<Unit> = dbOutcome {
@@ -273,9 +307,12 @@ class RoomMediaRepository(
                 assetDao.countAudioPriorityReferences(id) > 0 ||
                 assetDao.countAudioMarkerReferences(id) > 0 ||
                 assetDao.countFridayAudioReferences(id) > 0 ||
+                assetDao.countRamadhanAudioReferences(id) > 0 ||
                 assetDao.countSlideReferences(id) > 0
             ) {
-                throw DomainError.Conflict("Media masih dipakai oleh event, penanda, Jumat, atau slide.")
+                throw DomainError.Conflict(
+                    "Media masih dipakai oleh audio, penanda, Jumat, Ramadhan, atau slide.",
+                )
             }
             assetDao.delete(id)
             fileStore.delete(asset.filePath)

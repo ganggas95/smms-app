@@ -16,6 +16,7 @@ const NAV: NavItem[] = [
   { path: "/officers", label: "Petugas", group: "Data" },
   { path: "/assignments", label: "Penugasan", group: "Data" },
   { path: "/friday", label: "Jumat", group: "Konten" },
+  { path: "/ramadhan", label: "Ramadhan", group: "Konten" },
   { path: "/announcements", label: "Pengumuman", group: "Konten" },
   { path: "/display", label: "Tampilan TV", group: "Konten" },
   { path: "/inspirations", label: "Kata Mutiara", group: "Konten" },
@@ -35,6 +36,7 @@ const TITLES: Record<string, string> = {
   "/officers": "Petugas",
   "/assignments": "Penugasan Petugas",
   "/friday": "Jadwal Jumat",
+  "/ramadhan": "Ramadhan",
   "/announcements": "Pengumuman",
   "/display": "Tampilan TV",
   "/inspirations": "Kata Mutiara & Ayat",
@@ -148,7 +150,7 @@ export function Layout({
       <div className="main-column">
         <header className="topbar">
           <div className="topbar-title">
-            <span className="topbar-kicker">SMMS V1.1</span>
+            <span className="topbar-kicker">SMMS V1.3</span>
             <strong>{TITLES[path] ?? "Panel"}</strong>
           </div>
           <div className="topbar-right">

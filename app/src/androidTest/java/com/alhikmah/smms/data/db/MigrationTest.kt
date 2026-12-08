@@ -204,7 +204,45 @@ class MigrationTest {
         migrated.close()
     }
 
+    @Test
+    fun migrate6To7_createsRamadhanTables() {
+        helper.createDatabase(TEST_DB_6, 6).apply { close() }
+
+        val migrated = helper.runMigrationsAndValidate(
+            TEST_DB_6,
+            7,
+            true,
+            DatabaseMigrations.MIGRATION_6_7,
+        )
+
+        migrated.execSQL(
+            "INSERT INTO ramadhan_config " +
+                "(id, enabled, first_night_date, nights, imsak_offset_minutes, " +
+                "imsak_20_asset_id, imsak_10_asset_id, imsak_5_asset_id, " +
+                "imsak_now_asset_id, updated_at) " +
+                "VALUES ('default', 1, '2027-02-17', 30, 10, NULL, NULL, NULL, NULL, 1)",
+        )
+        migrated.query(
+            "SELECT first_night_date, nights FROM ramadhan_config WHERE id = 'default'",
+        ).use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals("2027-02-17", cursor.getString(0))
+            assertEquals(30, cursor.getInt(1))
+        }
+
+        migrated.query(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name IN " +
+                "('ramadhan_config', 'ramadhan_officers', 'ramadhan_inspiration_flags')",
+        ).use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals(3, cursor.getInt(0))
+        }
+
+        migrated.close()
+    }
+
     private companion object {
+        const val TEST_DB_6 = "smms-migration-6-7-test.db"
         const val TEST_DB_5 = "smms-migration-5-6-test.db"
         const val TEST_DB_4 = "smms-migration-4-5-test.db"
         const val TEST_DB_3 = "smms-migration-3-4-test.db"

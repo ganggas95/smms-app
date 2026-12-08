@@ -14,11 +14,17 @@ object InspirationFormatter {
     fun ticker(
         items: List<InspirationItem>,
         isFriday: Boolean = false,
+        isRamadhan: Boolean = false,
         seed: Long = 0L,
         maxCharacters: Int = 8000,
     ): String? {
         val candidates = items
-            .filter { it.isActive && (!it.fridayOnly || isFriday) && it.text.isNotBlank() }
+            .filter {
+                it.isActive &&
+                    (!it.fridayOnly || isFriday) &&
+                    (!it.ramadhanOnly || isRamadhan) &&
+                    it.text.isNotBlank()
+            }
             .distinctBy { it.id }
             .sortedWith(
                 compareBy<InspirationItem> { it.category.ordinal }

@@ -448,3 +448,18 @@ Rincian ada di [LOW_POWER.md](LOW_POWER.md).
 - [x] Uji A/B reboot emulator API 36: tanpa grant BAL memblokir peluncuran layar; dengan grant `BootReceiver` membuka `MainActivity`.
 - [x] Nama method test androidTest dinormalisasi (tanpa spasi) agar D8 menerima DEX < 040.
 - [ ] Uji toggle + reboot di Google TV fisik; verifikasi log `BootReceiver` dan perilaku auto-start.
+
+
+## 27. Status SMMS 1.3 — Fitur Ramadhan
+
+- [x] Halaman `/ramadhan` memiliki dua tab: Petugas Tarawih dan Countdown Imsak.
+- [x] Petugas per malam (Imam, Bilal, Do'a, Kultum/Pidato) disimpan untuk 29/30 malam.
+- [x] Slide `TARAWIH` menampilkan malam ini + malam berikutnya dan dilewati tanpa data.
+- [x] Empat slot audio Imsak (20/10/5/tepat waktu) diunggah sebagai media kategori IMSAK.
+- [x] Audio Imsak diputar pada titik yang tepat; penanda azan/iqamah tetap menang.
+- [x] Chip Imsak + hitung mundur 20 menit tampil di slide jadwal dan layar hemat daya.
+- [x] Checkbox `ramadhanOnly` pada inspirasi; teks Ramadhan hanya tampil saat fitur aktif.
+- [x] Migrasi Room 6→7, backup schema 7, dan pengamanan hapus aset audio Ramadhan.
+- [x] 210 unit test JVM lulus; 38 instrumented test lulus di emulator TV API 36; lint 0 error; release 1.3.0 (versionCode 12).
+- [ ] Uji audio nyata 20/10/5/tepat waktu di TV fisik.
+- [ ] Uji visual tabel 30 malam dan kartu audio pada lebar mobile 375/768/1024px.

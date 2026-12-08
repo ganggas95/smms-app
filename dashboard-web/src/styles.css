@@ -836,3 +836,60 @@ select.input { appearance: auto; }
   flex-wrap: wrap;
   flex: 1;
 }
+
+/* ---------- Ramadhan ---------- */
+.ramadhan-nights {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ramadhan-night {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px;
+  background: rgba(255, 255, 255, 0.015);
+}
+.ramadhan-night-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.ramadhan-night-head strong {
+  font-size: 0.95rem;
+}
+.ramadhan-role-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.imsak-slots {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.imsak-slot {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: rgba(255, 255, 255, 0.015);
+}
+.ramadhan-text-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 420px;
+  overflow-y: auto;
+}
+@media (max-width: 900px) {
+  .ramadhan-role-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .imsak-slots {
+    grid-template-columns: 1fr;
+  }
+}

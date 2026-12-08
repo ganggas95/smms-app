@@ -1,8 +1,11 @@
-# Pre-Production SMMS V1.2.8 — Google TV
+# Pre-Production SMMS V1.3.0 — Google TV
 
-**Tanggal:** 2026-12-07  
-**Target:** satu masjid, satu perangkat Google TV, local-first  
-**Status:** siap untuk uji perangkat. Automated gate hijau, release APK sudah ditandatangani.
+**Tanggal:** 2026-12-08
+
+**Target:** satu masjid, satu perangkat Google TV, local-first
+
+**Status:** siap untuk uji perangkat. Automated gate hijau (210 unit + 38 instrumented test),
+release APK 1.3.0 sudah ditandatangani, dan smoke test dasar di emulator TV lulus.
 UAT dan soak test perangkat masih harus dilakukan.
 
 Dokumen ini adalah panduan singkat untuk memasang, menguji, dan memutuskan kesiapan
@@ -17,14 +20,14 @@ rencana fitur di [SMMS_DEVELOPMENT_PLAN.md](SMMS_DEVELOPMENT_PLAN.md), dan test 
 | Aspek | Status | Bukti |
 |---|---|---|
 | Fitur inti FR-001 s.d. FR-016 | Selesai | Matriks §2 |
-| Fitur tambahan Phase 6 + tema + SMMS 1.1/1.2 | Selesai | Matriks §2, [PRAYER_EXTRAS.md](PRAYER_EXTRAS.md), [LOW_POWER.md](LOW_POWER.md), [PHASE_6_REPORT.md](PHASE_6_REPORT.md), [DISPLAY_THEMES.md](DISPLAY_THEMES.md) |
-| Unit test JVM | **190 test, 0 gagal** | `:app:testDebugUnitTest` |
-| Instrumented test | **36 test** (suite sesi sebelumnya + 1 test manifest overlay baru) | `:app:connectedDebugAndroidTest` di emulator TV API 36 |
+| Fitur tambahan Phase 6 + tema + SMMS 1.1/1.2/1.3 | Selesai | Matriks §2, [PRAYER_EXTRAS.md](PRAYER_EXTRAS.md), [LOW_POWER.md](LOW_POWER.md), [RAMADHAN.md](RAMADHAN.md), [PHASE_6_REPORT.md](PHASE_6_REPORT.md), [DISPLAY_THEMES.md](DISPLAY_THEMES.md) |
+| Unit test JVM | **210 test, 0 gagal** | `:app:testDebugUnitTest` |
+| Instrumented test | **38 test, 0 gagal** di emulator TV API 36 (termasuk migrasi 6→7) | `:app:connectedDebugAndroidTest` |
 | Lint | **0 error, 36 warning** | `:app:lintDebug` |
 | Build debug | Berhasil | `app-debug.apk` |
 | Build release + R8 | Berhasil | `app-release.apk` (signed) |
 | Dashboard typecheck + build | Berhasil | `pnpm build` (tsc + Vite) |
-| Smoke test release di emulator TV 4K | Berhasil pada 1.2.2; verifikasi visual 1.2.8 belum | §4, screenshot |
+| Smoke test release di emulator TV 4K | Install + health + dashboard 1.3.0 OK; verifikasi visual/audio Ramadhan belum | §4, screenshot |
 | Uji perangkat Google TV | **Belum** | Checklist §6 |
 | Soak 168 jam | **Belum** | §7 |
 | UAT takmir | **Belum** | §9 |
@@ -75,6 +78,12 @@ di TV fisik.
 | 1.2.6 | Audio utama Jumat sebelum tarhim | S + M | `/friday` tab Pengaturan Jumat, `friday.main_audio.*` |
 | 1.2.7 | Running text 3 konten acak/hari; sidebar mobile hamburger/X | S + M | `InspirationFormatter.kt`, `Layout.tsx`, `styles.css` |
 | 1.2.8 | Deklarasi izin Display over other apps agar SMMS muncul di special app access dan bisa di-allow (bantu fallback boot) | S + M | `AndroidManifest.xml`, [AUTO_START.md](AUTO_START.md) |
+| 1.3.0 | Halaman `/ramadhan` dua tab: Petugas Tarawih + Countdown Imsak | S + M | [RAMADHAN.md](RAMADHAN.md), `RamadhanPage.tsx` |
+| 1.3.0 | Petugas Tarawih per malam (Imam, Bilal, Do'a, Kultum/Pidato) untuk 29/30 malam | S + M | `/ramadhan`, `ramadhan_officers` |
+| 1.3.0 | Slide TV `TARAWIH`: malam ini + malam berikutnya | S + M | `DisplayScreen.kt`, `RamadhanResolver.kt` |
+| 1.3.0 | Audio Imsak 20/10/5/tepat waktu + hitung mundur visual | S + M | `/ramadhan`, `AudioEventScheduler.kt`, media kategori IMSAK |
+| 1.3.0 | Running text bercentang Ramadhan (digabung dengan teks biasa) | S + M | `/inspirations`, `ramadhan_inspiration_flags` |
+| 1.3.0 | Room v7 / backup schema 7 (migrasi 6→7, 29 tabel) | S + D | `DatabaseMigrations.kt`, `BackupTables.kt`, `MigrationTest` |
 
 Catatan: **S** berarti ada test otomatis dan build berhasil; tetap lakukan checklist manual
 karena tampilan, audio, remote, dan jaringan hanya bisa divalidasi di perangkat.
@@ -86,15 +95,21 @@ karena tampilan, audio, remote, dan jaringan hanya bisa divalidasi di perangkat.
 | Item | Nilai |
 |---|---|
 | APK build | `app/build/outputs/apk/release/app-release.apk` |
-| APK distribusi | `dist/smms-1.2.8-google-tv.apk` (salinan + `dist/release-info.txt`) |
+| APK distribusi | `dist/smms-1.3.0-google-tv.apk` (salinan + `dist/release-info.txt`) |
 | applicationId | `com.alhikmah.smms` |
-| versionName / versionCode | `1.2.8` / `11` |
-| Ukuran | ±16 MB |
+| versionName / versionCode | `1.3.0` / `12` |
+| Ukuran | 16.925.291 bytes (±16 MB) |
+| SHA-256 APK | `c77238bc8aed6e45750806f67f43ce4ae0a225dc9e7065028bdc74203e262c94` |
 | Signature | APK Signature Scheme v2, RSA 4096 |
 | Alias | `smms` |
 | Keystore | `keystore/smms-release.jks` (git-ignored) |
 | Properti signing | `keystore.properties` (git-ignored) |
 | Certificate SHA-256 | `23:CB:6D:15:9F:B4:B4:75:28:40:AB:93:9D:E9:20:9B:86:C1:EB:31:D7:69:24:ED:EF:B3:2B:3F:ED:83:33:30` |
+| Database | Room v7 / backup schema 7 |
+
+Upgrade dari 1.2.8: data lama dimigrasikan otomatis oleh Room 6→7. Tetap buat backup
+dashboard sebelum memasang APK. Backup v3–v6 masih dapat direstore; tabel Ramadhan
+dibersihkan bila tidak ada di manifest backup lama.
 
 > **PENTING — amankan keystore.** Salin `keystore/smms-release.jks` dan password di
 > `keystore.properties` ke tempat aman (password manager + backup offline). Tanpa kunci ini,
@@ -119,7 +134,7 @@ di-install**; Gradle akan memberi peringatan.
 
 Dijalankan pada emulator Android TV API 36, layout 4K (3840×2160) dan 1080p.
 
-Catatan: smoke test ini berasal dari rilis 1.2.2. Perubahan 1.2.3–1.2.8 (logo upload, audio Jumat, layout ticker/badge, auto-start Home, layout slide Jumat, running text 3 acak/hari, sidebar mobile, izin overlay) masih perlu diverifikasi visual di perangkat.
+Catatan: smoke test ini berasal dari rilis 1.2.2. Perubahan 1.2.3–1.3.0 (logo upload, audio Jumat, layout ticker/badge, auto-start Home, layout slide Jumat, running text 3 acak/hari, sidebar mobile, izin overlay, fitur Ramadhan) masih perlu diverifikasi visual dan audio di perangkat.
 
 - APK release terpasang dan launcher berjalan; aplikasi tidak crash.
 - Embedded server port 8080, `/api/v1/health` 200, dashboard 200, aset JS/CSS 200.
@@ -149,6 +164,11 @@ Catatan: smoke test ini berasal dari rilis 1.2.2. Perubahan 1.2.3–1.2.8 (logo 
   pada emulator TV API 36; toggle bisa di-allow. Uji A/B reboot di emulator: tanpa grant sistem
   mencatat `Background activity launch blocked` dan layar tidak terbuka; dengan grant
   `BootReceiver` berhasil membuka `MainActivity`.
+- 1.3.0: automated gate hijau (210 unit test, 38 instrumented test di emulator TV API 36,
+  lint, build debug/release, dashboard). Migrasi 6→7 tervalidasi. APK release 1.3.0
+  terpasang di emulator TV API 36; `/api/v1/health` melaporkan versi 1.3.0, dashboard HTTP 200,
+  dan tidak ada FATAL/ANR. Uji audio nyata 20/10/5/tepat waktu, tampilan 30 malam, dan
+  slide Tarawih di TV fisik **belum** dilakukan; lihat checklist §6.F4.
 
 Screenshot:
 
@@ -186,7 +206,7 @@ Screenshot:
    ```
 4. **Pasang APK release**:
    ```bash
-   adb install -r dist/smms-1.2.8-google-tv.apk
+   adb install -r dist/smms-1.3.0-google-tv.apk
    # atau: adb install -r app/build/outputs/apk/release/app-release.apk
    ```
    Jika muncul `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, APK lama ditandatangani kunci berbeda;
@@ -287,6 +307,18 @@ Centang setiap baris; catat tanggal, hasil, dan catatan.
 - [ ] Hari Jumat: tidak ada iqamah Zuhur; setelah azan muncul fase “KHUTBAH JUMAT”.
 - [ ] Setelah durasi khutbah, muncul “SHALAT JUMAT”; setelah durasi shalat, kembali normal.
 - [ ] Running text Jumat-saja muncul pada hari Jumat dan tidak muncul di hari lain.
+
+### F4. Ramadhan
+- [ ] Isi tanggal malam pertama Tarawih + jumlah malam (29/30); tabel Malam 1..N muncul.
+- [ ] Isi petugas malam ini + malam berikutnya (Imam, Bilal, Do'a, Kultum/Pidato); simpan sebulan.
+- [ ] TV menampilkan slide `PETUGAS TARAWIH` malam ini + malam berikutnya; tanpa petugas slide dilewati.
+- [ ] Unggah audio Imsak 20/10/5/tepat waktu; putar preview masing-masing.
+- [ ] Atur waktu Imsak beberapa menit dari sekarang; audio berbunyi tepat di titik 20/10/5 dan waktu Imsak.
+- [ ] Pastikan penanda azan/iqamah tetap menang bila overlap dengan audio Imsak.
+- [ ] Chip Imsak dan hitung mundur muncul di strip waktu tambahan dan layar hemat daya.
+- [ ] Centang beberapa teks Ramadhan; teks muncul selama fitur aktif dan hilang saat fitur dimatikan.
+- [ ] Matikan fitur Ramadhan; slide, Imsak, dan teks Ramadhan hilang tanpa restart.
+- [ ] Restore backup v6; tabel Ramadhan dibersihkan/default dan aplikasi tidak crash.
 
 ### G. Sync, backup, audit
 - [ ] Sync nonaktif secara default; tidak ada panggilan keluar tanpa opt-in.
@@ -417,6 +449,16 @@ Ini adalah batasan platform. Jangan menjanjikan auto-start universal pada semua 
 - Setelah restore backup lama, data/API benar tetapi frame TV dapat tertahan sampai aplikasi
   dibuka ulang. Verifikasi skenario restore di perangkat sebelum operasional.
 
+### Ramadhan
+
+- Satu konfigurasi Ramadhan aktif pada satu waktu; tidak ada histori multi-tahun.
+- Tanggal diisi manual Masehi; tidak ada deteksi Hijriah otomatis.
+- Jumlah malam 29 atau 30; default 30. Malam 1 adalah malam pertama Tarawih, Imsak pertama
+  pagi berikutnya.
+- Audio Imsak memakai kategori media `IMSAK`; hapus aset yang masih dipakai slot akan ditolak.
+- Running text memakai mekanisme 3 konten acak/hari; teks Ramadhan digabung dengan teks biasa.
+- Restore backup v6 membersihkan tabel Ramadhan; konfigurasi perlu diisi ulang.
+
 ### Ukuran APK
 
 Release ±16 MB karena font Google Sans + Amiri dibundel untuk TV dan dashboard. Font
@@ -436,6 +478,7 @@ UAT dilakukan bersama pengurus masjid minimal untuk skenario:
 6. Jalankan display satu hari penuh, termasuk pergantian waktu shalat.
 7. Backup, restore, dan verifikasi data.
 8. Simulasi internet putus.
+9. Siapkan satu bulan Ramadhan: petugas Tarawih, empat audio Imsak, dan running text Ramadhan.
 
 Catat hasil pada tabel berikut:
 

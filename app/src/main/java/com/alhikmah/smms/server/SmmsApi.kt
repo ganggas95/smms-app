@@ -14,6 +14,7 @@ import com.alhikmah.smms.domain.repository.IqamahRepository
 import com.alhikmah.smms.domain.repository.MosqueRepository
 import com.alhikmah.smms.domain.repository.OfficerRepository
 import com.alhikmah.smms.domain.repository.PrayerRepository
+import com.alhikmah.smms.domain.repository.RamadhanRepository
 import com.alhikmah.smms.domain.repository.SettingsRepository
 import com.alhikmah.smms.platform.AppClock
 import com.alhikmah.smms.server.security.AuthService
@@ -45,6 +46,7 @@ class SmmsApi(
     val officers: OfficerRepository,
     val assignments: AssignmentRepository,
     val friday: FridayRepository,
+    val ramadhan: RamadhanRepository,
     val announcements: AnnouncementRepository,
     val display: DisplayConfigRepository,
     val background: DisplayBackgroundRepository,

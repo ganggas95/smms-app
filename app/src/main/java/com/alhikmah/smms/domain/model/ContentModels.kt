@@ -23,6 +23,7 @@ data class InspirationItem(
     val createdAt: Long = 0L,
     val updatedAt: Long = 0L,
     val fridayOnly: Boolean = false,
+    val ramadhanOnly: Boolean = false,
 )
 
 enum class MediaKind(val id: String) {
@@ -43,6 +44,7 @@ enum class MediaCategory(val id: String, val label: String) {
     SHOLAWAT("SHOLAWAT", "Sholawat"),
     ADZAN("ADZAN", "Azan"),
     IQAMAH("IQAMAH", "Iqamah"),
+    IMSAK("IMSAK", "Imsak"),
     ;
 
     companion object {

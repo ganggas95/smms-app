@@ -11,6 +11,7 @@ const DEFAULT_DURATIONS: Record<string, number> = {
   PRAYER: 30,
   OFFICERS: 15,
   FRIDAY: 15,
+  TARAWIH: 15,
   ANNOUNCEMENTS: 20,
   MEDIA: 30,
 };
@@ -568,7 +569,7 @@ export function DisplayPage() {
       <Card title="Catatan perilaku TV" description="Aturan yang sudah diterapkan di layar.">
         <ul className="check-list">
           <li>Background berlaku global; priority azan/iqamah dan overlay QR tetap memakai panel gelap.</li>
-          <li>Slide Petugas, Jumat, dan Pengumuman dilewati bila tidak ada data.</li>
+          <li>Slide Petugas, Jumat, Tarawih, dan Pengumuman dilewati bila tidak ada data.</li>
           <li>Jadwal shalat selalu menjadi slide utama dan tidak dapat dimatikan.</li>
           <li>Countdown dihitung dari waktu absolut; perubahan jam memicu peringatan.</li>
         </ul>

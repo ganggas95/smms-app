@@ -10,6 +10,7 @@ import com.alhikmah.smms.domain.display.PrayerPriorityPolicy
 import com.alhikmah.smms.domain.display.PriorityMoment
 import com.alhikmah.smms.domain.display.PriorityState
 import com.alhikmah.smms.domain.display.PriorityThresholds
+import com.alhikmah.smms.domain.display.RamadhanDisplayState
 import com.alhikmah.smms.domain.display.RotationEngine
 import com.alhikmah.smms.domain.display.SlideAvailability
 import com.alhikmah.smms.domain.display.SlideConfig
@@ -110,6 +111,7 @@ data class DisplayFrame(
     val auxiliaryRows: List<AuxiliaryRow> = emptyList(),
     val isFriday: Boolean = false,
     val lowPower: LowPowerState = LowPowerState(),
+    val ramadhan: RamadhanDisplayState = RamadhanDisplayState(),
     val hasData: Boolean = false,
     val attribution: String? = null,
     val planSignature: String = "",
@@ -149,6 +151,7 @@ object DisplayFrameBuilder {
         fridayConfig: FridayConfig = FridayConfig(),
         lowPowerConfig: LowPowerConfig = LowPowerConfig(),
         existingFilePaths: Set<String>? = null,
+        ramadhan: RamadhanDisplayState = RamadhanDisplayState(),
     ): DisplayFrame {
         val today = now.atZone(zone).toLocalDate()
         val todaySchedules = schedules.filter { it.date == today }
@@ -217,6 +220,7 @@ object DisplayFrameBuilder {
         val availability = SlideAvailability(
             hasOfficers = assignments.any { it.imamId != null || it.muazinId != null },
             hasFriday = fridays.isNotEmpty(),
+            hasTarawih = ramadhan.hasTarawih,
             hasAnnouncements = activeAnnouncements.isNotEmpty(),
             hasMedia = media != null,
         )
@@ -240,6 +244,7 @@ object DisplayFrameBuilder {
         val nextKey = upcoming?.let { it.date to it.prayer }
         val auxiliaryRows = AuxiliaryTimeName.entries.mapNotNull { name ->
             if (name !in enabledAuxiliary) return@mapNotNull null
+            if (ramadhan.imsak != null && name == AuxiliaryTimeName.IMSAK) return@mapNotNull null
             val time = auxiliaryTimes
                 .firstOrNull { it.date == today && it.name == name }
                 ?.time
@@ -279,6 +284,7 @@ object DisplayFrameBuilder {
             runningText = InspirationFormatter.ticker(
                 items = inspirations,
                 isFriday = isFriday,
+                isRamadhan = ramadhan.active,
                 seed = today.toEpochDay(),
             ),
             media = media,
@@ -287,10 +293,12 @@ object DisplayFrameBuilder {
             auxiliaryRows = auxiliaryRows,
             isFriday = isFriday,
             lowPower = lowPower,
+            ramadhan = ramadhan,
             hasData = todaySchedules.isNotEmpty(),
             attribution = if (todaySchedules.any { it.source == PrayerSource.SYNC }) ATTRIBUTION else null,
             planSignature = plan.slides.joinToString("|") { "${it.type.id}:${it.durationSeconds}" } +
-                "|media:${media?.source ?: "-"}:${media?.durationSeconds ?: 0}",
+                "|media:${media?.source ?: "-"}:${media?.durationSeconds ?: 0}" +
+                "|tarawih:${ramadhan.hasTarawih}",
         )
     }
 }

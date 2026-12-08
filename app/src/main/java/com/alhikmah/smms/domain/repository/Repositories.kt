@@ -19,6 +19,9 @@ import com.alhikmah.smms.domain.model.Officer
 import com.alhikmah.smms.domain.model.OfficerAssignment
 import com.alhikmah.smms.domain.model.PrayerName
 import com.alhikmah.smms.domain.model.PrayerSchedule
+import com.alhikmah.smms.domain.model.RamadhanConfig
+import com.alhikmah.smms.domain.model.RamadhanOfficerAssignment
+import com.alhikmah.smms.domain.model.RamadhanRole
 import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 
@@ -135,6 +138,23 @@ interface AssignmentRepository {
         adminId: String? = null,
         ip: String? = null,
     ): Outcome<Unit>
+}
+
+interface RamadhanRepository {
+    fun observeConfig(): Flow<RamadhanConfig>
+    fun observeOfficers(): Flow<List<RamadhanOfficerAssignment>>
+    suspend fun getConfig(): RamadhanConfig
+    suspend fun getOfficers(): List<RamadhanOfficerAssignment>
+    suspend fun updateConfig(
+        config: RamadhanConfig,
+        adminId: String? = null,
+        ip: String? = null,
+    ): Outcome<RamadhanConfig>
+    suspend fun replaceOfficers(
+        assignments: Map<Pair<LocalDate, RamadhanRole>, String>,
+        adminId: String? = null,
+        ip: String? = null,
+    ): Outcome<List<RamadhanOfficerAssignment>>
 }
 
 interface FridayRepository {

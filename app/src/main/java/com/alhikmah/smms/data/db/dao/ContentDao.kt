@@ -10,6 +10,7 @@ import com.alhikmah.smms.data.db.entity.FridayInspirationFlagEntity
 import com.alhikmah.smms.data.db.entity.InspirationEntity
 import com.alhikmah.smms.data.db.entity.MediaAssetEntity
 import com.alhikmah.smms.data.db.entity.MediaSlideEntity
+import com.alhikmah.smms.data.db.entity.RamadhanInspirationFlagEntity
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -52,6 +53,24 @@ interface FridayInspirationFlagDao {
 }
 
 @Dao
+interface RamadhanInspirationFlagDao {
+    @Query("SELECT * FROM ramadhan_inspiration_flags")
+    fun observeAll(): Flow<List<RamadhanInspirationFlagEntity>>
+
+    @Query("SELECT * FROM ramadhan_inspiration_flags")
+    suspend fun getAll(): List<RamadhanInspirationFlagEntity>
+
+    @Query("SELECT * FROM ramadhan_inspiration_flags WHERE inspiration_id = :id LIMIT 1")
+    suspend fun getById(id: String): RamadhanInspirationFlagEntity?
+
+    @Upsert
+    suspend fun upsert(entity: RamadhanInspirationFlagEntity)
+
+    @Query("DELETE FROM ramadhan_inspiration_flags WHERE inspiration_id = :id")
+    suspend fun delete(id: String)
+}
+
+@Dao
 interface MediaAssetDao {
     @Query("SELECT * FROM media_assets ORDER BY created_at DESC")
     fun observeAll(): Flow<List<MediaAssetEntity>>
@@ -73,6 +92,13 @@ interface MediaAssetDao {
 
     @Query("SELECT COUNT(*) FROM friday_config WHERE audio_asset_id = :id")
     suspend fun countFridayAudioReferences(id: String): Int
+
+    @Query(
+        "SELECT COUNT(*) FROM ramadhan_config WHERE imsak_20_asset_id = :id " +
+            "OR imsak_10_asset_id = :id OR imsak_5_asset_id = :id " +
+            "OR imsak_now_asset_id = :id",
+    )
+    suspend fun countRamadhanAudioReferences(id: String): Int
 
     @Upsert
     suspend fun upsert(entity: MediaAssetEntity)

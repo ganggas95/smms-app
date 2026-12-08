@@ -372,6 +372,7 @@ data class InspirationDto(
     val createdAt: Long = 0L,
     val updatedAt: Long = 0L,
     val fridayOnly: Boolean = false,
+    val ramadhanOnly: Boolean = false,
 )
 
 @Serializable
@@ -383,6 +384,7 @@ data class InspirationRequest(
     val sortOrder: Int = 0,
     val isActive: Boolean = true,
     val fridayOnly: Boolean = false,
+    val ramadhanOnly: Boolean = false,
 )
 
 @Serializable
@@ -510,4 +512,40 @@ data class MediaSlideRequest(
     val activeUntil: Long? = null,
     val priority: Int = 0,
     val enabled: Boolean = true,
+)
+
+@Serializable
+data class RamadhanConfigDto(
+    val enabled: Boolean = true,
+    val firstNightDate: String? = null,
+    val nights: Int = 30,
+    val imsakOffsetMinutes: Int = 10,
+    val imsak20AssetId: String? = null,
+    val imsak10AssetId: String? = null,
+    val imsak5AssetId: String? = null,
+    val imsakNowAssetId: String? = null,
+    val updatedAt: Long = 0L,
+)
+
+@Serializable
+data class RamadhanOfficerDto(
+    val id: String,
+    val date: String,
+    val role: String,
+    val officerId: String,
+)
+
+@Serializable
+data class RamadhanOfficerListDto(val items: List<RamadhanOfficerDto>)
+
+@Serializable
+data class RamadhanOfficerRequest(
+    val date: String,
+    val role: String,
+    val officerId: String,
+)
+
+@Serializable
+data class RamadhanOfficersRequest(
+    val assignments: List<RamadhanOfficerRequest> = emptyList(),
 )

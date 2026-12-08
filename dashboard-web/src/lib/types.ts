@@ -295,6 +295,7 @@ export interface Inspiration {
   createdAt: number;
   updatedAt: number;
   fridayOnly: boolean;
+  ramadhanOnly: boolean;
 }
 
 export interface InspirationList {
@@ -395,4 +396,27 @@ export interface MediaSlide {
 
 export interface MediaSlideList {
   items: MediaSlide[];
+}
+
+export interface RamadhanConfig {
+  enabled: boolean;
+  firstNightDate: string | null;
+  nights: number;
+  imsakOffsetMinutes: number;
+  imsak20AssetId: string | null;
+  imsak10AssetId: string | null;
+  imsak5AssetId: string | null;
+  imsakNowAssetId: string | null;
+  updatedAt: number;
+}
+
+export interface RamadhanOfficer {
+  id: string;
+  date: string;
+  role: string;
+  officerId: string;
+}
+
+export interface RamadhanOfficerList {
+  items: RamadhanOfficer[];
 }

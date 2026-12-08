@@ -108,6 +108,7 @@ enum class SlideType(val id: String, val label: String) {
     PRAYER("PRAYER", "Jadwal Shalat"),
     OFFICERS("OFFICERS", "Petugas"),
     FRIDAY("FRIDAY", "Informasi Jumat"),
+    TARAWIH("TARAWIH", "Petugas Tarawih"),
     ANNOUNCEMENTS("ANNOUNCEMENTS", "Pengumuman"),
     MEDIA("MEDIA", "Video / Live"),
     ;

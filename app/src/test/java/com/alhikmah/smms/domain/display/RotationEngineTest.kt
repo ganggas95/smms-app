@@ -93,4 +93,18 @@ class RotationEngineTest {
     fun `empty plan has no current slide`() {
         assertNull(RotationEngine.current(SlidePlan(emptyList()), 0))
     }
+
+    @Test
+    fun `tarawih slide is available only when data exists`() {
+        val tarawihConfigs = listOf(
+            SlideConfig(SlideType.PRAYER, 30, true, 0),
+            SlideConfig(SlideType.TARAWIH, 15, true, 1),
+        )
+
+        val withoutData = RotationEngine.plan(tarawihConfigs, SlideAvailability())
+        val withData = RotationEngine.plan(tarawihConfigs, SlideAvailability(hasTarawih = true))
+
+        assertEquals(listOf(SlideType.PRAYER), withoutData.slides.map { it.type })
+        assertEquals(listOf(SlideType.PRAYER, SlideType.TARAWIH), withData.slides.map { it.type })
+    }
 }

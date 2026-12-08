@@ -418,6 +418,7 @@ private fun InspirationRequest.toDomain(id: String): InspirationItem =
         sortOrder = sortOrder,
         isActive = isActive,
         fridayOnly = fridayOnly,
+        ramadhanOnly = ramadhanOnly,
     )
 
 private fun MediaSlideRequest.toDomain(id: String): MediaSlide =

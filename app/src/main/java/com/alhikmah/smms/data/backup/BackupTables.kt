@@ -31,9 +31,12 @@ object BackupTables {
         "audio_priority_events",
         "audio_markers",
         "media_slides",
+        "ramadhan_config",
+        "ramadhan_officers",
+        "ramadhan_inspiration_flags",
     )
 
-    const val SCHEMA_VERSION = 6
+    const val SCHEMA_VERSION = 7
     val CONTENT_TABLES: List<String> = listOf(
         "inspiration_items",
         "friday_inspiration_flags",
@@ -42,5 +45,8 @@ object BackupTables {
         "audio_priority_events",
         "audio_markers",
         "media_slides",
+        "ramadhan_config",
+        "ramadhan_officers",
+        "ramadhan_inspiration_flags",
     )
 }

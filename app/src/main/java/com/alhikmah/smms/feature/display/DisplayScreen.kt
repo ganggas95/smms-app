@@ -63,14 +63,18 @@ import androidx.tv.material3.Text
 import com.alhikmah.smms.BuildConfig
 import com.alhikmah.smms.domain.display.AudioCueKind
 import com.alhikmah.smms.domain.display.PriorityState
+import com.alhikmah.smms.domain.display.TarawihNightDisplay
 import com.alhikmah.smms.domain.media.MediaDisplay
 import com.alhikmah.smms.domain.model.DisplayBackground
 import com.alhikmah.smms.domain.model.DisplayThemeId
 import com.alhikmah.smms.domain.model.FridayRole
 import com.alhikmah.smms.domain.model.PrayerName
+import com.alhikmah.smms.domain.model.RamadhanRole
 import com.alhikmah.smms.domain.model.SlideType
 import com.alhikmah.smms.platform.NetworkState
 import com.alhikmah.smms.platform.QrCodeGenerator
+import java.time.Duration
+import java.time.Instant
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -146,6 +150,7 @@ fun DisplayScreen(
                                 SlideType.PRAYER -> PrayerSlide(frame, clockStateFlow = clockStateFlow)
                                 SlideType.OFFICERS -> OfficersSlide(frame)
                                 SlideType.FRIDAY -> FridaySlide(frame)
+                                SlideType.TARAWIH -> TarawihSlide(frame)
                                 SlideType.ANNOUNCEMENTS -> AnnouncementsSlide(frame)
                                 SlideType.MEDIA -> MediaSlideView(
                                     frame = frame,
@@ -263,6 +268,33 @@ private fun LowPowerScreen(
                     style = MaterialTheme.typography.headlineMedium,
                     color = Color(0xFF2DD4BF),
                 )
+            }
+            frame.ramadhan.imsak?.let { imsak ->
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    text = "Imsak",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color(0xFF8FB3BC),
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(
+                        text = imsak.time.format(TIME_FORMAT),
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = Color(0xFFFFD166),
+                    )
+                    imsak.countdownTarget?.let { target ->
+                        LiveCountdownText(
+                            target = target,
+                            clockStateFlow = clockStateFlow,
+                            fallbackNow = now,
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = Color(0xFF2DD4BF),
+                        )
+                    }
+                }
             }
             if (end != null) {
                 Spacer(Modifier.height(12.dp))
@@ -468,6 +500,7 @@ private fun PrayerSlide(
                 )
                 PrayerScheduleCard(
                     frame = frame,
+                    clockStateFlow = clockStateFlow,
                     theme = theme,
                     compact = compact,
                     modifier = Modifier.weight(0.58f).fillMaxSize(),
@@ -480,6 +513,7 @@ private fun PrayerSlide(
             ) {
                 PrayerScheduleCard(
                     frame = frame,
+                    clockStateFlow = clockStateFlow,
                     theme = theme,
                     compact = compact,
                     modifier = Modifier.weight(0.58f).fillMaxSize(),
@@ -505,6 +539,7 @@ private fun PrayerSlide(
                 )
                 PrayerGridRow(
                     frame = frame,
+                    clockStateFlow = clockStateFlow,
                     theme = theme,
                     compact = compact,
                     modifier = Modifier.fillMaxWidth().weight(0.52f),
@@ -698,6 +733,7 @@ private fun NextPrayerBanner(
 @Composable
 private fun PrayerGridRow(
     frame: DisplayFrame,
+    clockStateFlow: StateFlow<DisplayClockState>?,
     theme: DisplayThemeSpec,
     compact: Boolean,
     modifier: Modifier = Modifier,
@@ -752,7 +788,7 @@ private fun PrayerGridRow(
                 }
             }
         }
-        AuxiliaryTimeStrip(frame, theme, compact)
+        AuxiliaryTimeStrip(frame, theme, compact, clockStateFlow)
         if (frame.missingPrayers.isNotEmpty()) {
             Text(
                 text = "Data belum lengkap: " + frame.missingPrayers.joinToString(", ") { it.label },
@@ -766,6 +802,7 @@ private fun PrayerGridRow(
 @Composable
 private fun PrayerScheduleCard(
     frame: DisplayFrame,
+    clockStateFlow: StateFlow<DisplayClockState>?,
     theme: DisplayThemeSpec,
     compact: Boolean,
     modifier: Modifier = Modifier,
@@ -781,7 +818,7 @@ private fun PrayerScheduleCard(
         frame.prayerRows.forEach { row ->
             PrayerRowView(row, theme, compact)
         }
-        AuxiliaryTimeStrip(frame, theme, compact)
+        AuxiliaryTimeStrip(frame, theme, compact, clockStateFlow)
         if (frame.missingPrayers.isNotEmpty()) {
             Text(
                 text = "Data belum lengkap: " +
@@ -798,8 +835,10 @@ private fun AuxiliaryTimeStrip(
     frame: DisplayFrame,
     theme: DisplayThemeSpec,
     compact: Boolean,
+    clockStateFlow: StateFlow<DisplayClockState>?,
 ) {
-    if (frame.auxiliaryRows.isEmpty()) return
+    val imsak = frame.ramadhan.imsak
+    if (frame.auxiliaryRows.isEmpty() && imsak == null) return
     val chipVerticalPadding = if (compact) 4.dp else 6.dp
     val timeStyle = if (compact) {
         MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp, lineHeight = 24.sp)
@@ -849,8 +888,60 @@ private fun AuxiliaryTimeStrip(
                     )
                 }
             }
+            imsak?.let { row ->
+                Row(
+                    modifier = Modifier
+                        .background(theme.innerCard, RoundedCornerShape(10.dp))
+                        .border(1.dp, theme.highlight, RoundedCornerShape(10.dp))
+                        .padding(horizontal = 10.dp, vertical = chipVerticalPadding),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "Imsak",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = theme.highlight,
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = row.time.format(TIME_FORMAT),
+                        style = timeStyle,
+                        color = theme.primaryText,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    row.countdownTarget?.let { target ->
+                        Spacer(Modifier.width(8.dp))
+                        LiveCountdownText(
+                            target = target,
+                            clockStateFlow = clockStateFlow,
+                            fallbackNow = frame.now,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = theme.highlight,
+                        )
+                    }
+                }
+            }
         }
     }
+}
+
+@Composable
+private fun LiveCountdownText(
+    target: Instant,
+    clockStateFlow: StateFlow<DisplayClockState>?,
+    fallbackNow: java.time.ZonedDateTime,
+    style: TextStyle,
+    color: Color,
+) {
+    val clockState = clockStateFlow?.collectAsStateWithLifecycle()?.value
+    val now = clockState?.now ?: fallbackNow
+    val remaining = Duration.between(now.toInstant(), target).seconds.coerceAtLeast(0)
+    Text(
+        text = formatCountdown(remaining),
+        style = style,
+        color = color,
+        fontWeight = FontWeight.Bold,
+        maxLines = 1,
+    )
 }
 
 @Composable
@@ -1052,8 +1143,8 @@ private fun FridayCard(
                     horizontalArrangement = Arrangement.spacedBy(roleGap),
                 ) {
                     row.forEach { role ->
-                        FridayRoleCell(
-                            role = role,
+                        RoleInfoCell(
+                            label = role.label,
                             name = friday.roles[role],
                             compact = compact,
                             modifier = Modifier.weight(1f).fillMaxHeight(),
@@ -1066,8 +1157,8 @@ private fun FridayCard(
 }
 
 @Composable
-private fun FridayRoleCell(
-    role: FridayRole,
+private fun RoleInfoCell(
+    label: String,
     name: String?,
     compact: Boolean,
     modifier: Modifier = Modifier,
@@ -1091,7 +1182,7 @@ private fun FridayRoleCell(
             .padding(horizontal = horizontalPadding, vertical = verticalPadding),
         verticalArrangement = Arrangement.Center,
     ) {
-        Text(role.label, style = labelStyle, color = theme.mutedText, maxLines = 1)
+        Text(label, style = labelStyle, color = theme.mutedText, maxLines = 1)
         Text(
             text = name ?: "Belum ditentukan",
             style = nameStyle,
@@ -1100,6 +1191,111 @@ private fun FridayRoleCell(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+    }
+}
+
+@Composable
+private fun TarawihSlide(frame: DisplayFrame) {
+    val theme = LocalDisplayTheme.current
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val compact = maxHeight < COMPACT_LAYOUT_HEIGHT
+        val nights = frame.ramadhan.tarawih
+        if (nights.isEmpty()) {
+            Column(modifier = Modifier.fillMaxSize().padding(24.dp)) {
+                Text(
+                    "Belum ada petugas Tarawih.",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = theme.mutedText,
+                )
+            }
+            return@BoxWithConstraints
+        }
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp),
+        ) {
+            SlideTitle("PETUGAS TARAWIH")
+            nights.take(2).forEachIndexed { index, night ->
+                TarawihCard(
+                    night = night,
+                    label = if (index == 0) "MALAM INI" else "MALAM BERIKUTNYA",
+                    compact = compact,
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TarawihCard(
+    night: TarawihNightDisplay,
+    label: String,
+    compact: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val theme = LocalDisplayTheme.current
+    val cardPadding = if (compact) 8.dp else 10.dp
+    val headerGap = if (compact) 4.dp else 6.dp
+    val roleGap = if (compact) 6.dp else 8.dp
+    val labelStyle = if (compact) {
+        MaterialTheme.typography.titleSmall
+    } else {
+        MaterialTheme.typography.labelLarge
+    }
+    val dateStyle = if (compact) {
+        MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, lineHeight = 26.sp)
+    } else {
+        MaterialTheme.typography.headlineSmall.copy(fontSize = 22.sp, lineHeight = 28.sp)
+    }
+    Column(
+        modifier = modifier
+            .background(theme.innerCard, RoundedCornerShape(18.dp))
+            .padding(cardPadding),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "$label · MALAM ${night.nightIndex}",
+                style = labelStyle,
+                color = theme.accent,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(
+                text = night.date.format(SHORT_DATE_FORMAT),
+                modifier = Modifier.weight(1f),
+                style = dateStyle,
+                color = theme.highlight,
+                textAlign = TextAlign.End,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Spacer(Modifier.height(headerGap))
+        Column(
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            verticalArrangement = Arrangement.spacedBy(roleGap),
+        ) {
+            RamadhanRole.entries.chunked(2).forEach { row ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(roleGap),
+                ) {
+                    row.forEach { role ->
+                        RoleInfoCell(
+                            label = role.label,
+                            name = night.roles[role],
+                            compact = compact,
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -1160,12 +1356,14 @@ private fun AudioActiveView(frame: DisplayFrame) {
         AudioCueKind.AZAN_MARKER -> "PENANDA AZAN"
         AudioCueKind.IQAMAH_MARKER -> "PENANDA IQAMAH"
         AudioCueKind.FRIDAY_AUDIO -> "AUDIO JUMAT"
+        AudioCueKind.IMSAK_COUNTDOWN -> "HITUNG MUNDUR IMSAK"
         else -> "AUDIO SEBELUM SHALAT"
     }
     val detail = when (cue?.kind) {
         AudioCueKind.AZAN_MARKER -> "Waktu azan ${cue.prayer.label} telah tiba"
         AudioCueKind.IQAMAH_MARKER -> "Waktu iqamah ${cue.prayer.label} telah tiba"
         AudioCueKind.FRIDAY_AUDIO -> "Menuju azan Jumat"
+        AudioCueKind.IMSAK_COUNTDOWN -> cue.eventLabel ?: "Menuju Imsak"
         else -> "Menuju ${cue?.prayer?.label ?: "shalat"}"
     }
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -1506,6 +1704,7 @@ private fun Footer(frame: DisplayFrame, network: NetworkState, setupPin: String?
                     AudioCueKind.AZAN_MARKER -> "Penanda azan: "
                     AudioCueKind.IQAMAH_MARKER -> "Penanda iqamah: "
                     AudioCueKind.FRIDAY_AUDIO -> "Audio Jumat: "
+                    AudioCueKind.IMSAK_COUNTDOWN -> "Audio Imsak: "
                     AudioCueKind.PRIORITY -> "Audio prioritas: "
                     AudioCueKind.PRE_PRAYER -> "Audio: "
                 }

@@ -9,6 +9,7 @@ import com.alhikmah.smms.server.routes.backupRoutes
 import com.alhikmah.smms.server.routes.contentRoutes
 import com.alhikmah.smms.server.routes.configurationRoutes
 import com.alhikmah.smms.server.routes.publicAuthRoutes
+import com.alhikmah.smms.server.routes.ramadhanRoutes
 import com.alhikmah.smms.server.routes.syncRoutes
 import com.alhikmah.smms.server.routes.systemRoutes
 import io.ktor.http.HttpStatusCode
@@ -129,6 +130,7 @@ fun Application.smmsApiModule(api: SmmsApi) {
             publicAuthRoutes(api)
             authenticatedSessionRoutes(api)
             configurationRoutes(api)
+            ramadhanRoutes(api)
             systemRoutes(api)
             backupRoutes(api)
             contentRoutes(api)

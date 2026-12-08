@@ -1,6 +1,9 @@
 package com.alhikmah.smms.feature.display
 
 import com.alhikmah.smms.domain.display.PriorityState
+import com.alhikmah.smms.domain.display.RamadhanDisplayState
+import com.alhikmah.smms.domain.display.RamadhanImsakDisplay
+import com.alhikmah.smms.domain.display.TarawihNightDisplay
 import com.alhikmah.smms.domain.model.Announcement
 import com.alhikmah.smms.domain.model.AuxiliaryTime
 import com.alhikmah.smms.domain.model.AuxiliaryTimeName
@@ -20,6 +23,7 @@ import com.alhikmah.smms.domain.model.OfficerCategory
 import com.alhikmah.smms.domain.model.PrayerName
 import com.alhikmah.smms.domain.model.PrayerSchedule
 import com.alhikmah.smms.domain.model.PrayerSource
+import com.alhikmah.smms.domain.model.RamadhanRole
 import com.alhikmah.smms.domain.model.SlideType
 import java.time.Instant
 import java.time.LocalDate
@@ -246,6 +250,82 @@ class DisplayFrameBuilderTest {
         assertTrue(frame.attribution?.contains("EQuran.id") == true)
     }
 
+    @Test
+    fun `ramadhan only running text is shown only during ramadhan`() {
+        val items = listOf(
+            InspirationItem(
+                id = "normal",
+                category = InspirationCategory.QUOTE,
+                text = "Teks harian",
+            ),
+            InspirationItem(
+                id = "ramadhan",
+                category = InspirationCategory.QUOTE,
+                text = "Teks Ramadhan",
+                ramadhanOnly = true,
+            ),
+        )
+
+        val normal = build(inspirations = items)
+        val ramadhan = build(
+            inspirations = items,
+            ramadhan = RamadhanDisplayState(active = true),
+        )
+
+        assertTrue(normal.runningText?.contains("Teks harian") == true)
+        assertTrue(normal.runningText?.contains("Teks Ramadhan") == false)
+        assertTrue(ramadhan.runningText?.contains("Teks harian") == true)
+        assertTrue(ramadhan.runningText?.contains("Teks Ramadhan") == true)
+    }
+
+    @Test
+    fun `ramadhan imsak row replaces global auxiliary imsak`() {
+        val frame = build(
+            auxiliaryTimes = listOf(
+                AuxiliaryTime(
+                    id = "aux-imsak",
+                    date = date,
+                    name = AuxiliaryTimeName.IMSAK,
+                    time = LocalTime.parse("04:08"),
+                ),
+            ),
+            enabledAuxiliary = setOf(AuxiliaryTimeName.IMSAK),
+            ramadhan = RamadhanDisplayState(
+                active = true,
+                imsak = RamadhanImsakDisplay(time = LocalTime.parse("04:08")),
+            ),
+        )
+
+        assertEquals(LocalTime.parse("04:08"), frame.ramadhan.imsak?.time)
+        assertTrue(frame.auxiliaryRows.none { it.name == AuxiliaryTimeName.IMSAK })
+    }
+
+    @Test
+    fun `tarawih slide enters rotation only when roster exists`() {
+        val tarawihConfigs = listOf(
+            DisplayConfig(SlideType.PRAYER, 30, true, 0),
+            DisplayConfig(SlideType.TARAWIH, 15, true, 1),
+        )
+        val withoutData = build(configs = tarawihConfigs, rotationElapsed = 30_000)
+        val withData = build(
+            configs = tarawihConfigs,
+            rotationElapsed = 30_000,
+            ramadhan = RamadhanDisplayState(
+                active = true,
+                tarawih = listOf(
+                    TarawihNightDisplay(
+                        date = date,
+                        nightIndex = 1,
+                        roles = mapOf(RamadhanRole.IMAM to "Ustaz Ahmad"),
+                    ),
+                ),
+            ),
+        )
+
+        assertEquals(SlideType.PRAYER, withoutData.currentSlide)
+        assertEquals(SlideType.TARAWIH, withData.currentSlide)
+    }
+
     private fun build(
         now: Instant = this.now,
         profile: MosqueProfile = this.profile,
@@ -261,6 +341,7 @@ class DisplayFrameBuilderTest {
         enabledAuxiliary: Set<AuxiliaryTimeName> = emptySet(),
         fridayConfig: FridayConfig = FridayConfig(),
         lowPowerConfig: LowPowerConfig = LowPowerConfig(),
+        ramadhan: RamadhanDisplayState = RamadhanDisplayState(),
     ): DisplayFrame = DisplayFrameBuilder.build(
         now = now,
         zone = zone,
@@ -285,6 +366,7 @@ class DisplayFrameBuilderTest {
         enabledAuxiliary = enabledAuxiliary,
         fridayConfig = fridayConfig,
         lowPowerConfig = lowPowerConfig,
+        ramadhan = ramadhan,
     )
 
     private fun schedule(

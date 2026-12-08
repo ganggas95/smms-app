@@ -23,6 +23,7 @@ const CATEGORIES = [
   { value: "SHOLAWAT", label: "Sholawat" },
   { value: "ADZAN", label: "Azan" },
   { value: "IQAMAH", label: "Iqamah" },
+  { value: "IMSAK", label: "Imsak" },
 ];
 
 const AZAN_SLOTS = [

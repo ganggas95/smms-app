@@ -474,18 +474,25 @@ class BackupServiceImpl(
 
     private suspend fun ensureContentDefaults() {
         val display = database.displayConfigDao().getAll()
-        if (display.none { it.slideType == SlideType.MEDIA.id }) {
-            database.displayConfigDao().upsertAll(
-                listOf(
-                    DisplayConfigEntity(
-                        slideType = SlideType.MEDIA.id,
-                        durationSeconds = 30,
-                        isEnabled = true,
-                        displayOrder = display.maxOfOrNull { it.displayOrder }?.plus(1) ?: 4,
-                        updatedAt = clock.nowMillis(),
+        var nextOrder = display.maxOfOrNull { it.displayOrder }?.plus(1) ?: 4
+        listOf(
+            SlideType.MEDIA to 30,
+            SlideType.TARAWIH to 15,
+        ).forEach { (slide, duration) ->
+            if (display.none { it.slideType == slide.id }) {
+                database.displayConfigDao().upsertAll(
+                    listOf(
+                        DisplayConfigEntity(
+                            slideType = slide.id,
+                            durationSeconds = duration,
+                            isEnabled = true,
+                            displayOrder = nextOrder,
+                            updatedAt = clock.nowMillis(),
+                        ),
                     ),
-                ),
-            )
+                )
+                nextOrder += 1
+            }
         }
         if (database.audioEventDao().getAll().isEmpty()) {
             database.audioEventDao().upsertAll(

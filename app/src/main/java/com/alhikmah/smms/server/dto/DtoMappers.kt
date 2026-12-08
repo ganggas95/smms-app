@@ -30,6 +30,9 @@ import com.alhikmah.smms.domain.model.OfficerCategory
 import com.alhikmah.smms.domain.model.PrayerName
 import com.alhikmah.smms.domain.model.PrayerSchedule
 import com.alhikmah.smms.domain.model.PrayerSource
+import com.alhikmah.smms.domain.model.RamadhanConfig
+import com.alhikmah.smms.domain.model.RamadhanOfficerAssignment
+import com.alhikmah.smms.domain.model.RamadhanRole
 import com.alhikmah.smms.domain.model.SlideType
 import java.time.LocalDate
 import java.time.LocalTime
@@ -47,6 +50,8 @@ object DtoParsing {
 
     fun fridayRole(value: String): FridayRole? =
         FridayRole.entries.firstOrNull { it.id.equals(value, ignoreCase = true) }
+
+    fun ramadhanRole(value: String): RamadhanRole? = RamadhanRole.fromId(value)
 }
 
 fun AdminAccount.toDto(): AdminDto = AdminDto(
@@ -280,6 +285,7 @@ fun InspirationItem.toDto(): InspirationDto = InspirationDto(
     createdAt = createdAt,
     updatedAt = updatedAt,
     fridayOnly = fridayOnly,
+    ramadhanOnly = ramadhanOnly,
 )
 
 fun AudioMarker.toDto(): AudioMarkerDto = AudioMarkerDto(
@@ -409,4 +415,50 @@ fun LowPowerConfigDto.toDomain(): LowPowerConfig {
         durationMinutes = durationMinutes,
         dimPercent = dimPercent,
     )
+}
+
+fun RamadhanConfig.toDto(): RamadhanConfigDto = RamadhanConfigDto(
+    enabled = enabled,
+    firstNightDate = firstNightDate?.toString(),
+    nights = effectiveNights,
+    imsakOffsetMinutes = imsakOffsetMinutes,
+    imsak20AssetId = imsak20AssetId,
+    imsak10AssetId = imsak10AssetId,
+    imsak5AssetId = imsak5AssetId,
+    imsakNowAssetId = imsakNowAssetId,
+    updatedAt = updatedAt,
+)
+
+fun RamadhanConfigDto.toDomain(): RamadhanConfig {
+    val parsedFirstNight = firstNightDate?.trim()?.takeIf { it.isNotEmpty() }?.let {
+        DtoParsing.date(it) ?: throw IllegalArgumentException("Tanggal malam pertama tidak valid")
+    }
+    return RamadhanConfig(
+        enabled = enabled,
+        firstNightDate = parsedFirstNight,
+        nights = nights,
+        imsakOffsetMinutes = imsakOffsetMinutes,
+        imsak20AssetId = imsak20AssetId,
+        imsak10AssetId = imsak10AssetId,
+        imsak5AssetId = imsak5AssetId,
+        imsakNowAssetId = imsakNowAssetId,
+    )
+}
+
+fun RamadhanOfficerAssignment.toDto(): RamadhanOfficerDto = RamadhanOfficerDto(
+    id = id,
+    date = date.toString(),
+    role = role.id,
+    officerId = officerId,
+)
+
+fun RamadhanOfficerRequest.toPair(): Pair<Pair<LocalDate, RamadhanRole>, String> {
+    val parsedDate = DtoParsing.date(date)
+        ?: throw IllegalArgumentException("Tanggal petugas tidak valid")
+    val parsedRole = DtoParsing.ramadhanRole(role)
+        ?: throw IllegalArgumentException("Peran petugas Ramadhan tidak valid")
+    if (officerId.isBlank()) {
+        throw IllegalArgumentException("Petugas wajib dipilih")
+    }
+    return (parsedDate to parsedRole) to officerId
 }

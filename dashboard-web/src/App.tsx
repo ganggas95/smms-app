@@ -13,6 +13,7 @@ import { IqamahPage } from "./pages/IqamahPage";
 import { OfficersPage } from "./pages/OfficersPage";
 import { AssignmentsPage } from "./pages/AssignmentsPage";
 import { FridayPage } from "./pages/FridayPage";
+import { RamadhanPage } from "./pages/RamadhanPage";
 import { AnnouncementsPage } from "./pages/AnnouncementsPage";
 import { DisplayPage } from "./pages/DisplayPage";
 import { InspirationsPage } from "./pages/InspirationsPage";
@@ -163,6 +164,8 @@ function renderPage(path: string, admin: Admin, logout: () => void) {
       return <AssignmentsPage />;
     case "/friday":
       return <FridayPage />;
+    case "/ramadhan":
+      return <RamadhanPage />;
     case "/announcements":
       return <AnnouncementsPage />;
     case "/display":
