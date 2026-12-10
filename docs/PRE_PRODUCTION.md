@@ -1,11 +1,11 @@
-# Pre-Production SMMS V1.3.0 — Google TV
+# Pre-Production SMMS V1.3.1 — Google TV
 
-**Tanggal:** 2026-12-08
+**Tanggal:** 2026-12-11
 
 **Target:** satu masjid, satu perangkat Google TV, local-first
 
-**Status:** siap untuk uji perangkat. Automated gate hijau (210 unit + 38 instrumented test),
-release APK 1.3.0 sudah ditandatangani, dan smoke test dasar di emulator TV lulus.
+**Status:** siap untuk uji perangkat. Automated gate hijau (237 unit + 38 instrumented test), lint 0 error,
+release APK 1.3.1 sudah ditandatangani, dan smoke test dasar di emulator TV lulus.
 UAT dan soak test perangkat masih harus dilakukan.
 
 Dokumen ini adalah panduan singkat untuk memasang, menguji, dan memutuskan kesiapan
@@ -20,14 +20,14 @@ rencana fitur di [SMMS_DEVELOPMENT_PLAN.md](SMMS_DEVELOPMENT_PLAN.md), dan test 
 | Aspek | Status | Bukti |
 |---|---|---|
 | Fitur inti FR-001 s.d. FR-016 | Selesai | Matriks §2 |
-| Fitur tambahan Phase 6 + tema + SMMS 1.1/1.2/1.3 | Selesai | Matriks §2, [PRAYER_EXTRAS.md](PRAYER_EXTRAS.md), [LOW_POWER.md](LOW_POWER.md), [RAMADHAN.md](RAMADHAN.md), [PHASE_6_REPORT.md](PHASE_6_REPORT.md), [DISPLAY_THEMES.md](DISPLAY_THEMES.md) |
-| Unit test JVM | **210 test, 0 gagal** | `:app:testDebugUnitTest` |
+| Fitur tambahan Phase 6 + tema + SMMS 1.1/1.2/1.3/1.3.1 | Selesai | Matriks §2, [PRAYER_EXTRAS.md](PRAYER_EXTRAS.md), [LOW_POWER.md](LOW_POWER.md), [RAMADHAN.md](RAMADHAN.md), [PHASE_6_REPORT.md](PHASE_6_REPORT.md), [DISPLAY_THEMES.md](DISPLAY_THEMES.md), [COUNTDOWN_WORDING.md](COUNTDOWN_WORDING.md) |
+| Unit test JVM | **237 test, 0 gagal** | `:app:testDebugUnitTest` |
 | Instrumented test | **38 test, 0 gagal** di emulator TV API 36 (termasuk migrasi 6→7) | `:app:connectedDebugAndroidTest` |
-| Lint | **0 error, 36 warning** | `:app:lintDebug` |
+| Lint | **0 error** | `:app:lintDebug` |
 | Build debug | Berhasil | `app-debug.apk` |
 | Build release + R8 | Berhasil | `app-release.apk` (signed) |
 | Dashboard typecheck + build | Berhasil | `pnpm build` (tsc + Vite) |
-| Smoke test release di emulator TV 4K | Install + health + dashboard 1.3.0 OK; verifikasi visual/audio Ramadhan belum | §4, screenshot |
+| Smoke test release di emulator TV 4K | Install + health + dashboard 1.3.1 OK; verifikasi visual tema/countdown/jam lulus | §4, screenshot |
 | Uji perangkat Google TV | **Belum** | Checklist §6 |
 | Soak 168 jam | **Belum** | §7 |
 | UAT takmir | **Belum** | §9 |
@@ -85,6 +85,9 @@ di TV fisik.
 | 1.3.0 | Audio Imsak 20/10/5/tepat waktu + hitung mundur visual | S + M | `/ramadhan`, `AudioEventScheduler.kt`, media kategori IMSAK |
 | 1.3.0 | Running text bercentang Ramadhan (digabung dengan teks biasa) | S + M | `/inspirations`, `ramadhan_inspiration_flags` |
 | 1.3.0 | Room v7 / backup schema 7 (migrasi 6→7, 29 tabel) | S + D | `DatabaseMigrations.kt`, `BackupTables.kt`, `MigrationTest` |
+| 1.3.1 | Tema `SINEMATIK` layar penuh: header 3 zona, chip mode, banner, gear, bar jadwal | S + M | `/display`, [DISPLAY_THEMES.md](DISPLAY_THEMES.md) |
+| 1.3.1 | Countdown pra-azan/pra-iqamah dengan wording kustom + placeholder | S + M | tab Countdown, `/display/countdown-wording`, [COUNTDOWN_WORDING.md](COUNTDOWN_WORDING.md) |
+| 1.3.1 | Jam header detik + titik dua berkedip; kontras kartu Jumat | S + M | `HeroClock.kt`, `DisplayScreen.kt`, screenshot §4 |
 
 Catatan: **S** berarti ada test otomatis dan build berhasil; tetap lakukan checklist manual
 karena tampilan, audio, remote, dan jaringan hanya bisa divalidasi di perangkat.
@@ -96,11 +99,11 @@ karena tampilan, audio, remote, dan jaringan hanya bisa divalidasi di perangkat.
 | Item | Nilai |
 |---|---|
 | APK build | `app/build/outputs/apk/release/app-release.apk` |
-| APK distribusi | `dist/smms-1.3.0-google-tv.apk` (salinan + `dist/release-info.txt`) |
+| APK distribusi | `dist/smms-1.3.1-google-tv.apk` (salinan + `dist/release-info.txt`) |
 | applicationId | `com.alhikmah.smms` |
-| versionName / versionCode | `1.3.0` / `12` |
-| Ukuran | 16.925.291 bytes (±16 MB) |
-| SHA-256 APK | `c77238bc8aed6e45750806f67f43ce4ae0a225dc9e7065028bdc74203e262c94` |
+| versionName / versionCode | `1.3.1` / `13` |
+| Ukuran | 17.029.171 bytes (±16 MB) |
+| SHA-256 APK | `f628b62d808da59a72e77298f140051538b1c8c88e8b55695fea7b167d02b8e5` |
 | Signature | APK Signature Scheme v2, RSA 4096 |
 | Alias | `smms` |
 | Keystore | `keystore/smms-release.jks` (git-ignored) |
@@ -171,12 +174,22 @@ Catatan: smoke test ini berasal dari rilis 1.2.2. Perubahan 1.2.3–1.3.0 (logo 
   dan tidak ada FATAL/ANR. Uji audio nyata 20/10/5/tepat waktu, tampilan 30 malam, dan
   slide Tarawih di TV fisik **belum** dilakukan; lihat checklist §6.F4.
 
+- 1.3.1: automated gate hijau (237 unit test, 38 instrumented test, lint 0 error, build
+  debug/release, dashboard). APK release 1.3.1 terpasang di emulator TV API 36;
+  `/api/v1/health` melaporkan versi 1.3.1 dan dashboard HTTP 200. Tema Sinematik, countdown
+  azan/iqamah dengan wording kustom, detik + titik dua berkedip, dan perbaikan kontras kartu
+  Jumat diverifikasi visual di emulator.
+
 Screenshot:
 
 ![First run PIN](assets/preprod-release-first-run.png)
 ![Dashboard TV dengan data](assets/preprod-release-dashboard.png)
 ![Tema Zamrud Nabawi](assets/preprod-theme-zamrud.png)
 ![Tema Minimalis Siang](assets/preprod-theme-minimalis.png)
+![Countdown azan](assets/countdown-azan.png)
+![Countdown iqamah](assets/countdown-iqamah.png)
+![Jam header Sinematik dengan detik](assets/theme-sinematik-clock.png)
+![Kartu Jumat tema Sinematik](assets/theme-sinematik-friday.png)
 ![Priority menuju azan](assets/preprod-priority.png)
 ![Layout 1080p](assets/preprod-1080p.png)
 ![Audio pra-shalat di release](assets/preprod-audio.png)

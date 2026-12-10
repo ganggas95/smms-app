@@ -10,8 +10,9 @@ SMMS 1.2.x (mode hemat daya malam dengan slide sederhana + peredupan visual, syn
 EQuran untuk Imsak/Terbit/Dhuha, satu audio prioritas global, audio utama Jumat + audio prioritas Jumat/tarhim,
 logo masjid, dan mode SMMS sebagai Home app), serta SMMS 1.3.0 (fitur Ramadhan: petugas
 Tarawih per malam, audio hitung mundur Imsak 20/10/5/tepat waktu, slide petugas Tarawih,
-dan running text bercentang Ramadhan). Tema Sinematik dan countdown azan/iqamah dengan
-wording kustom sudah tersedia di kode dan siap masuk rilis berikutnya.
+dan running text bercentang Ramadhan), ditambah SMMS 1.3.1 (tema Sinematik layar penuh,
+countdown azan/iqamah dengan wording kustom, detik + titik dua berkedip pada jam header,
+dan perbaikan kontras kartu Jumat).
 Fondasi lain tetap: data core, server/auth, sync EQuran.id, TV display, dashboard web,
 backup/restore, CSV, audio pra-shalat/prioritas, video/live termasuk YouTube Embed, 7 tema
 (termasuk template layar penuh `SINEMATIK`),
@@ -88,7 +89,7 @@ pnpm run typecheck
 Untuk uji perangkat, gunakan **release APK** yang sudah ditandatangani:
 
 ```bash
-adb install -r dist/smms-1.3.0-google-tv.apk
+adb install -r dist/smms-1.3.1-google-tv.apk
 # atau hasil build: app/build/outputs/apk/release/app-release.apk
 ```
 
