@@ -42,3 +42,6 @@ dashboard-web/.pnpm-store/
 
 # Distribution artifacts (APK copies, checksums)
 /dist/
+
+# Firmware secrets (copy from include/config.example.h)
+firmware/smms-power-relay/include/config.h

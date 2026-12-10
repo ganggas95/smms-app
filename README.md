@@ -208,3 +208,4 @@ debug/release berhasil. Dashboard: `pnpm --dir dashboard-web run typecheck` dan
 - [Laporan Phase 6 — Running text, audio, video](docs/PHASE_6_REPORT.md)
 - [Auto-start setelah reboot di Android TV](docs/AUTO_START.md)
 - [Panduan pre-production Google TV](docs/PRE_PRODUCTION.md)
+- [Kontrol daya sound system otomatis (ESP32 + relay)](docs/POWER_RELAY.md)

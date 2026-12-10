@@ -1,0 +1,231 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="940" viewBox="0 0 1440 940" role="img" aria-labelledby="judul deskripsi">
+  <title id="judul">Arsitektur kontrol daya sound system SMMS</title>
+  <desc id="deskripsi">Diagram arsitektur: Android TV SMMS berkomunikasi HTTP dengan ESP32 melalui router LAN. ESP32 menggerakkan modul relay, yang menggerakkan kontaktor 25 A untuk menyalakan stop kontak mixer dan amplifier. Selector manual AUTO/OFF/MANUAL tetap tersedia.</desc>
+
+  <defs>
+    <marker id="panah-biru" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#1f6feb"/>
+    </marker>
+    <marker id="panah-ungu" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#7c3aed"/>
+    </marker>
+    <marker id="panah-oranye" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#ea580c"/>
+    </marker>
+    <marker id="panah-merah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#dc2626"/>
+    </marker>
+    <marker id="panah-hijau" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#16a34a"/>
+    </marker>
+  </defs>
+
+  <style>
+    .judul { font-family: Helvetica, Arial, sans-serif; font-size: 28px; font-weight: 700; fill: #0f172a; }
+    .subjudul { font-family: Helvetica, Arial, sans-serif; font-size: 14.5px; fill: #475569; }
+    .kotak { fill: #f8fafc; stroke: #334155; stroke-width: 2; }
+    .kepala { fill: #e2e8f0; }
+    .judul-kotak { font-family: Helvetica, Arial, sans-serif; font-size: 17px; font-weight: 700; fill: #0f172a; }
+    .teks { font-family: Helvetica, Arial, sans-serif; font-size: 13.5px; fill: #1e293b; }
+    .teks-kecil { font-family: Helvetica, Arial, sans-serif; font-size: 12px; fill: #475569; }
+    .label-garis { font-family: Helvetica, Arial, sans-serif; font-size: 12px; fill: #334155; }
+    .label-putih { font-family: Helvetica, Arial, sans-serif; font-size: 12px; fill: #334155; }
+    .nomor { font-family: Helvetica, Arial, sans-serif; font-size: 13px; font-weight: 700; fill: #ffffff; }
+    .legenda { font-family: Helvetica, Arial, sans-serif; font-size: 12.5px; fill: #1e293b; }
+    .sumbu { stroke: #94a3b8; stroke-width: 1.5; }
+    .bar-daya { fill: #16a34a; }
+    .bar-audio { fill: #cbd5e1; }
+    .dinding { stroke: #94a3b8; stroke-width: 1; stroke-dasharray: 6 6; fill: none; }
+  </style>
+
+  <rect x="0" y="0" width="1440" height="940" fill="#ffffff"/>
+
+  <text x="40" y="44" class="judul">ARSITEKTUR KONTROL DAYA SOUND SYSTEM</text>
+  <text x="40" y="70" class="subjudul">SMMS (Android TV) → router LAN → ESP32 → relay → kontaktor → mixer/amplifier · selector manual tetap tersedia</text>
+
+  <!-- ================= Android TV ================= -->
+  <rect x="40" y="110" width="300" height="200" rx="12" class="kotak"/>
+  <path d="M 40 122 a 12 12 0 0 1 12 -12 h 276 a 12 12 0 0 1 12 12 v 28 h -300 z" class="kepala"/>
+  <text x="60" y="140" class="judul-kotak">Android TV — SMMS 1.3.0</text>
+  <text x="60" y="182" class="teks">Ktor :8080 · Room (SQLite)</text>
+  <text x="60" y="206" class="teks">Jadwal shalat · audio · Jumat</text>
+  <text x="60" y="230" class="teks">Ramadhan · Imsak · iqamah</text>
+  <rect x="60" y="250" width="190" height="26" rx="13" fill="#dcfce7" stroke="#16a34a"/>
+  <text x="70" y="268" class="teks-kecil" fill="#166534">Sumber kebenaran jadwal</text>
+
+  <!-- ================= Dashboard ================= -->
+  <rect x="40" y="340" width="300" height="90" rx="12" class="kotak"/>
+  <rect x="40" y="340" width="300" height="30" rx="12" class="kepala"/>
+  <rect x="40" y="358" width="300" height="12" class="kepala"/>
+  <text x="60" y="361" class="judul-kotak" font-size="15">Dashboard takmir · /power</text>
+  <text x="60" y="394" class="teks">Status · override ON/OFF · token</text>
+  <text x="60" y="416" class="teks-kecil">Dibuka dari HP/laptop di LAN yang sama</text>
+
+  <!-- ================= Legenda ================= -->
+  <rect x="40" y="470" width="300" height="230" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="60" y="498" class="judul-kotak" font-size="15">Legenda</text>
+  <line x1="60" y1="522" x2="112" y2="522" stroke="#1f6feb" stroke-width="3" marker-end="url(#panah-biru)"/>
+  <text x="122" y="526" class="legenda">HTTP/JSON (lease, report)</text>
+  <line x1="60" y1="552" x2="112" y2="552" stroke="#7c3aed" stroke-width="3" stroke-dasharray="6 4" marker-end="url(#panah-ungu)"/>
+  <text x="122" y="556" class="legenda">Wi-Fi 2,4 GHz</text>
+  <line x1="60" y1="582" x2="112" y2="582" stroke="#ea580c" stroke-width="3" marker-end="url(#panah-oranye)"/>
+  <text x="122" y="586" class="legenda">Sinyal 3,3 V (GPIO)</text>
+  <line x1="60" y1="612" x2="112" y2="612" stroke="#16a34a" stroke-width="3" marker-end="url(#panah-hijau)"/>
+  <text x="122" y="616" class="legenda">5 V DC</text>
+  <line x1="60" y1="642" x2="112" y2="642" stroke="#dc2626" stroke-width="3" marker-end="url(#panah-merah)"/>
+  <text x="122" y="646" class="legenda">220 V AC</text>
+  <text x="60" y="678" class="teks-kecil" font-weight="700">Tanpa cloud · tanpa broker MQTT</text>
+
+  <!-- ================= Router ================= -->
+  <rect x="400" y="150" width="180" height="110" rx="12" class="kotak"/>
+  <rect x="400" y="150" width="180" height="28" rx="12" class="kepala"/>
+  <rect x="400" y="166" width="180" height="12" class="kepala"/>
+  <text x="414" y="170" class="judul-kotak" font-size="15">Router / AP</text>
+  <text x="414" y="200" class="teks">LAN 192.168.1.0/24</text>
+  <text x="414" y="222" class="teks">Wi-Fi 2,4 GHz</text>
+  <text x="414" y="244" class="teks-kecil">DHCP reservation</text>
+
+  <!-- ================= ESP32 ================= -->
+  <rect x="640" y="110" width="300" height="210" rx="12" class="kotak"/>
+  <rect x="640" y="110" width="300" height="32" rx="12" class="kepala"/>
+  <rect x="640" y="130" width="300" height="12" class="kepala"/>
+  <text x="658" y="132" class="judul-kotak">ESP32 DevKit</text>
+  <text x="658" y="172" class="teks">Polling lease + laporan status</text>
+  <text x="658" y="196" class="teks">Staging relay CH1 → CH2</text>
+  <text x="658" y="220" class="teks">Watchdog 30 dtk · LED status</text>
+  <text x="658" y="244" class="teks">Umpan balik kontak bantu</text>
+  <rect x="658" y="262" width="264" height="40" rx="8" fill="#fff7ed" stroke="#fdba74"/>
+  <text x="670" y="280" class="teks-kecil" fill="#9a3412">GPIO26 → CH1 · GPIO27 → CH2</text>
+  <text x="670" y="296" class="teks-kecil" fill="#9a3412">GPIO34 ← aux kontaktor (13–14)</text>
+
+  <!-- ================= Relay ================= -->
+  <rect x="700" y="380" width="300" height="100" rx="12" class="kotak"/>
+  <rect x="700" y="380" width="300" height="28" rx="12" class="kepala"/>
+  <rect x="700" y="396" width="300" height="12" class="kepala"/>
+  <text x="716" y="400" class="judul-kotak" font-size="15">KA1 modul relay 2 kanal</text>
+  <text x="716" y="432" class="teks">Optocoupler · koil 5 V · logika 3,3 V</text>
+  <text x="716" y="454" class="teks-kecil">Kontak hanya menggerakkan koil kontaktor</text>
+
+  <!-- ================= PSU ================= -->
+  <rect x="360" y="380" width="260" height="100" rx="12" class="kotak"/>
+  <rect x="360" y="380" width="260" height="28" rx="12" class="kepala"/>
+  <rect x="360" y="396" width="260" height="12" class="kepala"/>
+  <text x="376" y="400" class="judul-kotak" font-size="15">PS1 HLK-5M05</text>
+  <text x="376" y="432" class="teks">220 VAC → 5 V / 1 A</text>
+  <text x="376" y="454" class="teks-kecil">Diambil sebelum kontaktor</text>
+
+  <!-- ================= Mains ================= -->
+  <rect x="1180" y="110" width="220" height="100" rx="12" class="kotak"/>
+  <rect x="1180" y="110" width="220" height="28" rx="12" class="kepala"/>
+  <rect x="1180" y="126" width="220" height="12" class="kepala"/>
+  <text x="1196" y="130" class="judul-kotak" font-size="15">220 V dari panel</text>
+  <text x="1196" y="162" class="teks">Q1 RCD 2P 30 mA</text>
+  <text x="1196" y="184" class="teks">Q2 MCB 2P 10 A</text>
+
+  <!-- ================= Kontaktor ================= -->
+  <rect x="1180" y="300" width="220" height="100" rx="12" class="kotak"/>
+  <rect x="1180" y="300" width="220" height="28" rx="12" class="kepala"/>
+  <rect x="1180" y="316" width="220" height="12" class="kepala"/>
+  <text x="1196" y="320" class="judul-kotak" font-size="15">KM1 kontaktor 25 A</text>
+  <text x="1196" y="352" class="teks">Koil 220 V · 2 kutub (L+N)</text>
+  <text x="1196" y="374" class="teks-kecil">Aux 13–14 untuk umpan balik</text>
+
+  <!-- ================= Socket ================= -->
+  <rect x="1180" y="450" width="220" height="100" rx="12" class="kotak"/>
+  <rect x="1180" y="450" width="220" height="28" rx="12" class="kepala"/>
+  <rect x="1180" y="466" width="220" height="12" class="kepala"/>
+  <text x="1196" y="470" class="judul-kotak" font-size="15">T1 stop kontak 16 A</text>
+  <text x="1196" y="502" class="teks">L + N + PE</text>
+  <text x="1196" y="524" class="teks-kecil">Diputus penuh saat OFF</text>
+
+  <!-- ================= Sound system ================= -->
+  <rect x="1180" y="600" width="220" height="100" rx="12" class="kotak"/>
+  <rect x="1180" y="600" width="220" height="28" rx="12" class="kepala"/>
+  <rect x="1180" y="616" width="220" height="12" class="kepala"/>
+  <text x="1196" y="620" class="judul-kotak" font-size="15">Mixer + amplifier</text>
+  <text x="1196" y="652" class="teks">Saklar daya ditinggal ON</text>
+  <text x="1196" y="674" class="teks-kecil">Dinyalakan oleh kontaktor</text>
+
+  <!-- ================= Selector ================= -->
+  <rect x="900" y="600" width="240" height="100" rx="12" class="kotak"/>
+  <rect x="900" y="600" width="240" height="28" rx="12" class="kepala"/>
+  <rect x="900" y="616" width="240" height="12" class="kepala"/>
+  <text x="916" y="620" class="judul-kotak" font-size="15">S1 selector 3 posisi</text>
+  <text x="916" y="652" class="teks">AUTO · OFF · MANUAL</text>
+  <text x="916" y="674" class="teks-kecil">Maintained · 2 NO · manual tetap hidup</text>
+
+  <!-- ================= Garis komunikasi ================= -->
+  <line x1="340" y1="205" x2="398" y2="205" stroke="#1f6feb" stroke-width="2.5" marker-end="url(#panah-biru)"/>
+  <text x="344" y="196" class="label-garis">HTTP</text>
+
+  <line x1="582" y1="205" x2="638" y2="205" stroke="#7c3aed" stroke-width="2.5" stroke-dasharray="6 4" marker-end="url(#panah-ungu)"/>
+  <text x="590" y="196" class="label-garis">Wi-Fi</text>
+
+  <line x1="790" y1="322" x2="790" y2="378" stroke="#ea580c" stroke-width="2.5" marker-end="url(#panah-oranye)"/>
+  <text x="800" y="356" class="label-garis">GPIO 26/27</text>
+
+  <line x1="1000" y1="420" x2="1178" y2="342" stroke="#dc2626" stroke-width="2.5" marker-end="url(#panah-merah)"/>
+  <text x="1014" y="438" class="label-garis">koil 220 V</text>
+
+  <line x1="1290" y1="212" x2="1290" y2="298" stroke="#dc2626" stroke-width="2.5" marker-end="url(#panah-merah)"/>
+  <text x="1300" y="256" class="label-garis">L + N</text>
+
+  <line x1="1290" y1="402" x2="1290" y2="448" stroke="#dc2626" stroke-width="2.5" marker-end="url(#panah-merah)"/>
+  <text x="1300" y="430" class="label-garis">L + N</text>
+
+  <line x1="1290" y1="552" x2="1290" y2="598" stroke="#dc2626" stroke-width="2.5" marker-end="url(#panah-merah)"/>
+
+  <line x1="1140" y1="650" x2="1178" y2="388" stroke="#dc2626" stroke-width="2.5" marker-end="url(#panah-merah)"/>
+  <text x="1024" y="582" class="label-garis">jalur manual / OFF</text>
+
+  <path d="M 560 378 L 560 340 L 700 340 L 700 322" fill="none" stroke="#16a34a" stroke-width="2.5" marker-end="url(#panah-hijau)"/>
+  <text x="568" y="358" class="label-garis">5 V</text>
+
+  <line x1="622" y1="450" x2="698" y2="450" stroke="#16a34a" stroke-width="2.5" marker-end="url(#panah-hijau)"/>
+  <text x="628" y="442" class="label-garis">5 V (JD-VCC)</text>
+
+  <line x1="190" y1="338" x2="190" y2="312" stroke="#1f6feb" stroke-width="2" stroke-dasharray="4 4" marker-end="url(#panah-biru)"/>
+
+  <!-- Keterangan 220 V ke PSU tanpa garis panjang -->
+  <rect x="1170" y="240" width="240" height="34" rx="8" fill="#fef2f2" stroke="#fca5a5"/>
+  <text x="1182" y="262" class="teks-kecil" fill="#991b1b">220 V juga ke PS1 (via Q2 + F1 0,5 A)</text>
+
+  <!-- ================= Timeline ================= -->
+  <line x1="40" y1="740" x2="1400" y2="740" class="dinding"/>
+  <text x="40" y="778" class="judul-kotak" font-size="16">Contoh Subuh — 2026-12-09 (WITA)</text>
+  <text x="40" y="800" class="teks-kecil">Power lead 5 menit sebelum audio pertama · hold 3 menit setelah audio terakhir</text>
+
+  <rect x="90" y="824" width="1120" height="18" rx="9" class="bar-daya"/>
+  <text x="100" y="838" class="nomor">DAYA ON — 04:05 s.d. 05:08:30</text>
+
+  <line x1="90" y1="858" x2="1210" y2="858" class="sumbu"/>
+  <g class="teks-kecil">
+    <line x1="90" y1="853" x2="90" y2="863" class="sumbu"/>
+    <text x="72" y="882">04:05</text>
+    <text x="72" y="896">ON</text>
+
+    <line x1="250" y1="853" x2="250" y2="863" class="sumbu"/>
+    <text x="224" y="882">04:10</text>
+    <text x="212" y="896">Imsak −20</text>
+
+    <line x1="520" y1="853" x2="520" y2="863" class="sumbu"/>
+    <text x="494" y="882">04:40</text>
+    <text x="470" y="896">audio Subuh</text>
+
+    <line x1="760" y1="853" x2="760" y2="863" class="sumbu"/>
+    <text x="738" y="882">04:55</text>
+    <text x="726" y="896">azan</text>
+
+    <line x1="980" y1="853" x2="980" y2="863" class="sumbu"/>
+    <text x="958" y="882">05:05</text>
+    <text x="944" y="896">iqamah</text>
+
+    <line x1="1190" y1="853" x2="1190" y2="863" class="sumbu"/>
+    <text x="1164" y="882">05:08</text>
+    <text x="1152" y="896">OFF</text>
+  </g>
+  <text x="1220" y="838" class="teks-kecil">hold 3 mnt</text>
+
+  <text x="40" y="922" class="teks-kecil">SMMS · docs/POWER_RELAY.md · revisi 1.0 · skema kelistrikan terpisah: assets/power-relay-schematic.svg</text>
+</svg>
