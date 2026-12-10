@@ -14,6 +14,8 @@ import com.alhikmah.smms.domain.model.MediaSlide
 import com.alhikmah.smms.domain.model.AuditEntry
 import com.alhikmah.smms.domain.backup.BackupInfo
 import com.alhikmah.smms.domain.backup.RestoreResult
+import com.alhikmah.smms.domain.display.CountdownCopy
+import com.alhikmah.smms.domain.display.CountdownWordingConfig
 import com.alhikmah.smms.domain.model.DisplayBackground
 import com.alhikmah.smms.domain.model.DisplayConfig
 import com.alhikmah.smms.domain.model.FridayAssignment
@@ -258,6 +260,30 @@ fun DisplayBackground.toDto(): DisplayBackgroundDto = DisplayBackgroundDto(
     dimPercent = dimPercent,
     imageVersion = imageVersion,
     imageUrl = imageVersion?.let { "/api/v1/display/background/image?v=$it" },
+)
+
+fun CountdownCopy.toDto(): CountdownCopyDto = CountdownCopyDto(
+    title = title,
+    body = body,
+    source = source,
+    silentIcons = silentIcons,
+)
+
+fun CountdownCopyDto.toDomain(): CountdownCopy = CountdownCopy(
+    title = title,
+    body = body,
+    source = source,
+    silentIcons = silentIcons,
+)
+
+fun CountdownWordingConfig.toDto(): CountdownWordingDto = CountdownWordingDto(
+    preAzan = preAzan.toDto(),
+    preIqamah = preIqamah.toDto(),
+)
+
+fun CountdownWordingDto.toDomain(): CountdownWordingConfig = CountdownWordingConfig(
+    preAzan = preAzan.toDomain(),
+    preIqamah = preIqamah.toDomain(),
 )
 
 fun BackupInfo.toDto(): BackupInfoDto = BackupInfoDto(

@@ -48,6 +48,19 @@ class DisplayThemeRoutesTest {
         val reloaded = client.get("/api/v1/display/theme")
         assertEquals(HttpStatusCode.OK, reloaded.status)
         assertTrue(reloaded.bodyAsText().contains("\"themeId\":\"ZAMRUD_NABAWI\""))
+
+        val sinematik = client.put("/api/v1/display/theme") {
+            header("X-CSRF-Token", csrf)
+            contentType(ContentType.Application.Json)
+            setBody("""{"themeId":"SINEMATIK"}""")
+        }
+        assertEquals(HttpStatusCode.OK, sinematik.status)
+        assertTrue(sinematik.bodyAsText().contains("\"themeId\":\"SINEMATIK\""))
+
+        val reloadedSinematik = client.get("/api/v1/display/theme")
+        assertEquals(HttpStatusCode.OK, reloadedSinematik.status)
+        assertTrue(reloadedSinematik.bodyAsText().contains("\"themeId\":\"SINEMATIK\""))
+
         assertTrue(fixture.store.audit.any { it.action == "DISPLAY_THEME_UPDATE" })
     }
 

@@ -68,7 +68,8 @@ di TV fisik.
 | 1.2 | Mode hemat daya malam | S + M | `/display`, jadwal mulai/durasi/peredupan, slide sederhana |
 | 1.2 | Sync EQuran Imsak/Terbit/Dhuha | S + M | kandidat sync + `auxiliary_times`, preview/approval |
 | 1.2 | Satu audio prioritas global | S + M | `/audio`, satu form; backend tetap 5 baris identik |
-| Tema | 6 template tampilan | S + M | `/display`, `display.theme`, screenshot §4 |
+| Tema | 7 template tampilan, termasuk template layar penuh `SINEMATIK` | S + M | `/display`, `display.theme`, screenshot §4 |
+| Countdown | Layar countdown pra-azan/pra-iqamah + wording kustom | S + M | `/display` tab Countdown, `/display/countdown-wording`; [COUNTDOWN_WORDING.md](COUNTDOWN_WORDING.md) |
 | Background | Tema/warna/gambar + peredup | S + M | [DISPLAY_BACKGROUND.md](DISPLAY_BACKGROUND.md) |
 | 1.2.3 | Logo masjid upload file + tampil di header TV | S + M | `/mosque`, `POST/DELETE /mosque/logo`, `logo` files |
 | 1.2.3 | Audio prioritas Jumat (tarhim) | S + M | `/friday` tab Pengaturan Jumat, `friday_config.audio*` |
@@ -262,6 +263,11 @@ Centang setiap baris; catat tanggal, hasil, dan catatan.
 - [ ] Rotasi berpindah slide sesuai durasi di `/display`.
 - [ ] Slide tanpa data dilewati; Prayer Dashboard selalu ada.
 - [ ] Ganti tema; TV berubah tanpa restart.
+- [ ] Pilih tema `SINEMATIK` dengan latar gambar; header, chip mode, banner, gear, dan bar jadwal bawah tampil sesuai mockup.
+- [ ] Jam header `SINEMATIK` menampilkan detik kecil; titik dua utama berkedip tanpa menggeser layout.
+- [ ] Label `JUMAT TERDEKAT`/`JUMAT BERIKUTNYA` dan tanggal kartu Jumat terbaca jelas pada tema terang.
+- [ ] Tab Countdown menyimpan judul/isi/sumber/ikon; layar pra-azan dan pra-iqamah memakai wording baru.
+- [ ] Layar waktu azan/iqamah dan state priority lain tetap memakai tampilan lama.
 - [ ] Background tema/warna/gambar + peredup berfungsi.
 - [ ] Teks terbaca dari jarak beberapa meter pada 4K dan 1080p.
 - [ ] Running text aktif tidak memotong baris/waktu terbawah pada slide jadwal shalat.

@@ -239,6 +239,18 @@ export interface DisplayTheme {
   themeId: string;
 }
 
+export interface CountdownCopy {
+  title: string;
+  body: string;
+  source: string;
+  silentIcons: boolean;
+}
+
+export interface CountdownWording {
+  preAzan: CountdownCopy;
+  preIqamah: CountdownCopy;
+}
+
 export interface LowPowerConfig {
   enabled: boolean;
   startTime: string;

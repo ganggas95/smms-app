@@ -305,6 +305,20 @@ data class DisplayThemeRequest(
 )
 
 @Serializable
+data class CountdownCopyDto(
+    val title: String = "",
+    val body: String = "",
+    val source: String = "",
+    val silentIcons: Boolean = false,
+)
+
+@Serializable
+data class CountdownWordingDto(
+    val preAzan: CountdownCopyDto = CountdownCopyDto(),
+    val preIqamah: CountdownCopyDto = CountdownCopyDto(),
+)
+
+@Serializable
 data class LowPowerConfigDto(
     val enabled: Boolean = false,
     val startTime: String = "00:00",

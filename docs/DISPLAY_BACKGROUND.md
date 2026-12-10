@@ -15,8 +15,10 @@ Takmir dapat mengatur latar belakang layar TV tanpa rebuild APK:
 | `COLOR` | Warna solid pilihan, dengan peredup |
 | `IMAGE` | Foto yang diunggah, dipotong tengah (cover), dengan peredup |
 
-Background berlaku **global** di belakang semua slide normal. Priority azan/iqamah,
-overlay QR/status, dan kartu konten tetap memakai panel gelap agar teks terbaca.
+Background berlaku **global** di belakang semua slide normal. Countdown pra-azan/pra-iqamah
+memakai latar solid warna tema dan tidak memakai background global; layar waktu azan/iqamah,
+recovery, khutbah/shalat Jumat, overlay QR/status, dan kartu konten tetap memakai panel gelap
+agar teks terbaca.
 
 ## 2. Batas dan pemrosesan gambar
 

@@ -10,9 +10,11 @@ SMMS 1.2.x (mode hemat daya malam dengan slide sederhana + peredupan visual, syn
 EQuran untuk Imsak/Terbit/Dhuha, satu audio prioritas global, audio utama Jumat + audio prioritas Jumat/tarhim,
 logo masjid, dan mode SMMS sebagai Home app), serta SMMS 1.3.0 (fitur Ramadhan: petugas
 Tarawih per malam, audio hitung mundur Imsak 20/10/5/tepat waktu, slide petugas Tarawih,
-dan running text bercentang Ramadhan).
+dan running text bercentang Ramadhan). Tema Sinematik dan countdown azan/iqamah dengan
+wording kustom sudah tersedia di kode dan siap masuk rilis berikutnya.
 Fondasi lain tetap: data core, server/auth, sync EQuran.id, TV display, dashboard web,
-backup/restore, CSV, audio pra-shalat/prioritas, video/live termasuk YouTube Embed, 6 tema,
+backup/restore, CSV, audio pra-shalat/prioritas, video/live termasuk YouTube Embed, 7 tema
+(termasuk template layar penuh `SINEMATIK`),
 dan background TV. Release APK sudah ditandatangani dan siap diuji di Google TV. Lihat
 [docs/PRE_PRODUCTION.md](docs/PRE_PRODUCTION.md), [docs/AUTO_START.md](docs/AUTO_START.md), [docs/PRAYER_EXTRAS.md](docs/PRAYER_EXTRAS.md), [docs/LOW_POWER.md](docs/LOW_POWER.md),
 [docs/RAMADHAN.md](docs/RAMADHAN.md),
@@ -22,7 +24,7 @@ dan background TV. Release APK sudah ditandatangani dan siap diuji di Google TV.
 TV menampilkan jadwal harian, countdown, Hijriah, petugas, dua jadwal Jumat berikutnya, pengumuman,
 running text 3 konten acak/hari (termasuk konten khusus Jumat dan Ramadhan), rotasi slide, petugas
 Tarawih malam ini + malam berikutnya selama Ramadhan, waktu Imsak dengan hitung mundur dan audio
-20/10/5/tepat waktu, priority azan/iqamah, audio sebelum
+20/10/5/tepat waktu, countdown azan/iqamah dengan wording kustom, priority azan/iqamah, audio sebelum
 shalat, penanda azan per shalat + penanda iqamah, waktu tambahan opsional, video/live takeover,
 mode hemat daya malam, dan overlay QR/status dari remote. Dashboard takmir berjalan dari TV yang sama untuk mengelola jadwal,
 petugas, pengumuman, tampilan, konten, audio, media, Jumat, Ramadhan, dan sinkronisasi.
@@ -201,6 +203,7 @@ debug/release berhasil. Dashboard: `pnpm --dir dashboard-web run typecheck` dan
 - [Catatan API EQuran.id](docs/EQURAN_INTEGRATION.md)
 - [Panduan background TV](docs/DISPLAY_BACKGROUND.md)
 - [Tema & template tampilan TV](docs/DISPLAY_THEMES.md)
+- [Countdown azan & iqamah dengan wording kustom](docs/COUNTDOWN_WORDING.md)
 - [Audio penanda, waktu tambahan, dan mode Jumat](docs/PRAYER_EXTRAS.md)
 - [Fitur Ramadhan: petugas Tarawih, Imsak, running text](docs/RAMADHAN.md)
 - [Mode hemat daya malam](docs/LOW_POWER.md)

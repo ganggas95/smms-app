@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { apiDelete, apiGet, apiPut, apiUpload, errorMessage } from "../lib/api";
 import { useAsyncData, useNotice } from "../lib/hooks";
-import type { DisplayBackground, DisplayConfig, DisplayTheme, LowPowerConfig } from "../lib/types";
+import type { CountdownWording, DisplayBackground, DisplayConfig, DisplayTheme, LowPowerConfig } from "../lib/types";
 import { DISPLAY_SLIDES, SLIDE_LABEL } from "../lib/format";
+import { DEFAULT_COUNTDOWN_WORDING } from "../lib/countdown";
 import { Badge, Button, Card, ErrorState, Field, Loading, Notice, PageHeader, Tabs } from "../components/ui";
+import { CountdownWordingEditor } from "../components/CountdownWordingEditor";
+import { TvHeroPreview } from "../components/TvHeroPreview";
 
-type DisplayTab = "theme-bg" | "slides" | "low-power";
+type DisplayTab = "theme-bg" | "countdown" | "slides" | "low-power";
 
 const DEFAULT_DURATIONS: Record<string, number> = {
   PRAYER: 30,
@@ -24,6 +27,7 @@ interface DisplayData {
   background: DisplayBackground;
   theme: DisplayTheme;
   lowPower: LowPowerConfig;
+  countdown: CountdownWording;
 }
 
 interface ThemePreset {
@@ -34,9 +38,14 @@ interface ThemePreset {
   bg: string;
   accent: string;
   text: string;
+  solid: string;
+  panel: string;
+  border: string;
   isLight?: boolean;
+  template?: "standard" | "hero";
 }
 
+// Keep this list in sync with DisplayThemeId in the Android app.
 const THEME_PRESETS: ThemePreset[] = [
   {
     id: "AL_HIKMAH",
@@ -46,6 +55,9 @@ const THEME_PRESETS: ThemePreset[] = [
     bg: "linear-gradient(150deg, #06131a, #0a1f2a)",
     accent: "#2dd4bf",
     text: "#ffffff",
+    solid: "#06131A",
+    panel: "#0B2230",
+    border: "#FFD166",
   },
   {
     id: "ZAMRUD_NABAWI",
@@ -55,6 +67,9 @@ const THEME_PRESETS: ThemePreset[] = [
     bg: "linear-gradient(150deg, #051c14, #0a2e20)",
     accent: "#facc15",
     text: "#f8fafc",
+    solid: "#051C14",
+    panel: "#0B2B1E",
+    border: "#FACC15",
   },
   {
     id: "NUSANTARA_HANGAT",
@@ -64,6 +79,9 @@ const THEME_PRESETS: ThemePreset[] = [
     bg: "linear-gradient(150deg, #1a110b, #2b1c12)",
     accent: "#fb923c",
     text: "#fffbeb",
+    solid: "#1A110B",
+    panel: "#281910",
+    border: "#FB923C",
   },
   {
     id: "MINIMALIS_SIANG",
@@ -73,6 +91,9 @@ const THEME_PRESETS: ThemePreset[] = [
     bg: "linear-gradient(150deg, #f1f5f9, #e2e8f0)",
     accent: "#0f766e",
     text: "#0f172a",
+    solid: "#F1F5F9",
+    panel: "#FFFFFF",
+    border: "#D97706",
     isLight: true,
   },
   {
@@ -83,6 +104,9 @@ const THEME_PRESETS: ThemePreset[] = [
     bg: "linear-gradient(150deg, #090f24, #111c44)",
     accent: "#38bdf8",
     text: "#ffffff",
+    solid: "#090F24",
+    panel: "#111B3D",
+    border: "#FDE047",
   },
   {
     id: "MONOKROM_KONTRAS",
@@ -92,6 +116,22 @@ const THEME_PRESETS: ThemePreset[] = [
     bg: "linear-gradient(150deg, #000000, #111111)",
     accent: "#facc15",
     text: "#ffffff",
+    solid: "#000000",
+    panel: "#111111",
+    border: "#FFFFFF",
+  },
+  {
+    id: "SINEMATIK",
+    name: "Sinematik Masjid",
+    layout: "Layar Penuh",
+    description: "Foto layar penuh, header atas, dan bar jadwal shalat di bawah.",
+    bg: "linear-gradient(150deg, #0b1e2a, #1e3a4a)",
+    accent: "#f59e0b",
+    text: "#ffffff",
+    solid: "#0B1E2A",
+    panel: "#F8FAFC",
+    border: "#F59E0B",
+    template: "hero",
   },
 ];
 
@@ -105,13 +145,14 @@ function normalize(configs: DisplayConfig[]): DisplayConfig[] {
 export function DisplayPage() {
   const { notice, show, clear } = useNotice();
   const { data, error, loading, reload } = useAsyncData<DisplayData>(async () => {
-    const [configs, background, theme, lowPower] = await Promise.all([
+    const [configs, background, theme, lowPower, countdown] = await Promise.all([
       apiGet<DisplayConfig[]>("/display/config"),
       apiGet<DisplayBackground>("/display/background"),
       apiGet<DisplayTheme>("/display/theme"),
       apiGet<LowPowerConfig>("/display/low-power"),
+      apiGet<CountdownWording>("/display/countdown-wording"),
     ]);
-    return { configs, background, theme, lowPower };
+    return { configs, background, theme, lowPower, countdown };
   }, []);
   const [configs, setConfigs] = useState<DisplayConfig[]>([]);
   const [themeId, setThemeId] = useState("AL_HIKMAH");
@@ -129,6 +170,7 @@ export function DisplayPage() {
     durationMinutes: 360,
     dimPercent: 30,
   });
+  const [countdown, setCountdown] = useState<CountdownWording>(DEFAULT_COUNTDOWN_WORDING);
   const fileInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -141,6 +183,7 @@ export function DisplayPage() {
     setImageUrl(data.background.imageUrl ?? null);
     setImageVersion(data.background.imageVersion ?? null);
     setLowPower(data.lowPower);
+    setCountdown(data.countdown);
   }, [data]);
 
   function update(slide: string, patch: Partial<DisplayConfig>) {
@@ -175,6 +218,25 @@ export function DisplayPage() {
     } finally {
       setBusy(null);
     }
+  }
+
+  async function saveCountdown(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy("countdown");
+    try {
+      const saved = await apiPut<CountdownWording>("/display/countdown-wording", countdown);
+      setCountdown(saved);
+      show("success", "Wording countdown disimpan.");
+      reload();
+    } catch (cause) {
+      show("error", errorMessage(cause));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  function resetCountdown(kind: "preAzan" | "preIqamah") {
+    setCountdown((current) => ({ ...current, [kind]: DEFAULT_COUNTDOWN_WORDING[kind] }));
   }
 
   async function saveSlides(event: FormEvent<HTMLFormElement>) {
@@ -280,11 +342,19 @@ export function DisplayPage() {
       ? { backgroundColor: color }
       : { background: activePreset.bg };
 
+  const countdownPreviewTheme = {
+    name: activePreset.name,
+    solid: activePreset.solid,
+    panel: activePreset.panel,
+    border: activePreset.border,
+    text: activePreset.text,
+  };
+
   return (
     <div className="page-stack">
       <PageHeader
         title="Tampilan TV"
-        description="Atur tema, latar belakang, slide, durasi, dan urutan. Perubahan berlaku pada TV tanpa restart."
+        description="Atur tema, wording countdown, latar belakang, slide, durasi, dan urutan. Perubahan berlaku pada TV tanpa restart."
       />
       <Notice notice={notice} onClose={clear} />
 
@@ -293,6 +363,7 @@ export function DisplayPage() {
         onChange={setTab}
         tabs={[
           { id: "theme-bg", label: "Tema & Latar" },
+          { id: "countdown", label: "Countdown" },
           { id: "slides", label: "Rotasi Slide", badge: configs.filter((item) => item.enabled).length },
           { id: "low-power", label: "Hemat Daya", badge: lowPower.enabled ? "Aktif" : undefined },
         ]}
@@ -322,13 +393,21 @@ export function DisplayPage() {
                 <div className="theme-meta">
                   <div className="theme-meta-head">
                     <strong>{preset.name}</strong>
-                    <Badge tone={preset.isLight ? "amber" : "neutral"}>{preset.layout}</Badge>
+                    <Badge tone={preset.isLight ? "amber" : preset.template === "hero" ? "blue" : "neutral"}>
+                      {preset.layout}
+                    </Badge>
                   </div>
                   <p className="muted small">{preset.description}</p>
                 </div>
               </label>
             ))}
           </div>
+          {activePreset.template === "hero" && mode !== "IMAGE" ? (
+            <p className="muted small">
+              Tema ini paling optimal dengan mode <strong>Gambar</strong>. Unggah foto masjid pada
+              panel latar di bawah agar komponen terbaca seperti contoh.
+            </p>
+          ) : null}
           <div className="form-actions">
             <Button type="submit" disabled={busy !== null}>
               {busy === "theme" ? "Menyimpan..." : "Simpan tema"}
@@ -341,20 +420,24 @@ export function DisplayPage() {
       <form onSubmit={saveBackground} className="page-stack">
         <Card title="Latar tampilan" description="Berlaku di belakang seluruh slide normal TV.">
           <div className="background-editor">
-            <div className="tv-preview" style={previewStyle}>
+            <div className={`tv-preview ${activePreset.template === "hero" ? "hero" : ""}`.trim()} style={previewStyle}>
               {mode !== "THEME" ? (
                 <div className="tv-preview-dim" style={{ background: `rgba(0, 0, 0, ${dim / 100})` }} />
               ) : null}
-              <div
-                className="tv-preview-content"
-                style={mode === "THEME" && activePreset.isLight ? { textShadow: "none" } : undefined}
-              >
-                <span style={mode === "THEME" ? { color: activePreset.accent } : undefined}>SMMS · MASJID</span>
-                <strong style={mode === "THEME" ? { color: activePreset.text } : undefined}>Zuhur · 11:56</strong>
-                <small style={mode === "THEME" && activePreset.isLight ? { color: "#334155" } : undefined}>
-                  Shalat berikutnya · 04:12:33
-                </small>
-              </div>
+              {activePreset.template === "hero" ? (
+                <TvHeroPreview />
+              ) : (
+                <div
+                  className="tv-preview-content"
+                  style={mode === "THEME" && activePreset.isLight ? { textShadow: "none" } : undefined}
+                >
+                  <span style={mode === "THEME" ? { color: activePreset.accent } : undefined}>SMMS · MASJID</span>
+                  <strong style={mode === "THEME" ? { color: activePreset.text } : undefined}>Zuhur · 11:56</strong>
+                  <small style={mode === "THEME" && activePreset.isLight ? { color: "#334155" } : undefined}>
+                    Shalat berikutnya · 04:12:33
+                  </small>
+                </div>
+              )}
             </div>
             <div className="background-controls">
               <div className="background-modes">
@@ -446,6 +529,17 @@ export function DisplayPage() {
         </Card>
       </form>
         </>
+      ) : null}
+
+      {tab === "countdown" ? (
+        <CountdownWordingEditor
+          value={countdown}
+          previewTheme={countdownPreviewTheme}
+          busy={busy === "countdown"}
+          onChange={setCountdown}
+          onReset={resetCountdown}
+          onSave={saveCountdown}
+        />
       ) : null}
 
       {tab === "low-power" ? (
@@ -568,7 +662,8 @@ export function DisplayPage() {
 
       <Card title="Catatan perilaku TV" description="Aturan yang sudah diterapkan di layar.">
         <ul className="check-list">
-          <li>Background berlaku global; priority azan/iqamah dan overlay QR tetap memakai panel gelap.</li>
+          <li>Background berlaku global; countdown pra-azan/pra-iqamah memakai layar solid tema dan kartu ornamen.</li>
+          <li>Layar waktu azan/iqamah, recovery, khutbah/shalat Jumat, dan overlay QR tetap memakai panel gelap.</li>
           <li>Slide Petugas, Jumat, Tarawih, dan Pengumuman dilewati bila tidak ada data.</li>
           <li>Jadwal shalat selalu menjadi slide utama dan tidak dapat dimatikan.</li>
           <li>Countdown dihitung dari waktu absolut; perubahan jam memicu peringatan.</li>

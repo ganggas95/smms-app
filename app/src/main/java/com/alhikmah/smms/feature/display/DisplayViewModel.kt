@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.alhikmah.smms.domain.display.AudioEventScheduler
+import com.alhikmah.smms.domain.display.CountdownWordingConfig
 import com.alhikmah.smms.domain.display.FridayDisplaySelector
 import com.alhikmah.smms.domain.display.PriorityThresholds
 import com.alhikmah.smms.domain.display.RamadhanDisplayState
@@ -173,6 +174,9 @@ class DisplayViewModel(
                 ?: LowPowerConfig.DEFAULT_DIM_PERCENT,
         )
     }.distinctUntilChanged()
+    private val countdownWordingFlow = settings.observe(AppSettingKeys.DISPLAY_COUNTDOWN_WORDING)
+        .map { CountdownWordingConfig.decode(it) }
+        .distinctUntilChanged()
     private val assignmentFlow = todayFlow.flatMapLatest { date ->
         assignments.observeDay(date)
     }
@@ -230,12 +234,14 @@ class DisplayViewModel(
         announcements.observeAll(),
         displayConfigs.observeAll(),
         friday.observeConfig(),
-    ) { fridayData, allAnnouncements, configs, fridayConfig ->
+        countdownWordingFlow,
+    ) { fridayData, allAnnouncements, configs, fridayConfig, countdownWording ->
         DisplayData(
             friday = fridayData,
             announcements = allAnnouncements,
             configs = configs,
             fridayConfig = fridayConfig,
+            countdownWording = countdownWording,
         )
     }
 
@@ -404,6 +410,7 @@ class DisplayViewModel(
             lowPowerConfig = snapshot.lowPowerConfig,
             existingFilePaths = snapshot.existingFilePaths,
             ramadhan = ramadhanState,
+            countdownWording = snapshot.countdownWording,
         )
 
         val signatureChanged = frame.planSignature != lastPlanSignature
@@ -452,6 +459,7 @@ class DisplayViewModel(
                 lowPowerConfig = snapshot.lowPowerConfig,
                 existingFilePaths = snapshot.existingFilePaths,
                 ramadhan = ramadhanState,
+                countdownWording = snapshot.countdownWording,
             )
         }
         clockMonitor.sample(clock.nowMillis(), System.nanoTime() / 1_000_000L)
@@ -554,6 +562,7 @@ class DisplayViewModel(
         val fridayConfig: FridayConfig = FridayConfig(),
         val lowPowerConfig: LowPowerConfig = LowPowerConfig(),
         val ramadhan: RamadhanData = RamadhanData(),
+        val countdownWording: CountdownWordingConfig = CountdownWordingConfig.DEFAULT,
     )
 }
 

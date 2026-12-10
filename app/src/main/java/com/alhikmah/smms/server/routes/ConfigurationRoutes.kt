@@ -2,6 +2,10 @@ package com.alhikmah.smms.server.routes
 
 import com.alhikmah.smms.domain.DomainError
 import com.alhikmah.smms.domain.Outcome
+import com.alhikmah.smms.domain.display.CountdownCopy
+import com.alhikmah.smms.domain.display.CountdownWordingConfig
+import com.alhikmah.smms.domain.display.CountdownWordingLimits
+import com.alhikmah.smms.domain.display.normalized
 import com.alhikmah.smms.domain.model.Announcement
 import com.alhikmah.smms.domain.model.BackgroundMode
 import com.alhikmah.smms.domain.model.DisplayBackground
@@ -42,6 +46,7 @@ import com.alhikmah.smms.server.dto.AssignmentRequest
 import com.alhikmah.smms.server.dto.DisplayBackgroundRequest
 import com.alhikmah.smms.server.dto.DisplayConfigDto
 import com.alhikmah.smms.server.dto.DisplayConfigRequest
+import com.alhikmah.smms.server.dto.CountdownWordingDto
 import com.alhikmah.smms.server.dto.DisplayThemeDto
 import com.alhikmah.smms.server.dto.DisplayThemeRequest
 import com.alhikmah.smms.server.dto.DtoParsing
@@ -939,6 +944,37 @@ private fun Route.displayRoutes(api: SmmsApi) {
         call.respond(DisplayThemeDto(themeId = theme.id))
     }
 
+    get("/display/countdown-wording") {
+        val raw = api.settings.get(AppSettingKeys.DISPLAY_COUNTDOWN_WORDING)
+        call.respond(CountdownWordingConfig.decode(raw).toDto())
+    }
+
+    put("/display/countdown-wording") {
+        val body = call.receiveJson<CountdownWordingDto>() ?: return@put
+        val config = body.toDomain().normalized()
+        val error = validateCountdownCopy("preAzan", config.preAzan)
+            ?: validateCountdownCopy("preIqamah", config.preIqamah)
+        if (error != null) {
+            call.validationFailure(error.first, error.second)
+            return@put
+        }
+        api.settings.put(AppSettingKeys.DISPLAY_COUNTDOWN_WORDING, config.encode())
+        api.audit.record(
+            adminId = call.authPrincipal().admin.id,
+            action = "DISPLAY_COUNTDOWN_WORDING_UPDATE",
+            entityType = "display_countdown_wording",
+            entityId = "default",
+            summary = mapOf(
+                "preAzanTitle" to config.preAzan.title.take(60),
+                "preIqamahTitle" to config.preIqamah.title.take(60),
+                "preAzanSilentIcons" to config.preAzan.silentIcons.toString(),
+                "preIqamahSilentIcons" to config.preIqamah.silentIcons.toString(),
+            ),
+            ip = call.clientIp(),
+        )
+        call.respond(config.toDto())
+    }
+
     get("/display/auxiliary-times") {
         val enabled = api.settings.get(AppSettingKeys.DISPLAY_AUXILIARY_TIMES)
             .orEmpty()
@@ -1162,6 +1198,31 @@ private fun Route.displayRoutes(api: SmmsApi) {
             is Outcome.Success -> call.respond(outcome.value.map { it.toDto() })
         }
     }
+}
+
+private fun validateCountdownCopy(
+    prefix: String,
+    copy: CountdownCopy,
+): Pair<String, String>? {
+    if (copy.title.length > CountdownWordingLimits.MAX_TITLE) {
+        return "$prefix.title" to "Judul maksimal ${CountdownWordingLimits.MAX_TITLE} karakter"
+    }
+    if (copy.body.length > CountdownWordingLimits.MAX_BODY) {
+        return "$prefix.body" to "Isi maksimal ${CountdownWordingLimits.MAX_BODY} karakter"
+    }
+    if (copy.source.length > CountdownWordingLimits.MAX_SOURCE) {
+        return "$prefix.source" to "Sumber maksimal ${CountdownWordingLimits.MAX_SOURCE} karakter"
+    }
+    if (copy.title.contains('\n') || copy.source.contains('\n')) {
+        return "$prefix" to "Judul dan sumber harus satu baris"
+    }
+    if (copy.title.any { it.code < 0x20 } ||
+        copy.source.any { it.code < 0x20 } ||
+        copy.body.any { it.code < 0x20 && it != '\n' }
+    ) {
+        return "$prefix" to "Teks mengandung karakter yang tidak didukung"
+    }
+    return null
 }
 
 private suspend fun loadLowPower(api: SmmsApi): LowPowerConfig {

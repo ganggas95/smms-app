@@ -17,6 +17,16 @@ enum class PrayerLayoutStyle {
     SPLIT_RIGHT,
 }
 
+/**
+ * Screen-level component placement. [STANDARD] keeps the existing header + content card layout;
+ * [HERO_OVERLAY] replaces the prayer slide with a full-bleed photo, a three-zone overlay header,
+ * and a bottom prayer strip. Theme-specific component flags below only apply to hero templates.
+ */
+enum class DisplayTemplate {
+    STANDARD,
+    HERO_OVERLAY,
+}
+
 data class DisplayThemeSpec(
     val id: DisplayThemeId,
     val backgroundTop: Color,
@@ -34,9 +44,34 @@ data class DisplayThemeSpec(
     val priorityScrim: Color,
     val cardCornerDp: Int,
     val prayerLayout: PrayerLayoutStyle,
+    val template: DisplayTemplate = DisplayTemplate.STANDARD,
+    /** True when cards/header use a light panel with dark text. Priority views then need light text. */
+    val lightPanels: Boolean = false,
+    /** Foreground colour used inside the orange "next prayer" block. */
+    val highlightContent: Color = Color.White,
+    val showModeChip: Boolean = false,
+    val showEventBanner: Boolean = false,
+    val showSettingsBadge: Boolean = false,
 )
 
 val LocalDisplayTheme = staticCompositionLocalOf { displayThemeSpec(DisplayThemeId.AL_HIKMAH) }
+
+data class FridayCardTextColors(
+    val label: Color,
+    val date: Color,
+)
+
+/**
+ * Friday cards use accent/highlight on dark panels, but those colours have poor contrast on the
+ * light glass panels used by SINEMATIK and MINIMALIS_SIANG. Light panels therefore use the theme's
+ * primary text for both the label and the date.
+ */
+fun fridayCardTextColors(theme: DisplayThemeSpec): FridayCardTextColors =
+    if (theme.lightPanels) {
+        FridayCardTextColors(label = theme.primaryText, date = theme.primaryText)
+    } else {
+        FridayCardTextColors(label = theme.accent, date = theme.highlight)
+    }
 
 @Composable
 fun ProvideDisplayTheme(themeId: DisplayThemeId, content: @Composable () -> Unit) {
@@ -118,6 +153,7 @@ fun displayThemeSpec(id: DisplayThemeId): DisplayThemeSpec = when (id) {
         priorityScrim = Color(0xF50F172A),
         cardCornerDp = 24,
         prayerLayout = PrayerLayoutStyle.SPLIT_LEFT,
+        lightPanels = true,
     )
 
     DisplayThemeId.KUBAH_MALAM -> DisplayThemeSpec(
@@ -156,5 +192,31 @@ fun displayThemeSpec(id: DisplayThemeId): DisplayThemeSpec = when (id) {
         priorityScrim = Color(0xF2000000),
         cardCornerDp = 14,
         prayerLayout = PrayerLayoutStyle.TOP_BANNER_GRID,
+    )
+
+    DisplayThemeId.SINEMATIK -> DisplayThemeSpec(
+        id = id,
+        backgroundTop = Color(0xFF0B1E2A),
+        backgroundBottom = Color(0xFF1E3A4A),
+        card = Color(0xE6F8FAFC),
+        innerCard = Color(0xB3FFFFFF),
+        cardBorder = Color(0x66FFFFFF),
+        accent = Color(0xFF0F766E),
+        highlight = Color(0xFFF59E0B),
+        primaryText = Color(0xFF0F172A),
+        secondaryText = Color(0xFF334155),
+        mutedText = Color(0xFF475569),
+        subtleText = Color(0xFF64748B),
+        nextRowBackground = Color(0x33F59E0B),
+        priorityScrim = Color(0xEE0B1220),
+        cardCornerDp = 24,
+        // The hero renderer owns the prayer bar placement; the standard split is only a fallback.
+        prayerLayout = PrayerLayoutStyle.SPLIT_LEFT,
+        template = DisplayTemplate.HERO_OVERLAY,
+        lightPanels = true,
+        highlightContent = Color.White,
+        showModeChip = true,
+        showEventBanner = true,
+        showSettingsBadge = true,
     )
 }

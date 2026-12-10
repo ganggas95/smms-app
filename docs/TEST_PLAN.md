@@ -124,6 +124,10 @@ Legenda jenis: **U** unit JVM, **S** server/API, **D** database instrumented, **
 | DSP-008 | IQAMAH_TIME | U | `PriorityPolicyTest.iqamah` |
 | DSP-009 | RECOVERY → normal | U | `PriorityPolicyTest.recovery` |
 | DSP-010 | Perubahan jadwal → display update | S + M | Ubah jadwal/petugas/pengumuman via API → TV berubah |
+| DSP-011 | Wording countdown azan/iqamah | U + M | `CountdownWordingResolverTest`, `DisplayCountdownWordingRoutesTest`, screenshot |
+| DSP-012 | Placeholder/field kosong/ikon senyap | U + M | `CountdownWordingResolverTest`, uji TV |
+| DSP-013 | Detik kecil + titik dua berkedip header Sinematik | U + M | `HeroClockTest`, screenshot 2 detik |
+| DSP-014 | Kontras label/tanggal Jumat pada panel terang | U + M | `DisplayThemeTest`, screenshot Sinematik |
 
 ### 4.9 Embedded server
 
@@ -338,15 +342,37 @@ Rincian ada di [PHASE_6_REPORT.md](PHASE_6_REPORT.md).
 
 ## 17. Status tema tampilan (selesai)
 
-- [x] Enam tema (`AL_HIKMAH`, `ZAMRUD_NABAWI`, `NUSANTARA_HANGAT`, `MINIMALIS_SIANG`,
-      `KUBAH_MALAM`, `MONOKROM_KONTRAS`) dengan palet dan layout berbeda.
-- [x] API `GET/PUT /display/theme`, validasi ID, audit `DISPLAY_THEME_UPDATE`.
+- [x] Tujuh tema (`AL_HIKMAH`, `ZAMRUD_NABAWI`, `NUSANTARA_HANGAT`, `MINIMALIS_SIANG`,
+      `KUBAH_MALAM`, `MONOKROM_KONTRAS`, `SINEMATIK`) dengan palet dan layout berbeda.
+- [x] Template `SINEMATIK` layar penuh: header tiga zona, chip mode, banner, gear, bar jadwal bawah.
+- [x] Jam header `SINEMATIK`: `HH:mm` besar + detik kecil; titik dua utama berkedip tiap detik.
+- [x] Label `JUMAT TERDEKAT`/`JUMAT BERIKUTNYA` dan tanggal kartu Jumat memakai teks primer
+      pada panel terang; tanggal header kanan memakai teks sekunder yang lebih tegas.
+- [x] Policy murni `DisplayTemplatePolicy`: urutan waktu tambahan, dedupe Imsak, sorotan shalat
+      berikutnya/besok, chip mode, dan banner pengumuman/Jumat.
+- [x] API `GET/PUT /display/theme`, validasi ID, audit `DISPLAY_THEME_UPDATE`, round-trip `SINEMATIK`.
 - [x] Penyimpanan `app_settings`, fallback ke `AL_HIKMAH`, ikut backup.
-- [x] Dashboard `/display` memilih tema dan pratinjau.
-- [x] `DisplayThemeTest` (2), `DisplayThemeRoutesTest` (2), `ArabicTextSupportTest` (2).
-- [x] 156 unit test, lint 0 error; tema diverifikasi di release emulator TV.
+- [x] Dashboard `/display` memilih tema dan pratinjau, termasuk pratinjau tata letak hero.
+- [x] `DisplayThemeTest` (4), `DisplayTemplatePolicyTest` (7), `DisplayThemeRoutesTest` (2),
+      `ArabicTextSupportTest` (2).
+- [x] 237 unit test, lint 0 error; tema diverifikasi di release emulator TV.
 
 Rincian ada di [DISPLAY_THEMES.md](DISPLAY_THEMES.md).
+
+## 17a. Status countdown wording (selesai)
+
+- [x] Layar penuh `PRE_AZAN`/`PRE_IQAMAH`: kartu ornamen, countdown `-MM:SS`, divider, judul,
+      isi, sumber, dan ikon mode senyap.
+- [x] Warna mengikuti tema aktif dengan latar solid; background gambar/peredup global diabaikan.
+- [x] Wording global `preAzan`/`preIqamah` + placeholder `{shalat}`, `{jam}`, `{masjid}`, `{hijriah}`.
+- [x] API `GET/PUT /display/countdown-wording`, validasi panjang/karakter, audit
+      `DISPLAY_COUNTDOWN_WORDING_UPDATE`, fallback default.
+- [x] Dashboard tab Countdown dengan dua editor, preview warna tema, dan reset default.
+- [x] `CountdownWordingConfigTest` (5), `CountdownWordingResolverTest` (5),
+      `DisplayCountdownWordingRoutesTest` (3), dan forwarding di `DisplayFrameBuilderTest`.
+- [x] State priority lain tidak berubah; backup/restore membawa setting JSON.
+
+Rincian ada di [COUNTDOWN_WORDING.md](COUNTDOWN_WORDING.md).
 
 ## 18. Status pre-production (sebagian)
 

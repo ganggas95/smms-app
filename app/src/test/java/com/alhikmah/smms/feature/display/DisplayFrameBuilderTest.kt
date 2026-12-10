@@ -1,5 +1,7 @@
 package com.alhikmah.smms.feature.display
 
+import com.alhikmah.smms.domain.display.CountdownCopy
+import com.alhikmah.smms.domain.display.CountdownWordingConfig
 import com.alhikmah.smms.domain.display.PriorityState
 import com.alhikmah.smms.domain.display.RamadhanDisplayState
 import com.alhikmah.smms.domain.display.RamadhanImsakDisplay
@@ -92,6 +94,18 @@ class DisplayFrameBuilderTest {
             "/data/user/0/com.alhikmah.smms/files/logo/logo-1.png",
             frame.logoPath,
         )
+    }
+
+    @Test
+    fun `countdown wording is forwarded to the frame`() {
+        val wording = CountdownWordingConfig(
+            preAzan = CountdownCopy(title = "Judul azan"),
+            preIqamah = CountdownCopy(title = "Judul iqamah"),
+        )
+
+        val frame = build(countdownWording = wording)
+
+        assertEquals(wording, frame.countdownWording)
     }
 
     @Test
@@ -342,6 +356,7 @@ class DisplayFrameBuilderTest {
         fridayConfig: FridayConfig = FridayConfig(),
         lowPowerConfig: LowPowerConfig = LowPowerConfig(),
         ramadhan: RamadhanDisplayState = RamadhanDisplayState(),
+        countdownWording: CountdownWordingConfig = CountdownWordingConfig.DEFAULT,
     ): DisplayFrame = DisplayFrameBuilder.build(
         now = now,
         zone = zone,
@@ -367,6 +382,7 @@ class DisplayFrameBuilderTest {
         fridayConfig = fridayConfig,
         lowPowerConfig = lowPowerConfig,
         ramadhan = ramadhan,
+        countdownWording = countdownWording,
     )
 
     private fun schedule(

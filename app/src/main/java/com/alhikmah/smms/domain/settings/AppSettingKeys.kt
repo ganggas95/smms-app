@@ -14,6 +14,7 @@ object AppSettingKeys {
     const val DISPLAY_BACKGROUND_DIM_PERCENT = "display.background.dim_percent"
     const val DISPLAY_BACKGROUND_IMAGE_VERSION = "display.background.image_version"
     const val DISPLAY_THEME = "display.theme"
+    const val DISPLAY_COUNTDOWN_WORDING = "display.countdown_wording"
     const val DISPLAY_AUXILIARY_TIMES = "display.auxiliary_times"
     const val DISPLAY_LOW_POWER_ENABLED = "display.low_power.enabled"
     const val DISPLAY_LOW_POWER_START = "display.low_power.start"

@@ -2,6 +2,7 @@ package com.alhikmah.smms.feature.display
 
 import androidx.compose.runtime.Immutable
 import com.alhikmah.smms.domain.display.AudioCue
+import com.alhikmah.smms.domain.display.CountdownWordingConfig
 import com.alhikmah.smms.domain.display.InspirationFormatter
 import com.alhikmah.smms.domain.display.LowPowerPolicy
 import com.alhikmah.smms.domain.display.MediaSlideSelector
@@ -112,6 +113,7 @@ data class DisplayFrame(
     val isFriday: Boolean = false,
     val lowPower: LowPowerState = LowPowerState(),
     val ramadhan: RamadhanDisplayState = RamadhanDisplayState(),
+    val countdownWording: CountdownWordingConfig = CountdownWordingConfig.DEFAULT,
     val hasData: Boolean = false,
     val attribution: String? = null,
     val planSignature: String = "",
@@ -152,6 +154,7 @@ object DisplayFrameBuilder {
         lowPowerConfig: LowPowerConfig = LowPowerConfig(),
         existingFilePaths: Set<String>? = null,
         ramadhan: RamadhanDisplayState = RamadhanDisplayState(),
+        countdownWording: CountdownWordingConfig = CountdownWordingConfig.DEFAULT,
     ): DisplayFrame {
         val today = now.atZone(zone).toLocalDate()
         val todaySchedules = schedules.filter { it.date == today }
@@ -294,6 +297,7 @@ object DisplayFrameBuilder {
             isFriday = isFriday,
             lowPower = lowPower,
             ramadhan = ramadhan,
+            countdownWording = countdownWording,
             hasData = todaySchedules.isNotEmpty(),
             attribution = if (todaySchedules.any { it.source == PrayerSource.SYNC }) ATTRIBUTION else null,
             planSignature = plan.slides.joinToString("|") { "${it.type.id}:${it.durationSeconds}" } +

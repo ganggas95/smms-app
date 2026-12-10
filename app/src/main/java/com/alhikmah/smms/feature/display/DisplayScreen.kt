@@ -52,6 +52,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.Player
@@ -95,7 +96,7 @@ private val COMPACT_LAYOUT_HEIGHT = 365.dp
 
 private const val SHOW_DISPLAY_FOOTER = false
 
-private fun Modifier.themeCard(theme: DisplayThemeSpec): Modifier {
+internal fun Modifier.themeCard(theme: DisplayThemeSpec): Modifier {
     val shape = RoundedCornerShape(theme.cardCornerDp.dp)
     return this
         .background(theme.card, shape)
@@ -116,24 +117,51 @@ fun DisplayScreen(
     audioActive: Boolean = false,
 ) {
     ProvideDisplayTheme(themeId) {
+        val theme = LocalDisplayTheme.current
         val fullBleedMedia = frame.currentSlide == SlideType.MEDIA &&
             frame.media?.presentation == com.alhikmah.smms.domain.model.MediaPresentation.TAKEOVER &&
             !frame.priority.isPriority
         val lowPowerActive = frame.lowPower.active && !frame.priority.isPriority
+        val countdownActive = frame.priority.state == PriorityState.PRE_AZAN ||
+            frame.priority.state == PriorityState.PRE_IQAMAH
         Box(modifier = modifier.fillMaxSize()) {
-            if (lowPowerActive) {
-                LowPowerScreen(frame = frame, setupPin = setupPin, clockStateFlow = clockStateFlow)
-            } else {
-                DisplayBackgroundLayer(background = background, modifier = Modifier.fillMaxSize())
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(
-                            horizontal = if (fullBleedMedia) 0.dp else 44.dp,
-                            vertical = if (fullBleedMedia) 0.dp else 28.dp,
-                        ),
-                ) {
-                    if (!fullBleedMedia) {
+            when {
+                countdownActive -> {
+                    CountdownScreen(frame = frame, clockStateFlow = clockStateFlow)
+                }
+
+                lowPowerActive -> {
+                    LowPowerScreen(frame = frame, setupPin = setupPin, clockStateFlow = clockStateFlow)
+                }
+
+                fullBleedMedia -> {
+                    DisplayBackgroundLayer(background = background, modifier = Modifier.fillMaxSize())
+                    SlideContentView(
+                        frame = frame,
+                        clockStateFlow = clockStateFlow,
+                        videoPlayer = videoPlayer,
+                        audioActive = audioActive,
+                    )
+                }
+
+                theme.template == DisplayTemplate.HERO_OVERLAY -> {
+                    HeroDisplayScreen(
+                        frame = frame,
+                        background = background,
+                        setupPin = setupPin,
+                        clockStateFlow = clockStateFlow,
+                        videoPlayer = videoPlayer,
+                        audioActive = audioActive,
+                    )
+                }
+
+                else -> {
+                    DisplayBackgroundLayer(background = background, modifier = Modifier.fillMaxSize())
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 44.dp, vertical = 28.dp),
+                    ) {
                         Header(
                             frame = frame,
                             network = network,
@@ -141,26 +169,14 @@ fun DisplayScreen(
                             clockStateFlow = clockStateFlow,
                         )
                         Spacer(Modifier.height(18.dp))
-                    }
-                    Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
-                        if (frame.priority.isPriority) {
-                            PriorityView(frame, clockStateFlow = clockStateFlow)
-                        } else {
-                            when (frame.currentSlide) {
-                                SlideType.PRAYER -> PrayerSlide(frame, clockStateFlow = clockStateFlow)
-                                SlideType.OFFICERS -> OfficersSlide(frame)
-                                SlideType.FRIDAY -> FridaySlide(frame)
-                                SlideType.TARAWIH -> TarawihSlide(frame)
-                                SlideType.ANNOUNCEMENTS -> AnnouncementsSlide(frame)
-                                SlideType.MEDIA -> MediaSlideView(
-                                    frame = frame,
-                                    player = videoPlayer,
-                                    audioActive = audioActive,
-                                )
-                            }
+                        Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                            SlideContentView(
+                                frame = frame,
+                                clockStateFlow = clockStateFlow,
+                                videoPlayer = videoPlayer,
+                                audioActive = audioActive,
+                            )
                         }
-                    }
-                    if (!fullBleedMedia) {
                         RunningTextPolicy
                             .visibleText(
                                 slide = frame.currentSlide,
@@ -182,6 +198,31 @@ fun DisplayScreen(
             if (overlayVisible) {
                 StatusOverlay(network = network, setupPin = setupPin)
             }
+        }
+    }
+}
+
+@Composable
+internal fun SlideContentView(
+    frame: DisplayFrame,
+    clockStateFlow: StateFlow<DisplayClockState>?,
+    videoPlayer: Player?,
+    audioActive: Boolean,
+) {
+    if (frame.priority.isPriority) {
+        PriorityView(frame, clockStateFlow = clockStateFlow)
+    } else {
+        when (frame.currentSlide) {
+            SlideType.PRAYER -> PrayerSlide(frame, clockStateFlow = clockStateFlow)
+            SlideType.OFFICERS -> OfficersSlide(frame)
+            SlideType.FRIDAY -> FridaySlide(frame)
+            SlideType.TARAWIH -> TarawihSlide(frame)
+            SlideType.ANNOUNCEMENTS -> AnnouncementsSlide(frame)
+            SlideType.MEDIA -> MediaSlideView(
+                frame = frame,
+                player = videoPlayer,
+                audioActive = audioActive,
+            )
         }
     }
 }
@@ -438,7 +479,7 @@ private fun HeaderClockBlock(
 }
 
 @Composable
-private fun CountdownText(
+internal fun CountdownText(
     clockStateFlow: StateFlow<DisplayClockState>?,
     fallbackSeconds: Long?,
     style: TextStyle,
@@ -458,7 +499,11 @@ private fun CountdownText(
 }
 
 @Composable
-private fun MosqueLogo(path: String?) {
+internal fun MosqueLogo(
+    path: String?,
+    size: Dp = 76.dp,
+    spacerWidth: Dp = 16.dp,
+) {
     if (path == null) return
     val logo by produceState<ImageBitmap?>(initialValue = null, path) {
         value = withContext(Dispatchers.IO) {
@@ -470,11 +515,11 @@ private fun MosqueLogo(path: String?) {
             bitmap = bitmap,
             contentDescription = "Logo masjid",
             modifier = Modifier
-                .size(76.dp)
+                .size(size)
                 .clip(RoundedCornerShape(14.dp)),
             contentScale = ContentScale.Fit,
         )
-        Spacer(Modifier.width(16.dp))
+        Spacer(Modifier.width(spacerWidth))
     }
 }
 
@@ -1092,6 +1137,7 @@ private fun FridayCard(
     modifier: Modifier = Modifier,
 ) {
     val theme = LocalDisplayTheme.current
+    val colors = fridayCardTextColors(theme)
     val cardPadding = if (compact) 8.dp else 10.dp
     val headerGap = if (compact) 4.dp else 6.dp
     val roleGap = if (compact) 6.dp else 8.dp
@@ -1117,7 +1163,7 @@ private fun FridayCard(
             Text(
                 text = label,
                 style = labelStyle,
-                color = theme.accent,
+                color = colors.label,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
             )
@@ -1126,7 +1172,8 @@ private fun FridayCard(
                 text = friday.date.format(DATE_FORMAT),
                 modifier = Modifier.weight(1f),
                 style = dateStyle,
-                color = theme.highlight,
+                color = colors.date,
+                fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.End,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -1447,8 +1494,20 @@ private fun YouTubeEmbedView(source: String) {
 }
 
 @Composable
-private fun RunningTextTicker(text: String) {
+internal fun RunningTextTicker(text: String, compact: Boolean = false) {
     val theme = LocalDisplayTheme.current
+    val textStyle = if (compact) {
+        MaterialTheme.typography.bodySmall
+    } else {
+        MaterialTheme.typography.bodyLarge
+    }
+    val infoStyle = if (compact) {
+        MaterialTheme.typography.labelSmall
+    } else {
+        MaterialTheme.typography.labelLarge
+    }
+    val barHeight = if (compact) 34.dp else 46.dp
+    val horizontalPadding = if (compact) 12.dp else 16.dp
     val density = LocalDensity.current
     val speedPxPerSec = remember(density) { with(density) { 68.dp.toPx() } }
     val gapPx = remember(density) { with(density) { 96.dp.toPx() } }
@@ -1478,15 +1537,15 @@ private fun RunningTextTicker(text: String) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(46.dp)
+            .height(barHeight)
             .background(theme.card, RoundedCornerShape(10.dp))
             .border(1.dp, theme.cardBorder, RoundedCornerShape(10.dp))
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = horizontalPadding),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = "INFO",
-            style = MaterialTheme.typography.labelLarge,
+            style = infoStyle,
             color = theme.accent,
             fontWeight = FontWeight.Bold,
         )
@@ -1506,7 +1565,7 @@ private fun RunningTextTicker(text: String) {
                         modifier = Modifier
                             .onSizeChanged { if (it.width != textWidthPx) textWidthPx = it.width }
                             .graphicsLayer { translationX = -offsetPx },
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = textStyle,
                         color = theme.primaryText,
                         maxLines = 1,
                         softWrap = false,
@@ -1516,7 +1575,7 @@ private fun RunningTextTicker(text: String) {
                         SmartText(
                             text = text,
                             modifier = Modifier.graphicsLayer { translationX = cyclePx - offsetPx },
-                            style = MaterialTheme.typography.bodyLarge,
+                            style = textStyle,
                             color = theme.primaryText,
                             maxLines = 1,
                             softWrap = false,
@@ -1611,7 +1670,7 @@ private fun AnnouncementsSlide(frame: DisplayFrame) {
 }
 
 @Composable
-private fun PriorityView(
+internal fun PriorityView(
     frame: DisplayFrame,
     clockStateFlow: StateFlow<DisplayClockState>?,
 ) {
@@ -1650,7 +1709,7 @@ private fun PriorityView(
         PriorityState.FRIDAY_SHALAT -> "Marilah menunaikan shalat Jumat"
         PriorityState.NORMAL_ROTATION -> ""
     }
-    val isLightTheme = theme.id == DisplayThemeId.MINIMALIS_SIANG
+    val isLightTheme = theme.lightPanels
     val priorityText = if (isLightTheme) Color.White else theme.primaryText
     val priorityAccent = if (isLightTheme) Color(0xFF2DD4BF) else theme.accent
     val priorityHighlight = if (isLightTheme) Color(0xFFFFD166) else theme.highlight
@@ -1822,7 +1881,7 @@ private fun StatusOverlay(network: NetworkState, setupPin: String?) {
 }
 
 @Composable
-private fun SmartText(
+internal fun SmartText(
     text: String,
     modifier: Modifier = Modifier,
     style: TextStyle = MaterialTheme.typography.bodyLarge,
@@ -1831,6 +1890,7 @@ private fun SmartText(
     maxLines: Int = Int.MAX_VALUE,
     softWrap: Boolean = true,
     overflow: TextOverflow = TextOverflow.Clip,
+    textAlign: TextAlign = TextAlign.Unspecified,
 ) {
     val fonts = LocalSmmsFonts.current
     val styled = remember(text, fonts) {
@@ -1845,6 +1905,7 @@ private fun SmartText(
         maxLines = maxLines,
         softWrap = softWrap,
         overflow = overflow,
+        textAlign = textAlign,
     )
 }
 
@@ -1857,9 +1918,9 @@ private fun SlideTitle(text: String) {
     )
 }
 
-private fun formatTime(time: LocalTime): String = time.format(TIME_FORMAT)
+internal fun formatTime(time: LocalTime): String = time.format(TIME_FORMAT)
 
-private fun formatCountdown(totalSeconds: Long): String {
+internal fun formatCountdown(totalSeconds: Long): String {
     val seconds = totalSeconds.coerceAtLeast(0)
     val hours = seconds / 3600
     val minutes = (seconds % 3600) / 60

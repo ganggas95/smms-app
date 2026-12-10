@@ -46,6 +46,17 @@ Penanda iqamah > Penanda azan > Audio hitung mundur Imsak (Ramadhan) > Audio pri
   notice; menyimpan akan menyeragamkan semuanya.
 - Audio utama tetap diatur per shalat; hanya audio prioritas yang global.
 
+## 2b. Wording countdown pra-azan & pra-iqamah
+
+- Layar `PRE_AZAN` dan `PRE_IQAMAH` memakai kartu countdown penuh dengan warna tema aktif dan
+  latar solid.
+- Judul, isi/pesan, sumber kutipan, dan ikon mode senyap dapat diubah dari tab **Countdown** di
+  dashboard `/display`.
+- Placeholder yang tersedia: `{shalat}`, `{jam}`, `{masjid}`, `{hijriah}`.
+- Layar `AZAN_TIME`, `IQAMAH_TIME`, `RECOVERY`, dan state Jumat tetap memakai tampilan priority lama.
+
+Detail desain, API, dan batasan ada di [COUNTDOWN_WORDING.md](COUNTDOWN_WORDING.md).
+
 ## 3. Mode Jumat
 
 Hari Jumat memakai jadwal **Zuhur** sebagai waktu azan Jumat.

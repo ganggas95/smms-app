@@ -7,6 +7,7 @@ enum class DisplayThemeId(val id: String) {
     MINIMALIS_SIANG("MINIMALIS_SIANG"),
     KUBAH_MALAM("KUBAH_MALAM"),
     MONOKROM_KONTRAS("MONOKROM_KONTRAS"),
+    SINEMATIK("SINEMATIK"),
     ;
 
     companion object {
