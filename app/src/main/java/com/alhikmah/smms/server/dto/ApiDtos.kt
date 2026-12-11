@@ -295,6 +295,34 @@ data class DisplayBackgroundRequest(
 )
 
 @Serializable
+data class FocusBackgroundDto(
+    val opacityPercent: Int = 40,
+    val panelOpacityPercent: Int = 100,
+    val imageVersion: Long? = null,
+    val imageUrl: String? = null,
+)
+
+@Serializable
+data class FocusBackgroundRequest(
+    val opacityPercent: Int = 40,
+    val panelOpacityPercent: Int = 100,
+)
+
+@Serializable
+data class FocusPreviewRequest(
+    val state: String,
+    val copy: CountdownCopyDto = CountdownCopyDto(),
+    val opacityPercent: Int = 40,
+    val panelOpacityPercent: Int = 100,
+)
+
+@Serializable
+data class FocusPreviewResponse(
+    val durationSeconds: Int = 10,
+    val expiresAt: Long,
+)
+
+@Serializable
 data class DisplayThemeDto(
     val themeId: String,
 )
@@ -427,6 +455,15 @@ data class MediaAssetDto(
 data class MediaAssetListDto(val items: List<MediaAssetDto>)
 
 @Serializable
+data class AudioPreviewStateDto(
+    val state: String,
+    val assetId: String? = null,
+    val title: String? = null,
+    val startedAt: Long? = null,
+    val message: String? = null,
+)
+
+@Serializable
 data class AudioEventDto(
     val prayer: String,
     val assetId: String? = null,
@@ -495,8 +532,10 @@ data class FridayConfigDto(
     val mainAudioAssetId: String? = null,
     val mainAudioLeadMinutes: Int = 30,
     val mainAudioLoop: Boolean = true,
+    val preAzanSeconds: Int = 60,
+    val azanMinutes: Int = 15,
     val khutbahMinutes: Int = 20,
-    val shalatMinutes: Int = 15,
+    val shalatMinutes: Int = 10,
 )
 
 @Serializable

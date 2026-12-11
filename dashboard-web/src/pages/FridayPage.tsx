@@ -56,8 +56,10 @@ export function FridayPage() {
     mainAudioAssetId: null,
     mainAudioLeadMinutes: 30,
     mainAudioLoop: true,
+    preAzanSeconds: 60,
+    azanMinutes: 15,
     khutbahMinutes: 20,
-    shalatMinutes: 15,
+    shalatMinutes: 10,
   });
   const [configBusy, setConfigBusy] = useState(false);
   const [tab, setTab] = useState<FridayTab>("schedule");
@@ -229,7 +231,7 @@ export function FridayPage() {
       {tab === "config" ? (
       <Card
         title="Pengaturan Jumat"
-        description="Hari Jumat memakai jadwal Zuhur sebagai waktu azan/khutbah. Tidak ada iqamah; setelah azan TV menampilkan fase khutbah dan shalat Jumat."
+        description="Hari Jumat memakai jadwal Zuhur sebagai waktu azan. Alur fokus: Pre-Azan singkat, Azan, Khutbah, lalu Shalat Jumat. Semua durasi dapat diatur; tidak ada iqamah/recovery Jumat."
       >
         <div className="stack">
           <label className="checkbox-row">
@@ -237,27 +239,52 @@ export function FridayPage() {
             <span>Aktifkan alur khusus Jumat (tanpa iqamah)</span>
           </label>
           <div className="form-grid two">
-            <Field label="Durasi khutbah (menit)">
+            <Field label="Durasi pre-azan (detik)" hint="30–60 detik; menampilkan Muazin.">
               <input
                 className="input"
                 type="number"
-                min={1}
-                max={180}
+                min={30}
+                max={60}
+                value={config.preAzanSeconds}
+                onChange={(event) => setConfig({ ...config, preAzanSeconds: Number(event.target.value) })}
+              />
+            </Field>
+            <Field label="Durasi azan (menit)" hint="5–30 menit; satu slide untuk azan pertama, ba’diah, dan azan kedua.">
+              <input
+                className="input"
+                type="number"
+                min={5}
+                max={30}
+                value={config.azanMinutes}
+                onChange={(event) => setConfig({ ...config, azanMinutes: Number(event.target.value) })}
+              />
+            </Field>
+            <Field label="Durasi khutbah (menit)" hint="15–20 menit; menampilkan Khatib.">
+              <input
+                className="input"
+                type="number"
+                min={15}
+                max={20}
                 value={config.khutbahMinutes}
                 onChange={(event) => setConfig({ ...config, khutbahMinutes: Number(event.target.value) })}
               />
             </Field>
-            <Field label="Durasi shalat Jumat (menit)">
+            <Field label="Durasi shalat Jumat (menit)" hint="5–10 menit; menampilkan Imam.">
               <input
                 className="input"
                 type="number"
-                min={1}
-                max={180}
+                min={5}
+                max={10}
                 value={config.shalatMinutes}
                 onChange={(event) => setConfig({ ...config, shalatMinutes: Number(event.target.value) })}
               />
             </Field>
           </div>
+          <InlineNotice kind="info">
+            Alur fokus: Pre-Azan {config.preAzanSeconds} detik → Azan {config.azanMinutes} menit →
+            Khutbah {config.khutbahMinutes} menit → Shalat Jumat {config.shalatMinutes} menit.
+            Semua slide memakai full-screen dan petugas tampil otomatis.
+          </InlineNotice>
           <div className="divider" />
           {!config.enabled ? (
             <InlineNotice kind="info">

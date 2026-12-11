@@ -9,13 +9,20 @@ import com.alhikmah.smms.domain.display.DEFAULT_PRE_AZAN_TITLE
 import com.alhikmah.smms.domain.display.DEFAULT_PRE_IQAMAH_TITLE
 import com.alhikmah.smms.domain.display.DEFAULT_RECOVERY_TITLE
 import com.alhikmah.smms.domain.display.PriorityState
+import com.alhikmah.smms.domain.model.FridayRole
 import java.time.Instant
+
+internal data class FocusOfficer(
+    val label: String,
+    val name: String,
+)
 
 internal data class FocusScreenContent(
     val copy: CountdownCopy,
     val fallbackTitle: String,
     val target: Instant?,
     val prayerLabel: String,
+    val officers: List<FocusOfficer> = emptyList(),
 )
 
 /**
@@ -31,6 +38,35 @@ internal fun focusScreenContent(frame: DisplayFrame): FocusScreenContent? {
     } else {
         frame.priority.prayer?.label ?: "Shalat"
     }
+    val fridayRoles = if (frame.priority.friday) {
+        frame.fridays.firstOrNull { it.date == frame.priority.prayerDate }?.roles
+    } else {
+        null
+    }
+    val normalRow = frame.officerRows.firstOrNull { it.prayer == frame.priority.prayer }
+    fun officer(label: String, name: String?): List<FocusOfficer> =
+        name?.trim()?.takeIf { it.isNotEmpty() }?.let { listOf(FocusOfficer(label, it)) }.orEmpty()
+
+    val officers = when (state) {
+        PriorityState.PRE_AZAN,
+        PriorityState.AZAN_TIME,
+        PriorityState.PRE_IQAMAH,
+        PriorityState.IQAMAH_TIME,
+        -> officer(
+            "Muazin",
+            if (frame.priority.friday) fridayRoles?.get(FridayRole.MUAZIN) else normalRow?.muazin,
+        )
+
+        PriorityState.RECOVERY -> officer(
+            "Imam",
+            if (frame.priority.friday) fridayRoles?.get(FridayRole.IMAM) else normalRow?.imam,
+        )
+
+        PriorityState.FRIDAY_KHUTBAH -> officer("Khatib", fridayRoles?.get(FridayRole.KHATIB))
+        PriorityState.FRIDAY_SHALAT -> officer("Imam", fridayRoles?.get(FridayRole.IMAM))
+        PriorityState.NORMAL_ROTATION -> emptyList()
+    }
+
     fun content(
         copy: CountdownCopy,
         fallbackTitle: String,
@@ -40,6 +76,7 @@ internal fun focusScreenContent(frame: DisplayFrame): FocusScreenContent? {
         fallbackTitle = fallbackTitle,
         target = target,
         prayerLabel = prayerLabel,
+        officers = officers,
     )
     val start = frame.priority.windowStart ?: frame.priority.windowEnd
     val end = frame.priority.windowEnd

@@ -54,6 +54,25 @@ Warna solid:
 
 ![TV color background](assets/background-tv-color.png)
 
+## 4b. Background Full-Screen Mode Fokus
+
+Layar fokus Pre-Azan, Azan, Khutbah, dan Shalat Jumat memakai background terpisah dari latar global.
+
+- Default: solid `theme.backgroundTop`.
+- Tab **Latar Fokus** di `/display` dapat mengunggah JPEG/PNG/WebP maksimal 8 MB.
+- Gambar diperkecil/di-crop otomatis dan disimpan di `files/display/focus-background-*.jpg`.
+- Slider opacity gambar 0–100 (default 40); 0 = solid, 100 = gambar penuh.
+- Slider opacity panel tengah 0–100 (default 100); 100 = kartu solid, 0 = background tembus ke area kartu.
+- Kartu ornamen memakai warna tema; opacity panel diatur terpisah dari opacity gambar.
+- Hapus gambar → kembali solid.
+- Gambar dan setting ikut backup `.smmsbackup` (`files/display` + `app_settings`).
+- Tombol **Tes di TV** di tab Latar Fokus menampilkan sampel 10 detik memakai opacity saat itu.
+- API:
+  - `POST /api/v1/display/focus-preview`
+  - `GET/PUT /api/v1/display/focus-background`
+  - `POST/DELETE /api/v1/display/focus-background/image`
+  - `GET /api/v1/display/focus-background/image`
+
 ## 5. API
 
 Semua endpoint memerlukan sesi admin dan mengikuti IP allowlist. Mutasi memerlukan CSRF.

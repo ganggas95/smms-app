@@ -24,6 +24,8 @@ interface Props {
   onChange: (next: CountdownWording) => void;
   onReset: (kind: CountdownKind) => void;
   onSave: (event: FormEvent<HTMLFormElement>) => void;
+  onTest: (kind: CountdownKind, copy: CountdownCopy) => void;
+  testing: boolean;
 }
 
 const SAMPLE_MOSQUE = "Masjid Al-Hikmah";
@@ -36,6 +38,8 @@ export function CountdownWordingEditor({
   onChange,
   onReset,
   onSave,
+  onTest,
+  testing,
 }: Props) {
   const [selectedKind, setSelectedKind] = useState<CountdownKind>("preAzan");
   const selected = COUNTDOWN_STATES.find((state) => state.kind === selectedKind)
@@ -134,7 +138,15 @@ export function CountdownWordingEditor({
         </p>
 
         <div className="form-actions">
-          <Button type="submit" disabled={busy}>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => onTest(selected.kind, value[selected.kind])}
+            disabled={busy || testing}
+          >
+            {testing ? "Mengirim..." : "Tes di TV"}
+          </Button>
+          <Button type="submit" disabled={busy || testing}>
             {busy ? "Menyimpan..." : "Simpan wording"}
           </Button>
         </div>

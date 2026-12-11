@@ -120,11 +120,16 @@ class ScheduleExtrasRepositoryTest {
             audioLoop = true,
             mainAudioLeadMinutes = 40,
             mainAudioLoop = false,
-            khutbahMinutes = 25,
-            shalatMinutes = 12,
+            preAzanSeconds = 45,
+            azanMinutes = 10,
+            khutbahMinutes = 18,
+            shalatMinutes = 8,
         )
         assertIs<Outcome.Success<FridayConfig>>(friday.updateConfig(config))
-        assertEquals(25, friday.getConfig().khutbahMinutes)
+        assertEquals(45, friday.getConfig().preAzanSeconds)
+        assertEquals(10, friday.getConfig().azanMinutes)
+        assertEquals(18, friday.getConfig().khutbahMinutes)
+        assertEquals(8, friday.getConfig().shalatMinutes)
         assertEquals(20, friday.getConfig().audioLeadMinutes)
         assertEquals(40, friday.getConfig().mainAudioLeadMinutes)
         assertEquals(false, friday.getConfig().mainAudioLoop)

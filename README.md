@@ -14,7 +14,10 @@ dan running text bercentang Ramadhan), ditambah SMMS 1.3.1 (tema Sinematik layar
 countdown pra-azan/pra-iqamah dengan wording kustom, detik + titik dua berkedip pada jam
 header, dan perbaikan kontras kartu Jumat). Mode fokus full-screen untuk seluruh state
 priority (azan, iqamah, recovery, khutbah, dan shalat Jumat) dengan wording per state
-tersedia sebagai pre-release **1.4.0-pre**.
+tersedia sebagai pre-release **1.4.0-pre**. Pratinjau audio di tab Daftar & Unggah Audio
+dapat diarahkan ke TV atau perangkat pengguna. Alur fokus Jumat (Pre-Azan, Azan, Khutbah,
+Shalat Jumat) memiliki durasi yang dapat diatur, nama petugas otomatis, dan background
+full-screen opsional dengan opacity.
 Fondasi lain tetap: data core, server/auth, sync EQuran.id, TV display, dashboard web,
 backup/restore, CSV, audio pra-shalat/prioritas, video/live termasuk YouTube Embed, 7 tema
 (termasuk template layar penuh `SINEMATIK`),
@@ -210,6 +213,7 @@ debug/release berhasil. Dashboard: `pnpm --dir dashboard-web run typecheck` dan
 - [Panduan background TV](docs/DISPLAY_BACKGROUND.md)
 - [Tema & template tampilan TV](docs/DISPLAY_THEMES.md)
 - [Mode fokus priority & wording per state](docs/COUNTDOWN_WORDING.md)
+- [Pratinjau audio di TV atau perangkat](docs/AUDIO_PREVIEW.md)
 - [Audio penanda, waktu tambahan, dan mode Jumat](docs/PRAYER_EXTRAS.md)
 - [Fitur Ramadhan: petugas Tarawih, Imsak, running text](docs/RAMADHAN.md)
 - [Mode hemat daya malam](docs/LOW_POWER.md)

@@ -234,6 +234,26 @@ interface DisplayBackgroundRepository {
     ): Outcome<com.alhikmah.smms.domain.model.DisplayBackground>
 }
 
+interface FocusBackgroundRepository {
+    fun observe(): Flow<com.alhikmah.smms.domain.model.FocusBackground>
+    suspend fun get(): com.alhikmah.smms.domain.model.FocusBackground
+    suspend fun update(
+        opacityPercent: Int,
+        panelOpacityPercent: Int,
+        adminId: String? = null,
+        ip: String? = null,
+    ): Outcome<com.alhikmah.smms.domain.model.FocusBackground>
+    suspend fun saveImage(
+        bytes: ByteArray,
+        adminId: String? = null,
+        ip: String? = null,
+    ): Outcome<com.alhikmah.smms.domain.model.FocusBackground>
+    suspend fun deleteImage(
+        adminId: String? = null,
+        ip: String? = null,
+    ): Outcome<com.alhikmah.smms.domain.model.FocusBackground>
+}
+
 interface InspirationRepository {
     fun observeActive(): Flow<List<com.alhikmah.smms.domain.model.InspirationItem>>
     fun observeAll(): Flow<List<com.alhikmah.smms.domain.model.InspirationItem>>

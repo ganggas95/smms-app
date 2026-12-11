@@ -129,6 +129,21 @@ fun CountdownCopy.normalized(): CountdownCopy = copy(
 private fun normalizeText(value: String): String =
     value.replace("\r\n", "\n").replace('\r', '\n').trim()
 
+/** Builds a copy of this config with only the selected focus state replaced. */
+fun CountdownWordingConfig.withCopy(
+    state: PriorityState,
+    copy: CountdownCopy,
+): CountdownWordingConfig = when (state) {
+    PriorityState.PRE_AZAN -> copy(preAzan = copy)
+    PriorityState.AZAN_TIME -> copy(azan = copy)
+    PriorityState.PRE_IQAMAH -> copy(preIqamah = copy)
+    PriorityState.IQAMAH_TIME -> copy(iqamah = copy)
+    PriorityState.RECOVERY -> copy(recovery = copy)
+    PriorityState.FRIDAY_KHUTBAH -> copy(fridayKhutbah = copy)
+    PriorityState.FRIDAY_SHALAT -> copy(fridayShalat = copy)
+    PriorityState.NORMAL_ROTATION -> this
+}
+
 fun CountdownWordingConfig.normalized(): CountdownWordingConfig = copy(
     preAzan = preAzan.normalized(),
     azan = azan.normalized(),

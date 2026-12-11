@@ -19,6 +19,7 @@ import com.alhikmah.smms.domain.display.CountdownWordingConfig
 import com.alhikmah.smms.domain.model.DisplayBackground
 import com.alhikmah.smms.domain.model.DisplayConfig
 import com.alhikmah.smms.domain.model.FridayAssignment
+import com.alhikmah.smms.domain.model.FocusBackground
 import com.alhikmah.smms.domain.model.FridayConfig
 import com.alhikmah.smms.domain.model.FridayRole
 import com.alhikmah.smms.domain.model.FridayService
@@ -262,6 +263,13 @@ fun DisplayBackground.toDto(): DisplayBackgroundDto = DisplayBackgroundDto(
     imageUrl = imageVersion?.let { "/api/v1/display/background/image?v=$it" },
 )
 
+fun FocusBackground.toDto(): FocusBackgroundDto = FocusBackgroundDto(
+    opacityPercent = opacityPercent,
+    panelOpacityPercent = panelOpacityPercent,
+    imageVersion = imageVersion,
+    imageUrl = imageVersion?.let { "/api/v1/display/focus-background/image?v=$it" },
+)
+
 fun CountdownCopy.toDto(): CountdownCopyDto = CountdownCopyDto(
     title = title,
     body = body,
@@ -372,6 +380,8 @@ fun FridayConfig.toDto(): FridayConfigDto = FridayConfigDto(
     mainAudioAssetId = mainAudioAssetId,
     mainAudioLeadMinutes = mainAudioLeadMinutes,
     mainAudioLoop = mainAudioLoop,
+    preAzanSeconds = preAzanSeconds,
+    azanMinutes = azanMinutes,
     khutbahMinutes = khutbahMinutes,
     shalatMinutes = shalatMinutes,
 )
@@ -386,6 +396,8 @@ fun FridayConfigDto.toDomain(): FridayConfig = FridayConfig(
     mainAudioAssetId = mainAudioAssetId,
     mainAudioLeadMinutes = mainAudioLeadMinutes,
     mainAudioLoop = mainAudioLoop,
+    preAzanSeconds = preAzanSeconds,
+    azanMinutes = azanMinutes,
     khutbahMinutes = khutbahMinutes,
     shalatMinutes = shalatMinutes,
 )

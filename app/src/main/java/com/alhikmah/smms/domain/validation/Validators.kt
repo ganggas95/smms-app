@@ -79,11 +79,17 @@ object Validators {
                 "Offset audio utama Jumat harus 1–60 menit",
             )
         }
-        if (config.khutbahMinutes !in 1..180) {
-            return DomainError.Validation("khutbahMinutes", "Durasi khutbah harus 1–180 menit")
+        if (config.preAzanSeconds !in 30..60) {
+            return DomainError.Validation("preAzanSeconds", "Durasi pre-azan harus 30–60 detik")
         }
-        if (config.shalatMinutes !in 1..180) {
-            return DomainError.Validation("shalatMinutes", "Durasi shalat Jumat harus 1–180 menit")
+        if (config.azanMinutes !in 5..30) {
+            return DomainError.Validation("azanMinutes", "Durasi azan harus 5–30 menit")
+        }
+        if (config.khutbahMinutes !in 15..20) {
+            return DomainError.Validation("khutbahMinutes", "Durasi khutbah harus 15–20 menit")
+        }
+        if (config.shalatMinutes !in 5..10) {
+            return DomainError.Validation("shalatMinutes", "Durasi shalat Jumat harus 5–10 menit")
         }
         if (config.audioEnabled && config.audioAssetId.isNullOrBlank()) {
             return DomainError.Validation(

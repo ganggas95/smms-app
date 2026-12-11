@@ -3,6 +3,7 @@ package com.alhikmah.smms.server.routes
 import com.alhikmah.smms.domain.DomainError
 import com.alhikmah.smms.domain.Outcome
 import com.alhikmah.smms.domain.model.AudioEvent
+import com.alhikmah.smms.domain.media.AudioPreviewStartResult
 import com.alhikmah.smms.domain.model.AudioPriorityEvent
 import com.alhikmah.smms.domain.model.InspirationItem
 import com.alhikmah.smms.domain.model.MediaCategory
@@ -16,6 +17,7 @@ import com.alhikmah.smms.server.clientIp
 import com.alhikmah.smms.server.dto.AudioEventDto
 import com.alhikmah.smms.server.dto.AudioEventsDto
 import com.alhikmah.smms.server.dto.AudioMarkersDto
+import com.alhikmah.smms.server.dto.AudioPreviewStateDto
 import com.alhikmah.smms.server.dto.AudioPriorityEventsDto
 import com.alhikmah.smms.server.dto.InspirationDto
 import com.alhikmah.smms.server.dto.InspirationListDto
@@ -252,6 +254,79 @@ fun Route.contentRoutes(api: SmmsApi) {
         }
     }
 
+    post("/media/assets/{id}/play-on-tv") {
+        val id = call.parameters["id"] ?: run {
+            call.respondError(DomainError.Validation("id", "ID wajib diisi"))
+            return@post
+        }
+        val asset = api.media.getAsset(id) ?: run {
+            call.respondError(DomainError.NotFound("Media tidak ditemukan"))
+            return@post
+        }
+        if (asset.kind != MediaKind.AUDIO) {
+            call.respondError(DomainError.Validation("kind", "Hanya file audio yang dapat diputar di TV"))
+            return@post
+        }
+        val hasSource = when (asset.sourceType) {
+            MediaSourceType.FILE -> asset.filePath?.let { File(it).isFile } == true
+            MediaSourceType.URL ->
+                asset.url?.startsWith("http://") == true || asset.url?.startsWith("https://") == true
+            MediaSourceType.YOUTUBE -> false
+        }
+        if (!hasSource) {
+            call.respondError(DomainError.NotFound("Sumber audio tidak ditemukan"))
+            return@post
+        }
+        when (api.audioPreview.play(asset)) {
+            AudioPreviewStartResult.STARTED -> {
+                api.audit.record(
+                    adminId = call.authPrincipal().admin.id,
+                    action = "AUDIO_PREVIEW_TV_START",
+                    entityType = "audio_preview",
+                    entityId = asset.id,
+                    summary = mapOf(
+                        "assetId" to asset.id,
+                        "title" to asset.title,
+                        "sourceType" to asset.sourceType.id,
+                    ),
+                    ip = call.clientIp(),
+                )
+                call.respond(HttpStatusCode.Accepted, api.audioPreview.state.value.toDto())
+            }
+
+            AudioPreviewStartResult.SCHEDULED_AUDIO_ACTIVE -> call.respondError(
+                DomainError.Conflict(
+                    "Audio terjadwal sedang aktif. Tunggu sampai audio tersebut selesai.",
+                ),
+            )
+
+            AudioPreviewStartResult.UNAVAILABLE -> call.respondError(
+                DomainError.ProviderUnavailable("Pemutar audio TV belum siap."),
+            )
+        }
+    }
+
+    get("/media/audio-preview") {
+        call.respond(api.audioPreview.state.value.toDto())
+    }
+
+    delete("/media/audio-preview") {
+        val previous = api.audioPreview.state.value
+        api.audioPreview.stop()
+        api.audit.record(
+            adminId = call.authPrincipal().admin.id,
+            action = "AUDIO_PREVIEW_TV_STOP",
+            entityType = "audio_preview",
+            entityId = previous.assetId,
+            summary = mapOf(
+                "assetId" to previous.assetId,
+                "title" to previous.title,
+            ),
+            ip = call.clientIp(),
+        )
+        call.respond(HttpStatusCode.NoContent)
+    }
+
     get("/audio-markers") {
         call.respond(AudioMarkersDto(api.media.getAudioMarkers().map { it.toDto() }))
     }
@@ -435,4 +510,13 @@ private fun MediaSlideRequest.toDomain(id: String): MediaSlide =
         activeUntil = activeUntil,
         priority = priority,
         enabled = enabled,
+    )
+
+private fun com.alhikmah.smms.domain.media.AudioPreviewState.toDto(): AudioPreviewStateDto =
+    AudioPreviewStateDto(
+        state = if (isActive) "PLAYING" else "IDLE",
+        assetId = assetId,
+        title = title,
+        startedAt = startedAt,
+        message = error,
     )

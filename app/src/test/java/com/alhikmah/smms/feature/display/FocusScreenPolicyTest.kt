@@ -3,7 +3,9 @@ package com.alhikmah.smms.feature.display
 import com.alhikmah.smms.domain.display.CountdownWordingConfig
 import com.alhikmah.smms.domain.display.PriorityMoment
 import com.alhikmah.smms.domain.display.PriorityState
+import com.alhikmah.smms.domain.model.FridayRole
 import com.alhikmah.smms.domain.model.PrayerName
+import java.time.LocalDate
 import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -71,6 +73,92 @@ class FocusScreenPolicyTest {
             content(PriorityState.RECOVERY, friday = true).fallbackTitle,
         )
         assertEquals("Zuhur", content(PriorityState.RECOVERY).prayerLabel)
+    }
+
+    @Test
+    fun `normal officer lines follow the priority prayer`() {
+        val frame = DisplayFrame(
+            priority = PriorityMoment(
+                state = PriorityState.PRE_AZAN,
+                prayer = PrayerName.ZUHUR,
+                windowStart = start,
+                windowEnd = end,
+            ),
+            officerRows = listOf(
+                OfficerRow(
+                    prayer = PrayerName.ZUHUR,
+                    imam = "Imam Normal",
+                    muazin = "Muazin Normal",
+                ),
+            ),
+            countdownWording = wording,
+        )
+        assertEquals(
+            listOf(FocusOfficer("Muazin", "Muazin Normal")),
+            requireNotNull(focusScreenContent(frame)).officers,
+        )
+        assertEquals(
+            listOf(FocusOfficer("Imam", "Imam Normal")),
+            requireNotNull(
+                focusScreenContent(
+                    frame.copy(
+                        priority = frame.priority.copy(state = PriorityState.RECOVERY),
+                    ),
+                ),
+            ).officers,
+        )
+    }
+
+    @Test
+    fun `friday officer lines use today's service and hide when absent`() {
+        val date = LocalDate.of(2026, 12, 11)
+        val roles = mapOf(
+            FridayRole.KHATIB to "Khatib Hari Ini",
+            FridayRole.IMAM to "Imam Hari Ini",
+            FridayRole.MUAZIN to "Muazin Hari Ini",
+            FridayRole.BILAL to "Bilal Hari Ini",
+        )
+        fun fridayFrame(state: PriorityState, rolesDate: LocalDate = date): DisplayFrame =
+            DisplayFrame(
+                priority = PriorityMoment(
+                    state = state,
+                    prayer = PrayerName.ZUHUR,
+                    prayerDate = date,
+                    windowStart = start,
+                    windowEnd = end,
+                    friday = true,
+                ),
+                fridays = listOf(FridayDisplay(rolesDate, "Adab", roles)),
+                countdownWording = wording,
+            )
+
+        assertEquals(
+            listOf(FocusOfficer("Muazin", "Muazin Hari Ini")),
+            requireNotNull(focusScreenContent(fridayFrame(PriorityState.PRE_AZAN))).officers,
+        )
+        assertEquals(
+            listOf(FocusOfficer("Muazin", "Muazin Hari Ini")),
+            requireNotNull(focusScreenContent(fridayFrame(PriorityState.AZAN_TIME))).officers,
+        )
+        assertEquals(
+            listOf(FocusOfficer("Khatib", "Khatib Hari Ini")),
+            requireNotNull(focusScreenContent(fridayFrame(PriorityState.FRIDAY_KHUTBAH))).officers,
+        )
+        assertEquals(
+            listOf(FocusOfficer("Imam", "Imam Hari Ini")),
+            requireNotNull(focusScreenContent(fridayFrame(PriorityState.FRIDAY_SHALAT))).officers,
+        )
+        assertEquals(
+            emptyList(),
+            requireNotNull(
+                focusScreenContent(
+                    fridayFrame(
+                        PriorityState.FRIDAY_KHUTBAH,
+                        rolesDate = date.plusDays(7),
+                    ),
+                ),
+            ).officers,
+        )
     }
 
     @Test

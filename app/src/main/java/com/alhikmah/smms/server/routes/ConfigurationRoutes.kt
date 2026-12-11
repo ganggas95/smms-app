@@ -5,6 +5,7 @@ import com.alhikmah.smms.domain.Outcome
 import com.alhikmah.smms.domain.display.CountdownCopy
 import com.alhikmah.smms.domain.display.CountdownWordingConfig
 import com.alhikmah.smms.domain.display.CountdownWordingLimits
+import com.alhikmah.smms.domain.display.PriorityState
 import com.alhikmah.smms.domain.display.normalized
 import com.alhikmah.smms.domain.model.Announcement
 import com.alhikmah.smms.domain.model.BackgroundMode
@@ -41,9 +42,14 @@ import com.alhikmah.smms.server.dto.AuxiliaryTimeListDto
 import com.alhikmah.smms.server.dto.AuxiliaryTimeRequest
 import com.alhikmah.smms.server.dto.AuxiliaryVisibilityDto
 import com.alhikmah.smms.server.dto.AssignmentDto
+import com.alhikmah.smms.platform.display.FocusPreviewControllerImpl
 import com.alhikmah.smms.server.dto.AudioMarkersDto
 import com.alhikmah.smms.server.dto.AssignmentRequest
 import com.alhikmah.smms.server.dto.DisplayBackgroundRequest
+import com.alhikmah.smms.server.dto.FocusBackgroundRequest
+import com.alhikmah.smms.server.dto.FocusPreviewResponse
+import com.alhikmah.smms.server.dto.FocusPreviewRequest
+import com.alhikmah.smms.server.dto.FocusBackgroundDto
 import com.alhikmah.smms.server.dto.DisplayConfigDto
 import com.alhikmah.smms.server.dto.DisplayConfigRequest
 import com.alhikmah.smms.server.dto.CountdownWordingDto
@@ -1057,6 +1063,168 @@ private fun Route.displayRoutes(api: SmmsApi) {
             ip = call.clientIp(),
         )
         call.respond(config.toDto())
+    }
+
+    post("/display/focus-preview") {
+        val body = call.receiveJson<FocusPreviewRequest>() ?: return@post
+        val previewState = PriorityState.entries
+            .firstOrNull { it.name == body.state.uppercase() }
+        if (previewState == null || previewState == PriorityState.NORMAL_ROTATION) {
+            call.validationFailure("state", "State fokus tidak valid")
+            return@post
+        }
+        val copy = body.copy.toDomain().normalized()
+        val copyError = validateCountdownCopy("copy", copy)
+        if (copyError != null) {
+            call.validationFailure(copyError.first, copyError.second)
+            return@post
+        }
+        if (body.opacityPercent !in 0..100 || body.panelOpacityPercent !in 0..100) {
+            call.validationFailure("opacityPercent", "Opacity harus 0–100 persen")
+            return@post
+        }
+        val preview = api.focusPreview.show(
+            state = previewState,
+            copy = copy,
+            opacityPercent = body.opacityPercent,
+            panelOpacityPercent = body.panelOpacityPercent,
+        )
+        api.audit.record(
+            adminId = call.authPrincipal().admin.id,
+            action = "DISPLAY_FOCUS_PREVIEW",
+            entityType = "display_focus_preview",
+            entityId = previewState.name,
+            summary = mapOf(
+                "state" to previewState.name,
+                "durationSeconds" to FocusPreviewControllerImpl.DURATION_SECONDS.toString(),
+            ),
+            ip = call.clientIp(),
+        )
+        call.respond(
+            HttpStatusCode.Accepted,
+            FocusPreviewResponse(
+                durationSeconds = FocusPreviewControllerImpl.DURATION_SECONDS,
+                expiresAt = preview.expiresAt,
+            ),
+        )
+    }
+
+    get("/display/focus-background") {
+        call.respond(api.focusBackground.get().toDto())
+    }
+
+    put("/display/focus-background") {
+        val body = call.receiveJson<FocusBackgroundRequest>() ?: return@put
+        when (
+            val outcome = api.focusBackground.update(
+                opacityPercent = body.opacityPercent,
+                panelOpacityPercent = body.panelOpacityPercent,
+                adminId = call.authPrincipal().admin.id,
+                ip = call.clientIp(),
+            )
+        ) {
+            is Outcome.Failure -> call.respondError(outcome.error)
+            is Outcome.Success -> call.respond(outcome.value.toDto())
+        }
+    }
+
+    post("/display/focus-background/image") {
+        val contentLength = call.request.contentLength()
+        if (contentLength != null && contentLength > MAX_MULTIPART_BYTES) {
+            call.respondError(DomainError.PayloadTooLarge("Ukuran upload maksimal 8 MB."))
+            return@post
+        }
+        val multipart = try {
+            call.receiveMultipart()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Throwable) {
+            call.validationFailure("file", "Form upload tidak valid")
+            return@post
+        }
+        var bytes: ByteArray? = null
+        var tooLarge = false
+        try {
+            var part = multipart.readPart()
+            while (part != null) {
+                if (part is PartData.FileItem && bytes == null) {
+                    val source = try {
+                        part.provider().readRemaining(DisplayBackground.MAX_IMAGE_BYTES + 1L)
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (_: Throwable) {
+                        null
+                    }
+                    if (source == null) {
+                        tooLarge = true
+                    } else {
+                        val data = source.readByteArray()
+                        source.close()
+                        if (data.size > DisplayBackground.MAX_IMAGE_BYTES) {
+                            tooLarge = true
+                        } else {
+                            bytes = data
+                        }
+                    }
+                }
+                part.dispose()
+                part = multipart.readPart()
+            }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Throwable) {
+            call.validationFailure("file", "Form upload tidak valid")
+            return@post
+        }
+        if (tooLarge) {
+            call.respondError(DomainError.PayloadTooLarge("Ukuran gambar maksimal 8 MB."))
+            return@post
+        }
+        val fileBytes = bytes
+        if (fileBytes == null || fileBytes.isEmpty()) {
+            call.validationFailure("file", "File gambar wajib diunggah")
+            return@post
+        }
+        when (
+            val outcome = api.focusBackground.saveImage(
+                bytes = fileBytes,
+                adminId = call.authPrincipal().admin.id,
+                ip = call.clientIp(),
+            )
+        ) {
+            is Outcome.Failure -> call.respondError(outcome.error)
+            is Outcome.Success -> call.respond(outcome.value.toDto())
+        }
+    }
+
+    delete("/display/focus-background/image") {
+        when (
+            val outcome = api.focusBackground.deleteImage(
+                adminId = call.authPrincipal().admin.id,
+                ip = call.clientIp(),
+            )
+        ) {
+            is Outcome.Failure -> call.respondError(outcome.error)
+            is Outcome.Success -> call.respond(outcome.value.toDto())
+        }
+    }
+
+    get("/display/focus-background/image") {
+        val background = api.focusBackground.get()
+        val path = background.imagePath
+        if (path == null) {
+            call.respondError(DomainError.NotFound("Background fokus belum tersedia"))
+            return@get
+        }
+        val file = File(path)
+        if (!file.isFile) {
+            call.respondError(DomainError.NotFound("Background fokus belum tersedia"))
+            return@get
+        }
+        val version = background.imageVersion?.toString() ?: "0"
+        call.response.header(HttpHeaders.CacheControl, "public, max-age=31536000, immutable")
+        call.response.header(HttpHeaders.ETag, "\"focus-bg-$version\"")
+        call.respondBytes(file.readBytes(), ContentType.Image.JPEG)
     }
 
     get("/display/background") {

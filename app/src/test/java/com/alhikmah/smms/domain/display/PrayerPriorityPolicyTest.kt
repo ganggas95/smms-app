@@ -156,8 +156,10 @@ class FridayPriorityPolicyTest {
     )
     private val config = FridayConfig(
         enabled = true,
+        preAzanSeconds = 60,
+        azanMinutes = 15,
         khutbahMinutes = 20,
-        shalatMinutes = 15,
+        shalatMinutes = 10,
     )
 
     private fun moment(time: String, cfg: FridayConfig = config): PriorityMoment {
@@ -167,18 +169,32 @@ class FridayPriorityPolicyTest {
     }
 
     @Test
-    fun `friday replaces pre iqamah with khutbah and shalat`() {
+    fun `friday runs pre azan, 15 minute azan, khutbah, then shalat`() {
+        assertEquals(PriorityState.NORMAL_ROTATION, moment("12:00").state)
+        assertEquals(PriorityState.PRE_AZAN, moment("12:04").state)
         assertEquals(PriorityState.AZAN_TIME, moment("12:05").state)
-        val khutbah = moment("12:08")
+        assertEquals(PriorityState.AZAN_TIME, moment("12:08").state)
+        assertEquals(PriorityState.AZAN_TIME, moment("12:19").state)
+
+        val khutbah = moment("12:20")
         assertEquals(PriorityState.FRIDAY_KHUTBAH, khutbah.state)
         assertTrue(khutbah.friday)
         assertEquals(PrayerName.ZUHUR, khutbah.prayer)
+        assertEquals(PriorityState.FRIDAY_KHUTBAH, moment("12:39").state)
+        assertEquals(PriorityState.FRIDAY_SHALAT, moment("12:40").state)
+        assertEquals(PriorityState.FRIDAY_SHALAT, moment("12:49").state)
+        assertEquals(PriorityState.NORMAL_ROTATION, moment("12:50").state)
+    }
 
-        val shalat = moment("12:28")
-        assertEquals(PriorityState.FRIDAY_SHALAT, shalat.state)
-
-        assertEquals(PriorityState.RECOVERY, moment("12:43").state)
-        assertEquals(PriorityState.NORMAL_ROTATION, moment("12:48").state)
+    @Test
+    fun `friday pre azan honors its configured seconds`() {
+        val shortPre = config.copy(preAzanSeconds = 30)
+        val now = friday.atTime(LocalTime.parse("12:04:29")).atZone(zone).toInstant()
+        val timeline = resolver.resolve(now, zone, { times }, iqamah)
+        assertEquals(PriorityState.NORMAL_ROTATION, policy.evaluate(now, timeline, shortPre).state)
+        val atStart = friday.atTime(LocalTime.parse("12:04:30")).atZone(zone).toInstant()
+        val startTimeline = resolver.resolve(atStart, zone, { times }, iqamah)
+        assertEquals(PriorityState.PRE_AZAN, policy.evaluate(atStart, startTimeline, shortPre).state)
     }
 
     @Test

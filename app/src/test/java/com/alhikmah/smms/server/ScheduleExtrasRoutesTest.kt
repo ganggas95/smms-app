@@ -156,17 +156,29 @@ class ScheduleExtrasRoutesTest {
         val config = client.get("/api/v1/friday/config")
         assertEquals(HttpStatusCode.OK, config.status)
         assertTrue(config.bodyAsText().contains("\"enabled\":true"))
+        assertTrue(config.bodyAsText().contains("\"preAzanSeconds\":60"))
+        assertTrue(config.bodyAsText().contains("\"azanMinutes\":15"))
+        assertTrue(config.bodyAsText().contains("\"shalatMinutes\":10"))
 
         val updated = client.put("/api/v1/friday/config") {
             header("X-CSRF-Token", csrf)
             contentType(ContentType.Application.Json)
             setBody(
-                """{"enabled":true,"audioEnabled":false,"audioAssetId":null,"audioLeadMinutes":20,"audioLoop":true,"mainAudioEnabled":false,"mainAudioAssetId":null,"mainAudioLeadMinutes":35,"mainAudioLoop":false,"khutbahMinutes":25,"shalatMinutes":12}""",
+                """{"enabled":true,"audioEnabled":false,"audioAssetId":null,"audioLeadMinutes":20,"audioLoop":true,"mainAudioEnabled":false,"mainAudioAssetId":null,"mainAudioLeadMinutes":35,"mainAudioLoop":false,"preAzanSeconds":45,"azanMinutes":10,"khutbahMinutes":18,"shalatMinutes":8}""",
             )
         }
         assertEquals(HttpStatusCode.OK, updated.status)
-        assertTrue(updated.bodyAsText().contains("\"khutbahMinutes\":25"))
+        assertTrue(updated.bodyAsText().contains("\"khutbahMinutes\":18"))
+        assertTrue(updated.bodyAsText().contains("\"preAzanSeconds\":45"))
+        assertTrue(updated.bodyAsText().contains("\"azanMinutes\":10"))
         assertTrue(updated.bodyAsText().contains("\"mainAudioLeadMinutes\":35"))
+
+        val invalid = client.put("/api/v1/friday/config") {
+            header("X-CSRF-Token", csrf)
+            contentType(ContentType.Application.Json)
+            setBody("""{"khutbahMinutes":21}""")
+        }
+        assertEquals(HttpStatusCode.BadRequest, invalid.status)
 
         val inspiration = client.post("/api/v1/inspirations") {
             header("X-CSRF-Token", csrf)

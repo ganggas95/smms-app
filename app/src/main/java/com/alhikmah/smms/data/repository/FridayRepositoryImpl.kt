@@ -40,19 +40,30 @@ class RoomFridayRepository(
         dao.observeAssignments(serviceId)
             .map { rows -> rows.map { it.toDomain() } }
 
-    override fun observeConfig(): Flow<FridayConfig> = combine(
-        dao.observeConfig(),
-        settingsDao.observe(AppSettingKeys.FRIDAY_MAIN_AUDIO_ENABLED),
-        settingsDao.observe(AppSettingKeys.FRIDAY_MAIN_AUDIO_ASSET_ID),
-        settingsDao.observe(AppSettingKeys.FRIDAY_MAIN_AUDIO_LEAD_MINUTES),
-        settingsDao.observe(AppSettingKeys.FRIDAY_MAIN_AUDIO_LOOP),
-    ) { row, enabled, assetId, leadMinutes, loop ->
-        (row?.toDomain() ?: FridayConfig()).withMainAudioSettings(
-            enabled = enabled,
-            assetId = assetId,
-            leadMinutes = leadMinutes,
-            loop = loop,
-        )
+    override fun observeConfig(): Flow<FridayConfig> {
+        val mainAudio = combine(
+            settingsDao.observe(AppSettingKeys.FRIDAY_MAIN_AUDIO_ENABLED),
+            settingsDao.observe(AppSettingKeys.FRIDAY_MAIN_AUDIO_ASSET_ID),
+            settingsDao.observe(AppSettingKeys.FRIDAY_MAIN_AUDIO_LEAD_MINUTES),
+            settingsDao.observe(AppSettingKeys.FRIDAY_MAIN_AUDIO_LOOP),
+        ) { enabled, assetId, leadMinutes, loop ->
+            listOf(enabled, assetId, leadMinutes, loop)
+        }
+        val timing = combine(
+            settingsDao.observe(AppSettingKeys.FRIDAY_PRE_AZAN_SECONDS),
+            settingsDao.observe(AppSettingKeys.FRIDAY_AZAN_MINUTES),
+        ) { preAzan, azan -> listOf(preAzan, azan) }
+        return combine(dao.observeConfig(), mainAudio, timing) { row, audio, timingValues ->
+            (row?.toDomain() ?: FridayConfig()).withMainAudioSettings(
+                enabled = audio[0],
+                assetId = audio[1],
+                leadMinutes = audio[2],
+                loop = audio[3],
+            ).withFridayTiming(
+                preAzanSeconds = timingValues[0],
+                azanMinutes = timingValues[1],
+            ).normalizedTiming()
+        }
     }
 
     override suspend fun getConfig(): FridayConfig =
@@ -61,7 +72,10 @@ class RoomFridayRepository(
             assetId = settingsDao.get(AppSettingKeys.FRIDAY_MAIN_AUDIO_ASSET_ID),
             leadMinutes = settingsDao.get(AppSettingKeys.FRIDAY_MAIN_AUDIO_LEAD_MINUTES),
             loop = settingsDao.get(AppSettingKeys.FRIDAY_MAIN_AUDIO_LOOP),
-        )
+        ).withFridayTiming(
+            preAzanSeconds = settingsDao.get(AppSettingKeys.FRIDAY_PRE_AZAN_SECONDS),
+            azanMinutes = settingsDao.get(AppSettingKeys.FRIDAY_AZAN_MINUTES),
+        ).normalizedTiming()
 
     override suspend fun updateConfig(
         config: FridayConfig,
@@ -89,6 +103,7 @@ class RoomFridayRepository(
             database.withTransaction {
                 dao.upsertConfig(saved.toEntity())
                 putMainAudioSettings(saved, now)
+                putFridayTimingSettings(saved, now)
                 audit.record(
                     adminId = adminId,
                     action = "FRIDAY_CONFIG_UPDATE",
@@ -98,6 +113,8 @@ class RoomFridayRepository(
                         "enabled" to saved.enabled.toString(),
                         "audioEnabled" to saved.audioEnabled.toString(),
                         "mainAudioEnabled" to saved.mainAudioEnabled.toString(),
+                        "preAzanSeconds" to saved.preAzanSeconds.toString(),
+                        "azanMinutes" to saved.azanMinutes.toString(),
                         "khutbahMinutes" to saved.khutbahMinutes.toString(),
                         "shalatMinutes" to saved.shalatMinutes.toString(),
                     ),
@@ -138,6 +155,38 @@ class RoomFridayRepository(
             ),
         )
     }
+
+    private suspend fun putFridayTimingSettings(config: FridayConfig, now: Long) {
+        settingsDao.put(
+            AppSettingEntity(
+                key = AppSettingKeys.FRIDAY_PRE_AZAN_SECONDS,
+                value = config.preAzanSeconds.toString(),
+                updatedAt = now,
+            ),
+        )
+        settingsDao.put(
+            AppSettingEntity(
+                key = AppSettingKeys.FRIDAY_AZAN_MINUTES,
+                value = config.azanMinutes.toString(),
+                updatedAt = now,
+            ),
+        )
+    }
+
+    private fun FridayConfig.withFridayTiming(
+        preAzanSeconds: String?,
+        azanMinutes: String?,
+    ): FridayConfig = copy(
+        preAzanSeconds = preAzanSeconds?.toIntOrNull() ?: 60,
+        azanMinutes = azanMinutes?.toIntOrNull() ?: 15,
+    )
+
+    private fun FridayConfig.normalizedTiming(): FridayConfig = copy(
+        preAzanSeconds = preAzanSeconds.coerceIn(30, 60),
+        azanMinutes = azanMinutes.coerceIn(5, 30),
+        khutbahMinutes = khutbahMinutes.coerceIn(15, 20),
+        shalatMinutes = shalatMinutes.coerceIn(5, 10),
+    )
 
     private fun FridayConfig.withMainAudioSettings(
         enabled: String?,

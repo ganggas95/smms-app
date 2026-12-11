@@ -1,11 +1,12 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { apiDelete, apiGet, apiPut, apiUploadForm, errorMessage } from "../lib/api";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { apiDelete, apiGet, apiPost, apiPut, apiUploadForm, errorMessage } from "../lib/api";
 import { useAsyncData, useNotice, usePagination } from "../lib/hooks";
 import type {
   AudioEvent,
   AudioEvents,
   AudioMarker,
   AudioMarkers,
+  AudioPreviewState,
   AudioPriorityEvent,
   AudioPriorityEvents,
   MediaAsset,
@@ -116,6 +117,11 @@ export function AudioPage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [tab, setTab] = useState<AudioTab>("pre-prayer");
   const assetPagination = usePagination(data?.assets ?? [], 10);
+  const [tvTargets, setTvTargets] = useState<Record<string, boolean>>({});
+  const [browserAssetId, setBrowserAssetId] = useState<string | null>(null);
+  const [tvPreview, setTvPreview] = useState<AudioPreviewState | null>(null);
+  const [previewBusy, setPreviewBusy] = useState<string | null>(null);
+  const browserAudioRef = useRef<HTMLAudioElement | null>(null);
 
   useEffect(() => {
     if (!data) return;
@@ -228,6 +234,115 @@ export function AudioPage() {
       show("error", errorMessage(cause));
     } finally {
       setBusy(null);
+    }
+  }
+
+  useEffect(() => {
+    if (tab !== "library") return;
+    let cancelled = false;
+    async function refresh() {
+      try {
+        const next = await apiGet<AudioPreviewState>("/media/audio-preview");
+        if (!cancelled) {
+          setTvPreview(next.state === "PLAYING" ? next : null);
+        }
+      } catch {
+        // Polling is best effort; an explicit action reports errors through the notice.
+      }
+    }
+    void refresh();
+    const timer = window.setInterval(refresh, 3000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [tab]);
+
+  useEffect(() => () => {
+    browserAudioRef.current?.pause();
+  }, []);
+
+  function isTvActive(assetId: string): boolean {
+    return tvPreview?.state === "PLAYING" && tvPreview.assetId === assetId;
+  }
+
+  function isBrowserActive(assetId: string): boolean {
+    return browserAssetId === assetId;
+  }
+
+  function stopBrowserAudio() {
+    const audio = browserAudioRef.current;
+    if (audio) {
+      audio.pause();
+      audio.removeAttribute("src");
+      audio.load();
+    }
+    setBrowserAssetId(null);
+  }
+
+  async function stopTvPreview(assetId?: string) {
+    setPreviewBusy(assetId ?? tvPreview?.assetId ?? "tv");
+    try {
+      await apiDelete("/media/audio-preview");
+      setTvPreview(null);
+      show("success", "Pemutaran audio di TV dihentikan.");
+    } catch (cause) {
+      show("error", errorMessage(cause));
+    } finally {
+      setPreviewBusy(null);
+    }
+  }
+
+  async function playOnTv(asset: MediaAsset) {
+    stopBrowserAudio();
+    setPreviewBusy(asset.id);
+    try {
+      const next = await apiPost<AudioPreviewState>(`/media/assets/${asset.id}/play-on-tv`);
+      setTvPreview(next.state === "PLAYING" ? next : null);
+      show("success", `Memutar "${asset.title}" di TV.`);
+    } catch (cause) {
+      show("error", errorMessage(cause));
+    } finally {
+      setPreviewBusy(null);
+    }
+  }
+
+  async function playInBrowser(asset: MediaAsset) {
+    if (tvPreview) {
+      try {
+        await apiDelete("/media/audio-preview");
+        setTvPreview(null);
+      } catch (cause) {
+        show("error", errorMessage(cause));
+        return;
+      }
+    }
+    const audio = browserAudioRef.current;
+    if (!audio) return;
+    stopBrowserAudio();
+    audio.src = `/api/v1/media/assets/${asset.id}/stream`;
+    audio.load();
+    try {
+      await audio.play();
+      setBrowserAssetId(asset.id);
+    } catch {
+      show("error", "Audio tidak dapat diputar di perangkat ini.");
+    }
+  }
+
+  async function playAsset(asset: MediaAsset) {
+    if (isTvActive(asset.id) || isBrowserActive(asset.id)) {
+      if (isTvActive(asset.id)) {
+        await stopTvPreview(asset.id);
+      } else {
+        stopBrowserAudio();
+      }
+      return;
+    }
+    if (tvTargets[asset.id]) {
+      await playOnTv(asset);
+    } else {
+      await playInBrowser(asset);
     }
   }
 
@@ -447,26 +562,74 @@ export function AudioPage() {
             </form>
           </Card>
 
-      <Card title="Daftar audio" description={`${data.assets.length} file tersimpan.`}>
+      <Card title="Daftar audio" description={`${data.assets.length} file tersimpan. Pilih target putar per file.`}>
+        {tvPreview ? (
+          <div className="audio-preview-banner">
+            <span>TV sedang memutar <strong>{tvPreview.title ?? "audio"}</strong>.</span>
+            <Button
+              size="small"
+              variant="secondary"
+              onClick={() => void stopTvPreview()}
+              disabled={previewBusy !== null}
+            >
+              Hentikan di TV
+            </Button>
+          </div>
+        ) : null}
         {data.assets.length === 0 ? (
           <EmptyState title="Belum ada audio" description="Unggah file audio untuk mulai mengatur audio sebelum shalat." />
         ) : (
           <>
             <div className="audio-assets">
-              {assetPagination.pageItems.map((asset) => (
-                <article className="audio-asset" key={asset.id}>
-                  <div>
-                    <div className="inline-group">
-                      <Badge tone="teal">{asset.category ?? "AUDIO"}</Badge>
-                      {priorityConfig.enabled && priorityConfig.assetId === asset.id ? <Badge tone="amber">PRIORITAS</Badge> : null}
-                      <strong>{asset.title}</strong>
+              {assetPagination.pageItems.map((asset) => {
+                const tvActive = isTvActive(asset.id);
+                const browserActive = isBrowserActive(asset.id);
+                const active = tvActive || browserActive;
+                return (
+                  <article className="audio-asset" key={asset.id}>
+                    <div>
+                      <div className="inline-group">
+                        <Badge tone="teal">{asset.category ?? "AUDIO"}</Badge>
+                        {priorityConfig.enabled && priorityConfig.assetId === asset.id ? <Badge tone="amber">PRIORITAS</Badge> : null}
+                        <strong>{asset.title}</strong>
+                      </div>
+                      <span className="muted small">{formatDateTime(asset.createdAt)} · {(asset.sizeBytes / (1024 * 1024)).toFixed(1)} MB</span>
+                      <div className="audio-preview-controls">
+                        <label className="checkbox-row audio-preview-target">
+                          <input
+                            type="checkbox"
+                            checked={tvTargets[asset.id] ?? false}
+                            disabled={previewBusy !== null || active}
+                            onChange={(event) => setTvTargets((current) => ({
+                              ...current,
+                              [asset.id]: event.target.checked,
+                            }))}
+                          />
+                          <span>Putar di TV</span>
+                        </label>
+                        <Button
+                          size="small"
+                          variant={active ? "danger" : "secondary"}
+                          onClick={() => void playAsset(asset)}
+                          disabled={previewBusy !== null}
+                        >
+                          {active ? "Hentikan" : "Putar"}
+                        </Button>
+                        {tvActive ? <Badge tone="teal">TV</Badge> : null}
+                        {browserActive ? <Badge tone="neutral">Perangkat ini</Badge> : null}
+                      </div>
                     </div>
-                    <span className="muted small">{formatDateTime(asset.createdAt)} · {(asset.sizeBytes / (1024 * 1024)).toFixed(1)} MB</span>
-                    <audio controls preload="none" src={`/api/v1/media/assets/${asset.id}/stream`} />
-                  </div>
-                  <Button variant="danger" size="small" onClick={() => removeAsset(asset)} disabled={busy !== null}>Hapus</Button>
-                </article>
-              ))}
+                    <Button
+                      variant="danger"
+                      size="small"
+                      onClick={() => removeAsset(asset)}
+                      disabled={busy !== null || tvActive || browserActive}
+                    >
+                      Hapus
+                    </Button>
+                  </article>
+                );
+              })}
             </div>
             <Pagination
               page={assetPagination.page}
@@ -481,6 +644,19 @@ export function AudioPage() {
       </Card>
         </>
       ) : null}
+
+      <audio
+        ref={browserAudioRef}
+        preload="none"
+        className="audio-preview-element"
+        onEnded={() => setBrowserAssetId(null)}
+        onError={() => {
+          if (browserAudioRef.current?.getAttribute("src")) {
+            setBrowserAssetId(null);
+            show("error", "Audio tidak dapat diputar di perangkat ini.");
+          }
+        }}
+      />
     </div>
   );
 }

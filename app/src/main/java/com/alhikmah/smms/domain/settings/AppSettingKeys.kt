@@ -42,4 +42,9 @@ object AppSettingKeys {
     const val FRIDAY_MAIN_AUDIO_ASSET_ID = "friday.main_audio.asset_id"
     const val FRIDAY_MAIN_AUDIO_LEAD_MINUTES = "friday.main_audio.lead_minutes"
     const val FRIDAY_MAIN_AUDIO_LOOP = "friday.main_audio.loop"
+    const val FRIDAY_PRE_AZAN_SECONDS = "friday.pre_azan_seconds"
+    const val FRIDAY_AZAN_MINUTES = "friday.azan_minutes"
+    const val DISPLAY_FOCUS_BACKGROUND_OPACITY = "display.focus_background.opacity"
+    const val DISPLAY_FOCUS_BACKGROUND_IMAGE_VERSION = "display.focus_background.image_version"
+    const val DISPLAY_FOCUS_BACKGROUND_PANEL_OPACITY = "display.focus_background.panel_opacity"
 }

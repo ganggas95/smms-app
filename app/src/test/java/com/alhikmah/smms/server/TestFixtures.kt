@@ -5,6 +5,13 @@ import com.alhikmah.smms.domain.backup.BackupInfo
 import com.alhikmah.smms.domain.backup.BackupService
 import com.alhikmah.smms.domain.backup.RestoreResult
 import com.alhikmah.smms.domain.Outcome
+import com.alhikmah.smms.domain.display.FocusPreviewController
+import com.alhikmah.smms.domain.display.NoopFocusPreviewController
+import com.alhikmah.smms.domain.media.AudioPreviewPlayer
+import com.alhikmah.smms.domain.model.FocusBackground
+import com.alhikmah.smms.domain.repository.FocusBackgroundRepository
+import com.alhikmah.smms.domain.repository.NoopFocusBackgroundRepository
+import com.alhikmah.smms.domain.media.NoopAudioPreviewPlayer
 import com.alhikmah.smms.domain.model.AdminAccount
 import com.alhikmah.smms.domain.model.AdminSession
 import com.alhikmah.smms.domain.model.Announcement
@@ -604,6 +611,10 @@ class FakeMediaRepository : MediaRepository {
     override fun observeMediaSlides() = slides
     override suspend fun getAssets() = assets.value
     override suspend fun getAsset(id: String) = assets.value.firstOrNull { it.id == id }
+
+    fun seedAsset(asset: MediaAsset) {
+        assets.value = assets.value + asset
+    }
     override suspend fun getAudioEvents() = audio.value
     override suspend fun getAudioPriorityEvents() = priorityAudio.value
     override suspend fun getAudioMarkers() = markers.value
@@ -1075,6 +1086,9 @@ class FakeRamadhanRepository : RamadhanRepository {
 
 class TestFixture(
     val clock: TestClock = TestClock(Instant.parse("2026-12-05T00:00:00Z")),
+    val audioPreview: AudioPreviewPlayer = NoopAudioPreviewPlayer,
+    val focusBackground: FocusBackgroundRepository = NoopFocusBackgroundRepository,
+    val focusPreview: FocusPreviewController = NoopFocusPreviewController,
 ) {
     val store = FakeStore()
     val hasher = PasswordHasher(cost = 4)
@@ -1129,8 +1143,11 @@ class TestFixture(
         announcements = announcementRepository,
         display = displayConfigRepository,
         background = background,
+        focusBackground = focusBackground,
+        focusPreview = focusPreview,
         inspirations = inspirations,
         media = media,
+        audioPreview = audioPreview,
         backup = backup,
         settings = settings,
         sync = sync,

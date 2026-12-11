@@ -9,7 +9,7 @@
 
 Semua state priority TV memakai satu desain **mode fokus full-screen**:
 
-- latar solid dari tema aktif, bukan background gambar global;
+- latar solid dari tema aktif, dengan opsi gambar fokus unggahan + opacity;
 - kartu ornamen dengan border tebal;
 - countdown besar `-MM:SS` (tanda minus dekoratif);
 - pembatas ornamen;
@@ -46,6 +46,44 @@ Wording setiap state dapat diubah dari dashboard tanpa rebuild APK.
 - `RECOVERY` Jumat memakai copy `recovery`, sehingga judul default `Shalat Jumat Berjamaah`.
 - `FRIDAY_KHUTBAH` dan `FRIDAY_SHALAT` memakai copy khusus Jumat.
 - Media takeover dan low power kalah dari priority; overlay QR tetap di atas layar fokus.
+
+### Alur Jumat
+
+| Fase | Durasi | Petugas |
+|---|---|---|
+| Pre-Azan | 30–60 detik | Muazin |
+| Azan | 5–30 menit | Muazin |
+| Khutbah | 15–20 menit | Khatib |
+| Shalat Jumat | 5–10 menit | Imam |
+
+- Pre-Azan menampilkan countdown ke azan.
+- Azan tetap satu slide (tidak ada sub-slide azan pertama/ba’diah/azan kedua).
+- Setelah shalat langsung kembali ke rotasi normal; tidak ada recovery Jumat.
+- Durasi diatur di tab **Pengaturan Jumat** `/friday`.
+
+### Nama petugas otomatis
+
+- Pre-Azan dan Azan normal/Jumat → Muazin.
+- Khutbah Jumat → Khatib.
+- Shalat Jumat dan recovery normal → Imam.
+- Hanya petugas yang ada yang ditampilkan; tidak ada placeholder.
+- Petugas Jumat diambil dari layanan Jumat **hari ini**, bukan Jumat berikutnya.
+
+### Tombol tes preview
+
+- Tab **Countdown**: tombol **Tes di TV** memakai state dropdown dan copy form saat itu, termasuk yang belum disimpan.
+- Tab **Latar Fokus**: tombol **Tes di TV** memakai state `PRE_AZAN` dan copy `preAzan` tersimpan, dengan opacity gambar/panel saat itu.
+- TV menampilkan sampel 10 detik lalu kembali ke layar sebelumnya.
+- Tidak ada setting yang disimpan atau diubah.
+
+### Background fokus
+
+- Default solid warna tema.
+- Tab **Latar Fokus** di `/display` menyediakan upload JPEG/PNG/WebP (maksimal 8 MB).
+- Opacity gambar 0–100 (default 40); opacity panel tengah 0–100 (default 100).
+- Tanpa gambar atau opacity gambar 0 → solid tema.
+- Opacity panel mengatur tembusnya kartu ke background; 100 = kartu solid.
+- Detail ada di [DISPLAY_BACKGROUND.md](DISPLAY_BACKGROUND.md).
 
 ## 3. Desain & Warna
 
@@ -192,10 +230,11 @@ konfigurasi yang sudah dinormalisasi.
 
 - `CountdownWordingConfigTest` — default tujuh copy, JSON lama, round-trip, field parsial,
   normalisasi.
-- `FocusScreenPolicyTest` — pemetaan state → copy/judul/target/label Jumat.
+- `FocusScreenPolicyTest` — pemetaan state → copy/judul/target/label Jumat/petugas.
+- `FocusBackgroundRepositoryTest` — default solid, opacity, upload, delete.
 - `CountdownWordingResolverTest` — placeholder, fallback judul, isi kosong, ikon, token tidak dikenal.
 - `DisplayFrameBuilderTest` — wording diteruskan ke frame.
 - `DisplayCountdownWordingRoutesTest` — default, simpan/baca tujuh copy, audit, validasi field
   baru, auth/CSRF.
-- Verifikasi visual: tujuh state, tema gelap/terang, wording kustom, body kosong, teks panjang,
-  overlay QR, 1080p/4K.
+- Verifikasi visual: semua state fokus, alur Jumat, petugas, background/opacity, tema gelap/terang,
+  wording kustom, body kosong, teks panjang, overlay QR, 1080p/4K.

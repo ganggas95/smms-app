@@ -323,8 +323,11 @@ Centang setiap baris; catat tanggal, hasil, dan catatan.
 - [ ] Isi Imsak, Terbit, Dhuha di `/prayers`; aktifkan toggle dan pastikan strip muncul di TV.
 - [ ] Matikan salah satu toggle; baris tersebut hilang tanpa mengubah countdown.
 - [ ] Hari Jumat: atur audio utama (mis. 30 menit) dan tarhim (mis. 15 menit); audio utama berganti ke tarhim lalu berhenti saat azan.
-- [ ] Hari Jumat: tidak ada iqamah Zuhur; setelah azan muncul fase “KHUTBAH JUMAT”.
-- [ ] Setelah durasi khutbah, muncul “SHALAT JUMAT”; setelah durasi shalat, kembali normal.
+- [ ] Hari Jumat: tidak ada iqamah Zuhur; urutan Pre-Azan → Azan → Khutbah → Shalat Jumat.
+- [ ] Durasi Pre-Azan 30–60 detik, Azan 5–30 menit, Khutbah 15–20 menit, Shalat 5–10 menit.
+- [ ] Petugas Muazin tampil pada Pre-Azan/Azan; Khatib pada Khutbah; Imam pada Shalat.
+- [ ] Setelah durasi shalat, kembali rotasi normal tanpa recovery.
+- [ ] Background fokus dapat diunggah dengan opacity; tanpa gambar tetap solid tema.
 - [ ] Running text Jumat-saja muncul pada hari Jumat dan tidak muncul di hari lain.
 
 ### F4. Ramadhan
@@ -558,3 +561,19 @@ pnpm --dir dashboard-web run build
   Ukuran 17.029.535 bytes; SHA-256
   `273834d696c79ce845677e3ab496221abc2a14565bdbebe3d26e376fd8b8c392`.
   Rilis stabil terakhir tetap 1.3.1 di §3.
+
+---
+
+## 13. Kandidat berikutnya — fokus Jumat, petugas, background, pratinjau audio
+
+- Tab **Daftar & Unggah Audio** memiliki checkbox `Putar di TV` per file dan tombol Putar/Hentikan.
+- Browser memakai stream audio yang ada; TV memakai endpoint preview khusus.
+- Preview TV ditolak saat audio terjadwal aktif dan dihentikan bila audio terjadwal mulai.
+- Alur fokus Jumat: Pre-Azan 30–60 detik → Azan → Khutbah → Shalat Jumat; semua durasi diatur di `/friday`.
+- Petugas Muazin/Khatib/Imam tampil otomatis pada kartu fokus.
+- Background fokus dapat diunggah dengan opacity gambar 0–100 dan opacity panel tengah 0–100;
+  default panel 100 (solid).
+- Tombol **Tes di TV** menampilkan sampel fokus 10 detik memakai copy/opacity form saat itu.
+- Gate kandidat: **258 unit test**, 43 instrumented test, lint 0 error, build debug/release,
+  dashboard typecheck/build.
+- Belum ada APK/tag rilis baru; 1.4.0-pre tetap menjadi pre-release terakhir.

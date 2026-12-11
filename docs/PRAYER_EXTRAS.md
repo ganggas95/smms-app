@@ -59,13 +59,30 @@ Penanda iqamah > Penanda azan > Audio hitung mundur Imsak (Ramadhan) > Audio pri
 
 Detail desain, API, dan batasan ada di [COUNTDOWN_WORDING.md](COUNTDOWN_WORDING.md).
 
+## 2c. Pratinjau audio di TV atau perangkat
+
+- Di tab **Daftar & Unggah Audio**, setiap file punya checkbox **Putar di TV**.
+- Jika tidak dicentang, tombol Putar memutar audio di browser/perangkat pengguna.
+- Jika dicentang, tombol Putar mengirim audio ke Android TV.
+- Hanya satu audio yang diputar; preview TV ditolak saat audio terjadwal aktif.
+- Detail ada di [AUDIO_PREVIEW.md](AUDIO_PREVIEW.md).
+
 ## 3. Mode Jumat
 
 Hari Jumat memakai jadwal **Zuhur** sebagai waktu azan Jumat.
 
 - **Tanpa iqamah** untuk Zuhur Jumat.
-- Alur prioritas: `PRE_AZAN` → `AZAN_TIME` → `KHUTBAH JUMAT` → `SHALAT JUMAT` → `RECOVERY`.
-- Durasi khutbah dan shalat dapat diatur (default 20 dan 15 menit).
+- Alur prioritas: `PRE_AZAN` → `AZAN_TIME` → `FRIDAY_KHUTBAH` → `FRIDAY_SHALAT`.
+- Tidak ada `RECOVERY` Jumat; setelah durasi shalat kembali ke rotasi normal.
+- Durasi dapat diatur di tab **Pengaturan Jumat** `/friday`:
+  - Pre-Azan 30–60 detik (default 60);
+  - Azan 5–30 menit (default 15; satu slide untuk azan pertama + ba’diah + azan kedua);
+  - Khutbah 15–20 menit (default 20);
+  - Shalat Jumat 5–10 menit (default 10).
+- Nama petugas tampil otomatis di kartu fokus:
+  - Pre-Azan/Azan → Muazin;
+  - Khutbah → Khatib;
+  - Shalat Jumat → Imam.
 - **Audio utama Jumat** opsional: satu file (mis. Qur'an/tilawah), mulai X menit sebelum azan.
   Audio ini diputar lebih awal dan berhenti saat window audio prioritas dimulai.
 - **Audio prioritas Jumat (tarhim)** opsional: satu file, mulai Y menit sebelum azan, menggantikan
@@ -74,6 +91,8 @@ Hari Jumat memakai jadwal **Zuhur** sebagai waktu azan Jumat.
   di `app_settings` (`friday.main_audio.*`); audio prioritas tetap di `friday_config.audio*`.
   Jika salah satu audio Jumat aktif, audio global Zuhur ditekan agar tidak bentrok.
 - Master switch Jumat default aktif; dapat dimatikan untuk kembali ke perilaku iqamah biasa.
+- Latar full-screen fokus dapat memakai gambar unggahan dengan opacity 0–100; opacity panel tengah juga 0–100 (default solid).
+  Lihat [DISPLAY_BACKGROUND.md](DISPLAY_BACKGROUND.md).
 
 ## 4. Running text khusus Jumat
 

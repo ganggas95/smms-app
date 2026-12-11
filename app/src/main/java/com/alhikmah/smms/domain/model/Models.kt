@@ -95,8 +95,10 @@ data class FridayConfig(
     val mainAudioAssetId: String? = null,
     val mainAudioLeadMinutes: Int = 30,
     val mainAudioLoop: Boolean = true,
+    val preAzanSeconds: Int = 60,
+    val azanMinutes: Int = 15,
     val khutbahMinutes: Int = 20,
-    val shalatMinutes: Int = 15,
+    val shalatMinutes: Int = 10,
     val updatedAt: Long = 0L,
 ) {
     companion object {

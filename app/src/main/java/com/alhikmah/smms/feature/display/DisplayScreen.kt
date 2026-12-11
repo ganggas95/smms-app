@@ -63,9 +63,14 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.alhikmah.smms.BuildConfig
 import com.alhikmah.smms.domain.display.AudioCueKind
+import com.alhikmah.smms.domain.display.FocusPreview
+import com.alhikmah.smms.domain.display.PriorityMoment
+import com.alhikmah.smms.domain.display.PriorityState
+import com.alhikmah.smms.domain.display.withCopy
 import com.alhikmah.smms.domain.display.TarawihNightDisplay
 import com.alhikmah.smms.domain.media.MediaDisplay
 import com.alhikmah.smms.domain.model.DisplayBackground
+import com.alhikmah.smms.domain.model.FocusBackground
 import com.alhikmah.smms.domain.model.DisplayThemeId
 import com.alhikmah.smms.domain.model.FridayRole
 import com.alhikmah.smms.domain.model.PrayerName
@@ -109,6 +114,8 @@ fun DisplayScreen(
     modifier: Modifier = Modifier,
     clockStateFlow: StateFlow<DisplayClockState>? = null,
     background: DisplayBackground = DisplayBackground(),
+    focusBackground: FocusBackground = FocusBackground(),
+    focusPreview: FocusPreview? = null,
     themeId: DisplayThemeId = DisplayThemeId.DEFAULT,
     setupPin: String? = null,
     overlayVisible: Boolean = false,
@@ -122,9 +129,40 @@ fun DisplayScreen(
             !frame.priority.isPriority
         val lowPowerActive = frame.lowPower.active && !frame.priority.isPriority
         Box(modifier = modifier.fillMaxSize()) {
+            if (focusPreview != null) {
+                val previewNow = frame.now.toInstant()
+                val previewFrame = frame.copy(
+                    priority = PriorityMoment(
+                        state = focusPreview.state,
+                        prayer = frame.priority.prayer ?: PrayerName.ZUHUR,
+                        prayerDate = frame.now.toLocalDate(),
+                        windowStart = previewNow,
+                        windowEnd = previewNow.plusSeconds(10),
+                        friday = focusPreview.state == PriorityState.FRIDAY_KHUTBAH ||
+                            focusPreview.state == PriorityState.FRIDAY_SHALAT,
+                    ),
+                    countdownSeconds = focusPreview.remainingSeconds.toLong(),
+                    countdownWording = frame.countdownWording.withCopy(
+                        focusPreview.state,
+                        focusPreview.copy,
+                    ),
+                )
+                CountdownScreen(
+                    frame = previewFrame,
+                    clockStateFlow = null,
+                    focusBackground = focusBackground.copy(
+                        opacityPercent = focusPreview.opacityPercent,
+                        panelOpacityPercent = focusPreview.panelOpacityPercent,
+                    ),
+                )
+            } else {
             when {
                 frame.priority.isPriority -> {
-                    CountdownScreen(frame = frame, clockStateFlow = clockStateFlow)
+                    CountdownScreen(
+                        frame = frame,
+                        clockStateFlow = clockStateFlow,
+                        focusBackground = focusBackground,
+                    )
                 }
 
                 lowPowerActive -> {
@@ -192,6 +230,7 @@ fun DisplayScreen(
                 }
             }
 
+            }
             if (overlayVisible) {
                 StatusOverlay(network = network, setupPin = setupPin)
             }

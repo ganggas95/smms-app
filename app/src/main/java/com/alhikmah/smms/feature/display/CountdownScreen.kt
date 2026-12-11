@@ -32,6 +32,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.alhikmah.smms.R
+import com.alhikmah.smms.domain.model.FocusBackground
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.flow.StateFlow
@@ -47,6 +48,7 @@ private val COUNTDOWN_TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm", COUNTDO
 internal fun CountdownScreen(
     frame: DisplayFrame,
     clockStateFlow: StateFlow<DisplayClockState>?,
+    focusBackground: FocusBackground = FocusBackground(),
 ) {
     val theme = LocalDisplayTheme.current
     val content = focusScreenContent(frame) ?: return
@@ -66,13 +68,16 @@ internal fun CountdownScreen(
     )
     val clockState = clockStateFlow?.collectAsStateWithLifecycle()?.value
     val seconds = clockState?.countdownSeconds ?: frame.countdownSeconds ?: 0L
+    val panelOpacity = focusBackground.panelOpacityPercent.coerceIn(
+        FocusBackground.MIN_OPACITY,
+        FocusBackground.MAX_OPACITY,
+    ) / 100f
 
     BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(theme.backgroundTop),
+        modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center,
     ) {
+        FocusBackgroundLayer(background = focusBackground)
         val compact = maxHeight < 640.dp
         Box(
             modifier = Modifier
@@ -82,7 +87,7 @@ internal fun CountdownScreen(
         ) {
             Canvas(modifier = Modifier.matchParentSize()) {
                 val path = countdownFramePath(size)
-                drawPath(path = path, color = theme.card)
+                drawPath(path = path, color = theme.card.copy(alpha = panelOpacity))
                 drawPath(
                     path = path,
                     color = theme.highlight,
@@ -120,6 +125,35 @@ internal fun CountdownScreen(
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
                 )
+                content.officers.forEach { officer ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(0.92f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                    ) {
+                        Text(
+                            text = "${officer.label} · ",
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontSize = if (compact) 18.sp else 22.sp,
+                                lineHeight = if (compact) 24.sp else 28.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                            color = theme.accent,
+                            maxLines = 1,
+                        )
+                        Text(
+                            text = officer.name,
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontSize = if (compact) 18.sp else 22.sp,
+                                lineHeight = if (compact) 24.sp else 28.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                            color = theme.primaryText,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
                 if (resolved.body.isNotEmpty()) {
                     Row(
                         modifier = Modifier.fillMaxWidth(0.94f),

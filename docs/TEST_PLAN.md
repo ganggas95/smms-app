@@ -130,6 +130,10 @@ Legenda jenis: **U** unit JVM, **S** server/API, **D** database instrumented, **
 | DSP-014 | Kontras label/tanggal Jumat pada panel terang | U + M | `DisplayThemeTest`, screenshot Sinematik |
 | DSP-015 | Mode fokus full-screen untuk tujuh state priority | U + M | `FocusScreenPolicyTest`, screenshot tiap state |
 | DSP-016 | Wording tujuh state + kompatibilitas setting 1.3.1 | U + M | `CountdownWordingConfigTest`, `DisplayCountdownWordingRoutesTest` |
+| DSP-017 | Pratinjau audio di TV atau perangkat | U + M | `AudioPreviewRoutesTest`, uji TV + browser |
+| DSP-018 | Alur fokus Jumat + empat durasi + petugas | U + M | `PrayerPriorityPolicyTest`, `FocusScreenPolicyTest`, `ValidatorsTest` |
+| DSP-019 | Background fokus upload/opacity gambar + opacity panel | U + M | `FocusBackgroundRepositoryTest`, `FocusBackgroundRoutesTest`, uji TV |
+| DSP-020 | Tombol tes preview slide fokus 10 detik | U + M | `FocusPreviewControllerTest`, `FocusPreviewRoutesTest`, uji TV |
 
 ### 4.9 Embedded server
 
@@ -357,7 +361,7 @@ Rincian ada di [PHASE_6_REPORT.md](PHASE_6_REPORT.md).
 - [x] Dashboard `/display` memilih tema dan pratinjau, termasuk pratinjau tata letak hero.
 - [x] `DisplayThemeTest` (4), `DisplayTemplatePolicyTest` (7), `DisplayThemeRoutesTest` (2),
       `ArabicTextSupportTest` (2).
-- [x] 243 unit test, lint 0 error; tema diverifikasi di release emulator TV.
+- [x] 258 unit test, lint 0 error; tema diverifikasi di release emulator TV.
 
 Rincian ada di [DISPLAY_THEMES.md](DISPLAY_THEMES.md).
 
@@ -373,9 +377,44 @@ Rincian ada di [DISPLAY_THEMES.md](DISPLAY_THEMES.md).
 - [x] `CountdownWordingConfigTest` (6), `CountdownWordingResolverTest` (5),
       `FocusScreenPolicyTest` (4), `DisplayCountdownWordingRoutesTest` (4), dan forwarding di
       `DisplayFrameBuilderTest`.
-- [x] State priority lain tidak berubah; backup/restore membawa setting JSON.
+- [x] Tujuh state priority memakai layar fokus; header/banner disembunyikan.
+- [x] Backup/restore membawa setting JSON.
 
 Rincian ada di [COUNTDOWN_WORDING.md](COUNTDOWN_WORDING.md).
+
+## 17b. Status pratinjau audio TV (selesai)
+
+- [x] Checkbox `Putar di TV` per file audio; default perangkat pengguna; tombol Putar/Hentikan.
+- [x] Browser memakai stream `/media/assets/{id}/stream`; TV memakai endpoint preview.
+- [x] API `POST /media/assets/{id}/play-on-tv`, `GET/DELETE /media/audio-preview`.
+- [x] Preview TV ditolak saat audio terjadwal aktif; audio terjadwal mempreempt preview.
+- [x] Status TV di-poll; satu preview pada satu waktu; browser/TV tidak overlap.
+- [x] `AudioPreviewRoutesTest` (4); aplikasi TV diverifikasi manual.
+- [x] Tidak ada migrasi Room; state preview in-memory.
+
+Rincian ada di [AUDIO_PREVIEW.md](AUDIO_PREVIEW.md).
+
+## 17c. Status alur fokus Jumat & background (selesai)
+
+- [x] Pre-Azan 30–60 detik, Azan 5–30 menit, Khutbah 15–20, Shalat Jumat 5–10; semua dapat diatur.
+- [x] Alur Jumat: Pre-Azan → Azan → Khutbah → Shalat; tanpa recovery.
+- [x] Petugas otomatis: Muazin pada Pre-Azan/Azan; Khatib pada Khutbah; Imam pada Shalat.
+- [x] Background fokus unggahan + opacity 0–100; default solid tema.
+- [x] `FocusScreenPolicyTest` (6), `ValidatorsTest`, `FocusBackgroundRepositoryTest` (5),
+  `FocusBackgroundRoutesTest` (2).
+- [x] Tidak ada migrasi Room; setting durasi/background di `app_settings`, gambar di `files/display`.
+
+Rincian ada di [PRAYER_EXTRAS.md](PRAYER_EXTRAS.md), [COUNTDOWN_WORDING.md](COUNTDOWN_WORDING.md), dan
+[DISPLAY_BACKGROUND.md](DISPLAY_BACKGROUND.md).
+
+## 17d. Status tombol tes preview fokus (selesai)
+
+- [x] Tombol **Tes di TV** di tab Countdown dan Latar Fokus.
+- [x] Sampel memakai copy form dan opacity background/panel saat itu.
+- [x] Durasi 10 detik, in-memory, lalu kembali ke tampilan sebelumnya.
+- [x] API `POST /display/focus-preview`, auth/CSRF, audit.
+- [x] `FocusPreviewControllerTest` (2), `FocusPreviewRoutesTest` (3).
+- [x] Tidak ada penyimpanan/migrasi.
 
 ## 18. Status pre-production (sebagian)
 

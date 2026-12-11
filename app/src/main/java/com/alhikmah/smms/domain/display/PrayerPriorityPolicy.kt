@@ -84,27 +84,23 @@ class PrayerPriorityPolicy(
         fridayConfig: FridayConfig,
         friday: Boolean,
     ): Triple<PriorityState, Instant, Instant>? {
-        val preAzanStart = event.azan.minusSeconds(thresholds.preAzanMinutes * 60L)
-        val azanEnd = event.azan.plusSeconds(thresholds.azanMinutes * 60L)
-        val iqamahEnd = event.iqamah.plusSeconds(thresholds.iqamahMinutes * 60L)
-        val recoveryEnd = iqamahEnd.plusSeconds(thresholds.recoveryMinutes * 60L)
-
         val windows = buildList {
-            add(Triple(PriorityState.PRE_AZAN, preAzanStart, event.azan))
-            add(Triple(PriorityState.AZAN_TIME, event.azan, azanEnd))
             if (friday) {
-                val khutbahEnd = azanEnd.plusSeconds(fridayConfig.khutbahMinutes * 60L)
+                val preAzanStart = event.azan.minusSeconds(fridayConfig.preAzanSeconds.toLong())
+                val fridayAzanEnd = event.azan.plusSeconds(fridayConfig.azanMinutes * 60L)
+                val khutbahEnd = fridayAzanEnd.plusSeconds(fridayConfig.khutbahMinutes * 60L)
                 val shalatEnd = khutbahEnd.plusSeconds(fridayConfig.shalatMinutes * 60L)
-                add(Triple(PriorityState.FRIDAY_KHUTBAH, azanEnd, khutbahEnd))
+                add(Triple(PriorityState.PRE_AZAN, preAzanStart, event.azan))
+                add(Triple(PriorityState.AZAN_TIME, event.azan, fridayAzanEnd))
+                add(Triple(PriorityState.FRIDAY_KHUTBAH, fridayAzanEnd, khutbahEnd))
                 add(Triple(PriorityState.FRIDAY_SHALAT, khutbahEnd, shalatEnd))
-                add(
-                    Triple(
-                        PriorityState.RECOVERY,
-                        shalatEnd,
-                        shalatEnd.plusSeconds(thresholds.recoveryMinutes * 60L),
-                    ),
-                )
             } else {
+                val preAzanStart = event.azan.minusSeconds(thresholds.preAzanMinutes * 60L)
+                val azanEnd = event.azan.plusSeconds(thresholds.azanMinutes * 60L)
+                val iqamahEnd = event.iqamah.plusSeconds(thresholds.iqamahMinutes * 60L)
+                val recoveryEnd = iqamahEnd.plusSeconds(thresholds.recoveryMinutes * 60L)
+                add(Triple(PriorityState.PRE_AZAN, preAzanStart, event.azan))
+                add(Triple(PriorityState.AZAN_TIME, event.azan, azanEnd))
                 if (event.iqamah.isAfter(azanEnd)) {
                     add(Triple(PriorityState.PRE_IQAMAH, azanEnd, event.iqamah))
                 }

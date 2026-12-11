@@ -17,6 +17,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.alhikmah.smms.feature.display.DisplayScreen
 import com.alhikmah.smms.feature.display.DisplayViewModel
 import com.alhikmah.smms.feature.display.DisplayViewModelFactory
+import com.alhikmah.smms.domain.display.FocusPreview
+import com.alhikmah.smms.domain.model.FocusBackground
 import com.alhikmah.smms.feature.display.SmmsTheme
 import com.alhikmah.smms.server.WebServerService
 
@@ -48,6 +50,10 @@ class MainActivity : ComponentActivity() {
                 val setupPin by container.setupPinManager.pin.collectAsStateWithLifecycle()
                 val frame by displayViewModel.frame.collectAsStateWithLifecycle()
                 val background by displayViewModel.background.collectAsStateWithLifecycle()
+                val focusBackground by container.focusBackgroundRepository.observe()
+                    .collectAsStateWithLifecycle(initialValue = FocusBackground())
+                val focusPreview by container.focusPreviewController.state
+                    .collectAsStateWithLifecycle()
                 val themeId by displayViewModel.themeId.collectAsStateWithLifecycle()
                 val mediaController = container.mediaController
                 val audioCue = frame.audioCue
@@ -66,6 +72,8 @@ class MainActivity : ComponentActivity() {
                     network = network,
                     clockStateFlow = displayViewModel.clockState,
                     background = background,
+                    focusBackground = focusBackground,
+                    focusPreview = focusPreview,
                     themeId = themeId,
                     setupPin = setupPin,
                     overlayVisible = overlayVisible,

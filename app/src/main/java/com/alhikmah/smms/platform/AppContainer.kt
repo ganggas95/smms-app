@@ -13,6 +13,7 @@ import com.alhikmah.smms.data.backup.BackupServiceImpl
 import com.alhikmah.smms.data.repository.AuditWriter
 import com.alhikmah.smms.data.repository.DatabaseSeeder
 import com.alhikmah.smms.data.repository.DisplayBackgroundRepositoryImpl
+import com.alhikmah.smms.data.repository.FocusBackgroundRepositoryImpl
 import com.alhikmah.smms.data.repository.MediaFileStore
 import com.alhikmah.smms.data.repository.RoomAdminRepository
 import com.alhikmah.smms.data.repository.RoomAnnouncementRepository
@@ -36,6 +37,7 @@ import com.alhikmah.smms.server.security.AuthService
 import com.alhikmah.smms.server.security.CsrfService
 import com.alhikmah.smms.server.security.IpAllowlist
 import com.alhikmah.smms.server.security.LoginRateLimiter
+import com.alhikmah.smms.platform.display.FocusPreviewControllerImpl
 import com.alhikmah.smms.platform.media.TvMediaController
 import com.alhikmah.smms.server.security.SetupPinManager
 import com.alhikmah.smms.sync.EquranSyncService
@@ -114,6 +116,14 @@ class AppContainer(context: Context) {
     }
     val displayBackgroundRepository: DisplayBackgroundRepositoryImpl by lazy {
         DisplayBackgroundRepositoryImpl(
+            database = database,
+            directory = File(appContext.filesDir, "display"),
+            clock = clock,
+            audit = auditWriter,
+        )
+    }
+    val focusBackgroundRepository: FocusBackgroundRepositoryImpl by lazy {
+        FocusBackgroundRepositoryImpl(
             database = database,
             directory = File(appContext.filesDir, "display"),
             clock = clock,
@@ -203,6 +213,13 @@ class AppContainer(context: Context) {
         )
     }
 
+
+    val mediaController: TvMediaController by lazy { TvMediaController(appContext) }
+
+    val focusPreviewController: FocusPreviewControllerImpl by lazy {
+        FocusPreviewControllerImpl(clock = clock, scope = appScope)
+    }
+
     val smmsApi: SmmsApi by lazy {
         SmmsApi(
             version = BuildConfig.VERSION_NAME,
@@ -226,8 +243,11 @@ class AppContainer(context: Context) {
             announcements = announcementRepository,
             display = displayConfigRepository,
             background = displayBackgroundRepository,
+            focusBackground = focusBackgroundRepository,
+            focusPreview = focusPreviewController,
             inspirations = inspirationRepository,
             media = mediaRepository,
+            audioPreview = mediaController,
             backup = backupService,
             settings = settingsRepository,
             sync = syncService,
@@ -238,7 +258,6 @@ class AppContainer(context: Context) {
         )
     }
 
-    val mediaController: TvMediaController by lazy { TvMediaController(appContext) }
 
     val networkAddressProvider: NetworkAddressProvider =
         NetworkAddressProvider(appContext, BuildConfig.DEFAULT_SERVER_PORT)

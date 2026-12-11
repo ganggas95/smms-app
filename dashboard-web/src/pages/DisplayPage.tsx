@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
-import { apiDelete, apiGet, apiPut, apiUpload, errorMessage } from "../lib/api";
+import { apiDelete, apiGet, apiPost, apiPut, apiUpload, errorMessage } from "../lib/api";
 import { useAsyncData, useNotice } from "../lib/hooks";
-import type { CountdownWording, DisplayBackground, DisplayConfig, DisplayTheme, LowPowerConfig } from "../lib/types";
+import type { CountdownCopy, CountdownWording, DisplayBackground, DisplayConfig, DisplayTheme, FocusBackground, LowPowerConfig } from "../lib/types";
 import { DISPLAY_SLIDES, SLIDE_LABEL } from "../lib/format";
 import { DEFAULT_COUNTDOWN_WORDING, type CountdownKind } from "../lib/countdown";
 import { Badge, Button, Card, ErrorState, Field, Loading, Notice, PageHeader, Tabs } from "../components/ui";
 import { CountdownWordingEditor } from "../components/CountdownWordingEditor";
 import { TvHeroPreview } from "../components/TvHeroPreview";
 
-type DisplayTab = "theme-bg" | "countdown" | "slides" | "low-power";
+type DisplayTab = "theme-bg" | "countdown" | "focus-bg" | "slides" | "low-power";
 
 const DEFAULT_DURATIONS: Record<string, number> = {
   PRAYER: 30,
@@ -22,9 +22,25 @@ const DEFAULT_DURATIONS: Record<string, number> = {
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 const ACCEPTED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
+interface FocusPreviewResponse {
+  durationSeconds: number;
+  expiresAt: number;
+}
+
+const FOCUS_STATE_BY_KIND: Record<CountdownKind, string> = {
+  preAzan: "PRE_AZAN",
+  azan: "AZAN_TIME",
+  preIqamah: "PRE_IQAMAH",
+  iqamah: "IQAMAH_TIME",
+  recovery: "RECOVERY",
+  fridayKhutbah: "FRIDAY_KHUTBAH",
+  fridayShalat: "FRIDAY_SHALAT",
+};
+
 interface DisplayData {
   configs: DisplayConfig[];
   background: DisplayBackground;
+  focusBackground: FocusBackground;
   theme: DisplayTheme;
   lowPower: LowPowerConfig;
   countdown: CountdownWording;
@@ -145,14 +161,15 @@ function normalize(configs: DisplayConfig[]): DisplayConfig[] {
 export function DisplayPage() {
   const { notice, show, clear } = useNotice();
   const { data, error, loading, reload } = useAsyncData<DisplayData>(async () => {
-    const [configs, background, theme, lowPower, countdown] = await Promise.all([
+    const [configs, background, focusBackground, theme, lowPower, countdown] = await Promise.all([
       apiGet<DisplayConfig[]>("/display/config"),
       apiGet<DisplayBackground>("/display/background"),
+      apiGet<FocusBackground>("/display/focus-background"),
       apiGet<DisplayTheme>("/display/theme"),
       apiGet<LowPowerConfig>("/display/low-power"),
       apiGet<CountdownWording>("/display/countdown-wording"),
     ]);
-    return { configs, background, theme, lowPower, countdown };
+    return { configs, background, focusBackground, theme, lowPower, countdown };
   }, []);
   const [configs, setConfigs] = useState<DisplayConfig[]>([]);
   const [themeId, setThemeId] = useState("AL_HIKMAH");
@@ -163,6 +180,16 @@ export function DisplayPage() {
   const [imageVersion, setImageVersion] = useState<number | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [focusBackground, setFocusBackground] = useState<FocusBackground>({
+    opacityPercent: 40,
+    panelOpacityPercent: 100,
+    imageVersion: null,
+    imageUrl: null,
+  });
+  const [focusOpacity, setFocusOpacity] = useState(40);
+  const [focusPanelOpacity, setFocusPanelOpacity] = useState(100);
+  const [focusFile, setFocusFile] = useState<File | null>(null);
+  const [testingFocus, setTestingFocus] = useState(false);
   const [tab, setTab] = useState<DisplayTab>("theme-bg");
   const [lowPower, setLowPower] = useState<LowPowerConfig>({
     enabled: false,
@@ -172,6 +199,7 @@ export function DisplayPage() {
   });
   const [countdown, setCountdown] = useState<CountdownWording>(DEFAULT_COUNTDOWN_WORDING);
   const fileInput = useRef<HTMLInputElement>(null);
+  const focusFileInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!data) return;
@@ -182,6 +210,9 @@ export function DisplayPage() {
     setDim(data.background.dimPercent);
     setImageUrl(data.background.imageUrl ?? null);
     setImageVersion(data.background.imageVersion ?? null);
+    setFocusBackground(data.focusBackground);
+    setFocusOpacity(data.focusBackground.opacityPercent);
+    setFocusPanelOpacity(data.focusBackground.panelOpacityPercent);
     setLowPower(data.lowPower);
     setCountdown(data.countdown);
   }, [data]);
@@ -331,6 +362,76 @@ export function DisplayPage() {
     }
   }
 
+  async function saveFocusOpacity(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy("focus-bg");
+    try {
+      const saved = await apiPut<FocusBackground>("/display/focus-background", {
+        opacityPercent: focusOpacity,
+        panelOpacityPercent: focusPanelOpacity,
+      });
+      setFocusBackground(saved);
+      setFocusOpacity(saved.opacityPercent);
+      setFocusPanelOpacity(saved.panelOpacityPercent);
+      show("success", "Opacity background fokus disimpan.");
+    } catch (cause) {
+      show("error", errorMessage(cause));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function uploadFocusImage() {
+    if (!focusFile) return;
+    setBusy("focus-upload");
+    try {
+      const saved = await apiUpload<FocusBackground>("/display/focus-background/image", focusFile);
+      setFocusBackground(saved);
+      setFocusOpacity(saved.opacityPercent);
+      setFocusPanelOpacity(saved.panelOpacityPercent);
+      setFocusFile(null);
+      if (focusFileInput.current) focusFileInput.current.value = "";
+      show("success", "Background fokus diunggah.");
+      reload();
+    } catch (cause) {
+      show("error", errorMessage(cause));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function removeFocusImage() {
+    if (!window.confirm("Hapus background fokus dan kembali ke solid tema?")) return;
+    setBusy("focus-delete");
+    try {
+      const saved = await apiDelete<FocusBackground>("/display/focus-background/image");
+      setFocusBackground(saved);
+      show("success", "Background fokus dihapus; layar kembali solid.");
+      reload();
+    } catch (cause) {
+      show("error", errorMessage(cause));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function testFocus(kind: CountdownKind, copy: CountdownCopy) {
+    setTestingFocus(true);
+    try {
+      const result = await apiPost<FocusPreviewResponse>("/display/focus-preview", {
+        state: FOCUS_STATE_BY_KIND[kind],
+        copy,
+        opacityPercent: focusOpacity,
+        panelOpacityPercent: focusPanelOpacity,
+      });
+      show("success", `Sampel slide fokus tampil di TV selama ${result.durationSeconds} detik.`);
+    } catch (cause) {
+      show("error", errorMessage(cause));
+    } finally {
+      setTestingFocus(false);
+    }
+  }
+
   if (loading && !data) return <Loading label="Memuat konfigurasi tampilan..." />;
   if (error || !data) return <ErrorState message={error ?? "Konfigurasi tidak tersedia."} onRetry={reload} />;
 
@@ -364,6 +465,7 @@ export function DisplayPage() {
         tabs={[
           { id: "theme-bg", label: "Tema & Latar" },
           { id: "countdown", label: "Countdown" },
+          { id: "focus-bg", label: "Latar Fokus" },
           { id: "slides", label: "Rotasi Slide", badge: configs.filter((item) => item.enabled).length },
           { id: "low-power", label: "Hemat Daya", badge: lowPower.enabled ? "Aktif" : undefined },
         ]}
@@ -539,7 +641,105 @@ export function DisplayPage() {
           onChange={setCountdown}
           onReset={resetCountdown}
           onSave={saveCountdown}
+          onTest={testFocus}
+          testing={testingFocus}
         />
+      ) : null}
+
+      {tab === "focus-bg" ? (
+        <form onSubmit={saveFocusOpacity} className="page-stack">
+          <Card
+            title="Latar Fokus Full-Screen"
+            description="Background hanya untuk layar fokus Pre-Azan, Azan, Khutbah, dan Shalat Jumat. Tanpa gambar, layar memakai solid warna tema."
+          >
+            <div className="background-controls">
+              {focusBackground.imageUrl ? (
+                <div className="image-current">
+                  <img src={focusBackground.imageUrl} alt="Background fokus saat ini" />
+                  <div>
+                    <strong>Gambar fokus tersimpan</strong>
+                    <span className="muted small">Versi {focusBackground.imageVersion ?? "—"}</span>
+                  </div>
+                  <Button
+                    variant="danger"
+                    size="small"
+                    onClick={removeFocusImage}
+                    disabled={busy !== null}
+                  >
+                    Hapus
+                  </Button>
+                </div>
+              ) : (
+                <p className="muted small">
+                  Belum ada gambar. Layar fokus memakai solid tema. Unggah JPEG, PNG, atau WebP
+                  maksimal 8 MB.
+                </p>
+              )}
+              <div className="upload-row">
+                <input
+                  ref={focusFileInput}
+                  className="input file-input"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={(event) => setFocusFile(event.target.files?.[0] ?? null)}
+                />
+                <Button
+                  type="button"
+                  onClick={uploadFocusImage}
+                  disabled={!focusFile || busy !== null}
+                >
+                  {busy === "focus-upload" ? "Mengunggah..." : "Unggah background"}
+                </Button>
+              </div>
+              <label className="field">
+                <span className="field-label">Opacity background · {focusOpacity}%</span>
+                <input
+                  className="range-input"
+                  type="range"
+                  min={0}
+                  max={100}
+                  step={5}
+                  value={focusOpacity}
+                  onChange={(event) => setFocusOpacity(Number(event.target.value))}
+                />
+                <span className="field-hint">
+                  0% = solid tema, 100% = gambar penuh di belakang kartu fokus.
+                </span>
+              </label>
+              <label className="field">
+                <span className="field-label">Opacity panel tengah · {focusPanelOpacity}%</span>
+                <input
+                  className="range-input"
+                  type="range"
+                  min={0}
+                  max={100}
+                  step={5}
+                  value={focusPanelOpacity}
+                  onChange={(event) => setFocusPanelOpacity(Number(event.target.value))}
+                />
+                <span className="field-hint">
+                  100% = kartu solid; turunkan untuk melihat background di area tengah.
+                </span>
+              </label>
+              <div className="form-actions">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => testFocus("preAzan", countdown.preAzan)}
+                  disabled={busy !== null || testingFocus}
+                >
+                  {testingFocus ? "Mengirim..." : "Tes di TV"}
+                </Button>
+                <Button type="submit" disabled={busy !== null || testingFocus}>
+                  {busy === "focus-bg" ? "Menyimpan..." : "Simpan opacity"}
+                </Button>
+                <Badge tone={focusBackground.imageUrl ? "blue" : "neutral"}>
+                  {focusBackground.imageUrl ? "GAMBAR" : "SOLID"}
+                </Badge>
+              </div>
+            </div>
+          </Card>
+        </form>
       ) : null}
 
       {tab === "low-power" ? (

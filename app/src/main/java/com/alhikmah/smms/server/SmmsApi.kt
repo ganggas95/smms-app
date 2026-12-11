@@ -1,6 +1,10 @@
 package com.alhikmah.smms.server
 
 import com.alhikmah.smms.domain.backup.BackupService
+import com.alhikmah.smms.domain.display.NoopFocusPreviewController
+import com.alhikmah.smms.domain.display.FocusPreviewController
+import com.alhikmah.smms.domain.media.AudioPreviewPlayer
+import com.alhikmah.smms.domain.media.NoopAudioPreviewPlayer
 import com.alhikmah.smms.domain.repository.AdminRepository
 import com.alhikmah.smms.domain.repository.AnnouncementRepository
 import com.alhikmah.smms.domain.repository.AssignmentRepository
@@ -10,6 +14,8 @@ import com.alhikmah.smms.domain.repository.DisplayConfigRepository
 import com.alhikmah.smms.domain.repository.FridayRepository
 import com.alhikmah.smms.domain.repository.InspirationRepository
 import com.alhikmah.smms.domain.repository.MediaRepository
+import com.alhikmah.smms.domain.repository.NoopFocusBackgroundRepository
+import com.alhikmah.smms.domain.repository.FocusBackgroundRepository
 import com.alhikmah.smms.domain.repository.IqamahRepository
 import com.alhikmah.smms.domain.repository.MosqueRepository
 import com.alhikmah.smms.domain.repository.OfficerRepository
@@ -50,8 +56,11 @@ class SmmsApi(
     val announcements: AnnouncementRepository,
     val display: DisplayConfigRepository,
     val background: DisplayBackgroundRepository,
+    val focusBackground: FocusBackgroundRepository = NoopFocusBackgroundRepository,
+    val focusPreview: FocusPreviewController = NoopFocusPreviewController,
     val inspirations: InspirationRepository,
     val media: MediaRepository,
+    val audioPreview: AudioPreviewPlayer = NoopAudioPreviewPlayer,
     val backup: BackupService,
     val settings: SettingsRepository,
     val sync: SyncService,

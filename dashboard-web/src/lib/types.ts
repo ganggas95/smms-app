@@ -235,6 +235,13 @@ export interface DisplayBackground {
   imageUrl: string | null;
 }
 
+export interface FocusBackground {
+  opacityPercent: number;
+  panelOpacityPercent: number;
+  imageVersion: number | null;
+  imageUrl: string | null;
+}
+
 export interface DisplayTheme {
   themeId: string;
 }
@@ -254,6 +261,14 @@ export interface CountdownWording {
   recovery: CountdownCopy;
   fridayKhutbah: CountdownCopy;
   fridayShalat: CountdownCopy;
+}
+
+export interface AudioPreviewState {
+  state: "IDLE" | "PLAYING";
+  assetId: string | null;
+  title: string | null;
+  startedAt: number | null;
+  message: string | null;
 }
 
 export interface LowPowerConfig {
@@ -391,6 +406,8 @@ export interface FridayConfig {
   mainAudioAssetId: string | null;
   mainAudioLeadMinutes: number;
   mainAudioLoop: boolean;
+  preAzanSeconds: number;
+  azanMinutes: number;
   khutbahMinutes: number;
   shalatMinutes: number;
 }

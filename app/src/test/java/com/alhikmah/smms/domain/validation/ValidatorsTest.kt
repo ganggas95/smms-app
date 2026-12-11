@@ -2,6 +2,7 @@ package com.alhikmah.smms.domain.validation
 
 import com.alhikmah.smms.domain.model.Announcement
 import com.alhikmah.smms.domain.model.DisplayConfig
+import com.alhikmah.smms.domain.model.FridayConfig
 import com.alhikmah.smms.domain.model.IqamahRule
 import com.alhikmah.smms.domain.model.MosqueProfile
 import com.alhikmah.smms.domain.model.Officer
@@ -13,6 +14,38 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 class ValidatorsTest {
+    @Test
+    fun `friday timing ranges are enforced`() {
+        assertNull(
+            Validators.fridayConfig(
+                FridayConfig(
+                    preAzanSeconds = 30,
+                    azanMinutes = 5,
+                    khutbahMinutes = 15,
+                    shalatMinutes = 5,
+                ),
+            ),
+        )
+        assertNull(
+            Validators.fridayConfig(
+                FridayConfig(
+                    preAzanSeconds = 60,
+                    azanMinutes = 30,
+                    khutbahMinutes = 20,
+                    shalatMinutes = 10,
+                ),
+            ),
+        )
+        assertNotNull(Validators.fridayConfig(FridayConfig(preAzanSeconds = 29)))
+        assertNotNull(Validators.fridayConfig(FridayConfig(preAzanSeconds = 61)))
+        assertNotNull(Validators.fridayConfig(FridayConfig(azanMinutes = 4)))
+        assertNotNull(Validators.fridayConfig(FridayConfig(azanMinutes = 31)))
+        assertNotNull(Validators.fridayConfig(FridayConfig(khutbahMinutes = 14)))
+        assertNotNull(Validators.fridayConfig(FridayConfig(khutbahMinutes = 21)))
+        assertNotNull(Validators.fridayConfig(FridayConfig(shalatMinutes = 4)))
+        assertNotNull(Validators.fridayConfig(FridayConfig(shalatMinutes = 11)))
+    }
+
     @Test
     fun `valid mosque profile passes`() {
         val profile = MosqueProfile(

@@ -39,7 +39,7 @@ data class FridayConfigEntity(
     @ColumnInfo(name = "audio_lead_minutes") val audioLeadMinutes: Int = 15,
     @ColumnInfo(name = "audio_loop") val audioLoop: Boolean = false,
     @ColumnInfo(name = "khutbah_minutes") val khutbahMinutes: Int = 20,
-    @ColumnInfo(name = "shalat_minutes") val shalatMinutes: Int = 15,
+    @ColumnInfo(name = "shalat_minutes") val shalatMinutes: Int = 10,
     @ColumnInfo(name = "updated_at") val updatedAt: Long = 0L,
 )
 
