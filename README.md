@@ -13,8 +13,8 @@ Tarawih per malam, audio hitung mundur Imsak 20/10/5/tepat waktu, slide petugas 
 dan running text bercentang Ramadhan), ditambah SMMS 1.3.1 (tema Sinematik layar penuh,
 countdown pra-azan/pra-iqamah dengan wording kustom, detik + titik dua berkedip pada jam
 header, dan perbaikan kontras kartu Jumat). Mode fokus full-screen untuk seluruh state
-priority (azan, iqamah, recovery, khutbah, dan shalat Jumat) dengan wording per state sudah
-tersedia di kode dan siap masuk rilis berikutnya.
+priority (azan, iqamah, recovery, khutbah, dan shalat Jumat) dengan wording per state
+tersedia sebagai pre-release **1.4.0-pre**.
 Fondasi lain tetap: data core, server/auth, sync EQuran.id, TV display, dashboard web,
 backup/restore, CSV, audio pra-shalat/prioritas, video/live termasuk YouTube Embed, 7 tema
 (termasuk template layar penuh `SINEMATIK`),
@@ -93,6 +93,8 @@ Untuk uji perangkat, gunakan **release APK** yang sudah ditandatangani:
 
 ```bash
 adb install -r dist/smms-1.3.1-google-tv.apk
+# pre-release mode fokus:
+adb install -r dist/smms-1.4.0-pre-google-tv.apk
 # atau hasil build: app/build/outputs/apk/release/app-release.apk
 ```
 

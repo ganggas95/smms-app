@@ -546,12 +546,15 @@ pnpm --dir dashboard-web run build
 
 ---
 
-## 12. Perubahan pasca-1.3.1 (belum dirilis)
+## 12. Pre-release 1.4.0-pre
 
 - Mode fokus full-screen diperluas dari `PRE_AZAN`/`PRE_IQAMAH` ke seluruh state priority:
   `AZAN_TIME`, `IQAMAH_TIME`, `RECOVERY`, `FRIDAY_KHUTBAH`, dan `FRIDAY_SHALAT`.
 - Wording tujuh state dapat diedit dari tab **Countdown** dashboard.
 - Header, chip mode, banner, dan bar jadwal tidak dirender selama fokus; overlay QR tetap ada.
-- Gate kandidat: **243 unit test**, 38 instrumented test, lint 0 error, build debug/release,
+- Gate: **243 unit test**, 38 instrumented test, lint 0 error, build debug/release,
   dashboard typecheck/build.
-- Belum ada APK/tag rilis baru; artefak 1.3.1 di §3 tetap menjadi rilis terakhir.
+- APK pre-release: `1.4.0-pre` / `versionCode 14` (GitHub pre-release, bukan latest stable).
+  Ukuran 17.029.535 bytes; SHA-256
+  `273834d696c79ce845677e3ab496221abc2a14565bdbebe3d26e376fd8b8c392`.
+  Rilis stabil terakhir tetap 1.3.1 di §3.
