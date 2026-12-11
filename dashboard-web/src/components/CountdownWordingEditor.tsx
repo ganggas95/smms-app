@@ -2,13 +2,12 @@ import { useState, type FormEvent } from "react";
 import type { CountdownCopy, CountdownWording } from "../lib/types";
 import {
   COUNTDOWN_LIMITS,
-  DEFAULT_PRE_AZAN_TITLE,
-  DEFAULT_PRE_IQAMAH_TITLE,
+  COUNTDOWN_STATES,
   resolveCountdownPreview,
+  type CountdownKind,
+  type CountdownStateDefinition,
 } from "../lib/countdown";
 import { Badge, Button, Card, Field } from "./ui";
-
-export type CountdownKind = "preAzan" | "preIqamah";
 
 export interface CountdownPreviewTheme {
   name: string;
@@ -27,12 +26,8 @@ interface Props {
   onSave: (event: FormEvent<HTMLFormElement>) => void;
 }
 
-const SAMPLE_CONTEXT = {
-  prayerLabel: "Maghrib",
-  targetTime: "18:59",
-  mosqueName: "Masjid Al-Hikmah",
-  hijriDate: "1 Rajab 1448 H",
-};
+const SAMPLE_MOSQUE = "Masjid Al-Hikmah";
+const SAMPLE_HIJRI = "1 Rajab 1448 H";
 
 export function CountdownWordingEditor({
   value,
@@ -42,60 +37,65 @@ export function CountdownWordingEditor({
   onReset,
   onSave,
 }: Props) {
-  const [previewKind, setPreviewKind] = useState<CountdownKind>("preAzan");
-  const previewCopy = value[previewKind];
-  const fallbackTitle = previewKind === "preAzan" ? DEFAULT_PRE_AZAN_TITLE : DEFAULT_PRE_IQAMAH_TITLE;
-  const preview = resolveCountdownPreview(previewCopy, fallbackTitle, SAMPLE_CONTEXT);
+  const [selectedKind, setSelectedKind] = useState<CountdownKind>("preAzan");
+  const selected = COUNTDOWN_STATES.find((state) => state.kind === selectedKind)
+    ?? COUNTDOWN_STATES[0];
+  const preview = resolveCountdownPreview(
+    value[selected.kind],
+    selected.fallbackTitle,
+    {
+      prayerLabel: selected.samplePrayerLabel,
+      targetTime: selected.sampleTargetTime,
+      mosqueName: SAMPLE_MOSQUE,
+      hijriDate: SAMPLE_HIJRI,
+    },
+  );
 
-  function update(kind: CountdownKind, patch: Partial<CountdownCopy>) {
-    onChange({ ...value, [kind]: { ...value[kind], ...patch } });
+  function update(patch: Partial<CountdownCopy>) {
+    onChange({
+      ...value,
+      [selected.kind]: { ...value[selected.kind], ...patch },
+    });
   }
 
   return (
     <form onSubmit={onSave} className="page-stack">
       <Card
-        title="Wording countdown"
-        description="Teks ini tampil pada layar menjelang azan dan menjelang iqamah. Warna mengikuti tema aktif dengan latar solid."
+        title="Wording mode fokus priority"
+        description="Teks ini tampil pada semua layar fokus: menjelang azan, waktu azan, menjelang iqamah, waktu iqamah, shalat berjamaah, khutbah Jumat, dan shalat Jumat. Warna mengikuti tema aktif dengan latar solid."
         actions={<Badge tone="teal">{previewTheme.name}</Badge>}
       >
         <div className="countdown-editor">
           <div className="countdown-editor-forms">
+            <Field
+              label="Layar fokus"
+              hint="Pilih state priority yang ingin diubah. Setiap state punya teks sendiri."
+            >
+              <select
+                className="input"
+                value={selectedKind}
+                onChange={(event) => setSelectedKind(event.target.value as CountdownKind)}
+                disabled={busy}
+              >
+                {COUNTDOWN_STATES.map((state) => (
+                  <option key={state.kind} value={state.kind}>
+                    {state.label}
+                  </option>
+                ))}
+              </select>
+            </Field>
             <CountdownCopyFields
-              kind="preAzan"
-              label="Countdown azan"
-              value={value.preAzan}
-              onChange={(patch) => update("preAzan", patch)}
-              onReset={() => onReset("preAzan")}
-              disabled={busy}
-            />
-            <CountdownCopyFields
-              kind="preIqamah"
-              label="Countdown iqamah"
-              value={value.preIqamah}
-              onChange={(patch) => update("preIqamah", patch)}
-              onReset={() => onReset("preIqamah")}
+              state={selected}
+              value={value[selected.kind]}
+              onChange={update}
+              onReset={() => onReset(selected.kind)}
               disabled={busy}
             />
           </div>
 
           <div className="countdown-preview-pane">
             <div className="inline-group">
-              <Button
-                type="button"
-                variant={previewKind === "preAzan" ? "primary" : "secondary"}
-                size="small"
-                onClick={() => setPreviewKind("preAzan")}
-              >
-                Pratinjau azan
-              </Button>
-              <Button
-                type="button"
-                variant={previewKind === "preIqamah" ? "primary" : "secondary"}
-                size="small"
-                onClick={() => setPreviewKind("preIqamah")}
-              >
-                Pratinjau iqamah
-              </Button>
+              <Badge tone="neutral">{selected.label}</Badge>
             </div>
             <div className="countdown-preview" style={{ background: previewTheme.solid }}>
               <div
@@ -144,15 +144,13 @@ export function CountdownWordingEditor({
 }
 
 function CountdownCopyFields({
-  kind,
-  label,
+  state,
   value,
   onChange,
   onReset,
   disabled,
 }: {
-  kind: CountdownKind;
-  label: string;
+  state: CountdownStateDefinition;
   value: CountdownCopy;
   onChange: (patch: Partial<CountdownCopy>) => void;
   onReset: () => void;
@@ -161,7 +159,7 @@ function CountdownCopyFields({
   return (
     <div className="countdown-copy-card">
       <div className="countdown-copy-head">
-        <strong>{label}</strong>
+        <strong>{state.label}</strong>
         <Button type="button" variant="ghost" size="small" onClick={onReset} disabled={disabled}>
           Kembalikan default
         </Button>
@@ -172,7 +170,7 @@ function CountdownCopyFields({
           value={value.title}
           maxLength={COUNTDOWN_LIMITS.title}
           onChange={(event) => onChange({ title: event.target.value })}
-          placeholder={kind === "preAzan" ? DEFAULT_PRE_AZAN_TITLE : DEFAULT_PRE_IQAMAH_TITLE}
+          placeholder={state.defaultCopy.title}
         />
       </Field>
       <Field label="Isi / pesan" hint={`Maksimal ${COUNTDOWN_LIMITS.body} karakter.`}>

@@ -543,3 +543,15 @@ pnpm --dir dashboard-web install --frozen-lockfile
 pnpm --dir dashboard-web run typecheck
 pnpm --dir dashboard-web run build
 ```
+
+---
+
+## 12. Perubahan pasca-1.3.1 (belum dirilis)
+
+- Mode fokus full-screen diperluas dari `PRE_AZAN`/`PRE_IQAMAH` ke seluruh state priority:
+  `AZAN_TIME`, `IQAMAH_TIME`, `RECOVERY`, `FRIDAY_KHUTBAH`, dan `FRIDAY_SHALAT`.
+- Wording tujuh state dapat diedit dari tab **Countdown** dashboard.
+- Header, chip mode, banner, dan bar jadwal tidak dirender selama fokus; overlay QR tetap ada.
+- Gate kandidat: **243 unit test**, 38 instrumented test, lint 0 error, build debug/release,
+  dashboard typecheck/build.
+- Belum ada APK/tag rilis baru; artefak 1.3.1 di §3 tetap menjadi rilis terakhir.

@@ -952,8 +952,18 @@ private fun Route.displayRoutes(api: SmmsApi) {
     put("/display/countdown-wording") {
         val body = call.receiveJson<CountdownWordingDto>() ?: return@put
         val config = body.toDomain().normalized()
-        val error = validateCountdownCopy("preAzan", config.preAzan)
-            ?: validateCountdownCopy("preIqamah", config.preIqamah)
+        val copies = listOf(
+            "preAzan" to config.preAzan,
+            "azan" to config.azan,
+            "preIqamah" to config.preIqamah,
+            "iqamah" to config.iqamah,
+            "recovery" to config.recovery,
+            "fridayKhutbah" to config.fridayKhutbah,
+            "fridayShalat" to config.fridayShalat,
+        )
+        val error = copies.firstNotNullOfOrNull { (field, copy) ->
+            validateCountdownCopy(field, copy)
+        }
         if (error != null) {
             call.validationFailure(error.first, error.second)
             return@put
@@ -964,12 +974,12 @@ private fun Route.displayRoutes(api: SmmsApi) {
             action = "DISPLAY_COUNTDOWN_WORDING_UPDATE",
             entityType = "display_countdown_wording",
             entityId = "default",
-            summary = mapOf(
-                "preAzanTitle" to config.preAzan.title.take(60),
-                "preIqamahTitle" to config.preIqamah.title.take(60),
-                "preAzanSilentIcons" to config.preAzan.silentIcons.toString(),
-                "preIqamahSilentIcons" to config.preIqamah.silentIcons.toString(),
-            ),
+            summary = buildMap {
+                copies.forEach { (field, copy) ->
+                    put("${field}Title", copy.title.take(60))
+                    put("${field}SilentIcons", copy.silentIcons.toString())
+                }
+            },
             ip = call.clientIp(),
         )
         call.respond(config.toDto())

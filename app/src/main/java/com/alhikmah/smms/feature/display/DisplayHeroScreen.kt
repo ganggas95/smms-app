@@ -115,7 +115,6 @@ internal fun HeroDisplayScreen(
                 }
                 Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
                     when {
-                        frame.priority.isPriority -> PriorityView(frame, clockStateFlow = clockStateFlow)
                         frame.currentSlide == SlideType.PRAYER -> {
                             if (!frame.hasData) {
                                 Box(

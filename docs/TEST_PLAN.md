@@ -128,6 +128,8 @@ Legenda jenis: **U** unit JVM, **S** server/API, **D** database instrumented, **
 | DSP-012 | Placeholder/field kosong/ikon senyap | U + M | `CountdownWordingResolverTest`, uji TV |
 | DSP-013 | Detik kecil + titik dua berkedip header Sinematik | U + M | `HeroClockTest`, screenshot 2 detik |
 | DSP-014 | Kontras label/tanggal Jumat pada panel terang | U + M | `DisplayThemeTest`, screenshot Sinematik |
+| DSP-015 | Mode fokus full-screen untuk tujuh state priority | U + M | `FocusScreenPolicyTest`, screenshot tiap state |
+| DSP-016 | Wording tujuh state + kompatibilitas setting 1.3.1 | U + M | `CountdownWordingConfigTest`, `DisplayCountdownWordingRoutesTest` |
 
 ### 4.9 Embedded server
 
@@ -355,7 +357,7 @@ Rincian ada di [PHASE_6_REPORT.md](PHASE_6_REPORT.md).
 - [x] Dashboard `/display` memilih tema dan pratinjau, termasuk pratinjau tata letak hero.
 - [x] `DisplayThemeTest` (4), `DisplayTemplatePolicyTest` (7), `DisplayThemeRoutesTest` (2),
       `ArabicTextSupportTest` (2).
-- [x] 237 unit test, lint 0 error; tema diverifikasi di release emulator TV.
+- [x] 243 unit test, lint 0 error; tema diverifikasi di release emulator TV.
 
 Rincian ada di [DISPLAY_THEMES.md](DISPLAY_THEMES.md).
 
@@ -367,9 +369,10 @@ Rincian ada di [DISPLAY_THEMES.md](DISPLAY_THEMES.md).
 - [x] Wording global `preAzan`/`preIqamah` + placeholder `{shalat}`, `{jam}`, `{masjid}`, `{hijriah}`.
 - [x] API `GET/PUT /display/countdown-wording`, validasi panjang/karakter, audit
       `DISPLAY_COUNTDOWN_WORDING_UPDATE`, fallback default.
-- [x] Dashboard tab Countdown dengan dua editor, preview warna tema, dan reset default.
-- [x] `CountdownWordingConfigTest` (5), `CountdownWordingResolverTest` (5),
-      `DisplayCountdownWordingRoutesTest` (3), dan forwarding di `DisplayFrameBuilderTest`.
+- [x] Dashboard tab Countdown dengan pemilih tujuh state fokus, preview warna tema, dan reset default.
+- [x] `CountdownWordingConfigTest` (6), `CountdownWordingResolverTest` (5),
+      `FocusScreenPolicyTest` (4), `DisplayCountdownWordingRoutesTest` (4), dan forwarding di
+      `DisplayFrameBuilderTest`.
 - [x] State priority lain tidak berubah; backup/restore membawa setting JSON.
 
 Rincian ada di [COUNTDOWN_WORDING.md](COUNTDOWN_WORDING.md).

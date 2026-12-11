@@ -315,7 +315,12 @@ data class CountdownCopyDto(
 @Serializable
 data class CountdownWordingDto(
     val preAzan: CountdownCopyDto = CountdownCopyDto(),
+    val azan: CountdownCopyDto = CountdownCopyDto(),
     val preIqamah: CountdownCopyDto = CountdownCopyDto(),
+    val iqamah: CountdownCopyDto = CountdownCopyDto(),
+    val recovery: CountdownCopyDto = CountdownCopyDto(),
+    val fridayKhutbah: CountdownCopyDto = CountdownCopyDto(),
+    val fridayShalat: CountdownCopyDto = CountdownCopyDto(),
 )
 
 @Serializable

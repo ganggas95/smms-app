@@ -36,6 +36,11 @@ class DisplayCountdownWordingRoutesTest {
         val default = client.get("/api/v1/display/countdown-wording")
         assertEquals(HttpStatusCode.OK, default.status)
         assertTrue(default.bodyAsText().contains("\"preAzan\""))
+        assertTrue(default.bodyAsText().contains("\"azan\""))
+        assertTrue(default.bodyAsText().contains("\"iqamah\""))
+        assertTrue(default.bodyAsText().contains("\"recovery\""))
+        assertTrue(default.bodyAsText().contains("\"fridayKhutbah\""))
+        assertTrue(default.bodyAsText().contains("\"fridayShalat\""))
         assertTrue(default.bodyAsText().contains("Menjelang"))
         assertTrue(default.bodyAsText().contains("\"silentIcons\":true"))
 
@@ -51,9 +56,39 @@ class DisplayCountdownWordingRoutesTest {
                     "source": "HR. Bukhari",
                     "silentIcons": true
                   },
+                  "azan": {
+                    "title": "Azan {shalat}",
+                    "body": "Pesan azan waktu",
+                    "source": "",
+                    "silentIcons": false
+                  },
                   "preIqamah": {
                     "title": "Menjelang Iqamah",
                     "body": "Pesan iqamah",
+                    "source": "",
+                    "silentIcons": true
+                  },
+                  "iqamah": {
+                    "title": "Waktu Iqamah {shalat}",
+                    "body": "Pesan iqamah waktu",
+                    "source": "",
+                    "silentIcons": true
+                  },
+                  "recovery": {
+                    "title": "Shalat {shalat} Berjamaah",
+                    "body": "Pesan shalat",
+                    "source": "",
+                    "silentIcons": true
+                  },
+                  "fridayKhutbah": {
+                    "title": "Khutbah Jumat",
+                    "body": "Pesan khutbah",
+                    "source": "",
+                    "silentIcons": true
+                  },
+                  "fridayShalat": {
+                    "title": "Shalat Jumat",
+                    "body": "Pesan shalat Jumat",
                     "source": "",
                     "silentIcons": true
                   }
@@ -63,7 +98,12 @@ class DisplayCountdownWordingRoutesTest {
         }
         assertEquals(HttpStatusCode.OK, updated.status)
         assertTrue(updated.bodyAsText().contains("Pesan azan"))
+        assertTrue(updated.bodyAsText().contains("Pesan azan waktu"))
         assertTrue(updated.bodyAsText().contains("Pesan iqamah"))
+        assertTrue(updated.bodyAsText().contains("Pesan iqamah waktu"))
+        assertTrue(updated.bodyAsText().contains("Pesan shalat"))
+        assertTrue(updated.bodyAsText().contains("Pesan khutbah"))
+        assertTrue(updated.bodyAsText().contains("Pesan shalat Jumat"))
 
         val reloaded = client.get("/api/v1/display/countdown-wording")
         assertEquals(HttpStatusCode.OK, reloaded.status)
@@ -89,6 +129,25 @@ class DisplayCountdownWordingRoutesTest {
 
         assertEquals(HttpStatusCode.BadRequest, response.status)
         assertTrue(response.bodyAsText().contains("preAzan.title"))
+    }
+
+    @Test
+    fun `overlong title in a new focus state is rejected`() = testApplication {
+        val fixture = TestFixture()
+        runBlocking { fixture.seedAdmin() }
+        application { smmsApiModule(fixture.api) }
+        val client = cookieClient()
+        val csrf = login(client)
+        val longTitle = "x".repeat(81)
+
+        val response = client.put("/api/v1/display/countdown-wording") {
+            header("X-CSRF-Token", csrf)
+            contentType(ContentType.Application.Json)
+            setBody("""{"fridayKhutbah":{"title":"$longTitle"}}""")
+        }
+
+        assertEquals(HttpStatusCode.BadRequest, response.status)
+        assertTrue(response.bodyAsText().contains("fridayKhutbah.title"))
     }
 
     @Test

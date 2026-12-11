@@ -3,7 +3,7 @@ import { apiDelete, apiGet, apiPut, apiUpload, errorMessage } from "../lib/api";
 import { useAsyncData, useNotice } from "../lib/hooks";
 import type { CountdownWording, DisplayBackground, DisplayConfig, DisplayTheme, LowPowerConfig } from "../lib/types";
 import { DISPLAY_SLIDES, SLIDE_LABEL } from "../lib/format";
-import { DEFAULT_COUNTDOWN_WORDING } from "../lib/countdown";
+import { DEFAULT_COUNTDOWN_WORDING, type CountdownKind } from "../lib/countdown";
 import { Badge, Button, Card, ErrorState, Field, Loading, Notice, PageHeader, Tabs } from "../components/ui";
 import { CountdownWordingEditor } from "../components/CountdownWordingEditor";
 import { TvHeroPreview } from "../components/TvHeroPreview";
@@ -226,7 +226,7 @@ export function DisplayPage() {
     try {
       const saved = await apiPut<CountdownWording>("/display/countdown-wording", countdown);
       setCountdown(saved);
-      show("success", "Wording countdown disimpan.");
+      show("success", "Wording mode fokus disimpan.");
       reload();
     } catch (cause) {
       show("error", errorMessage(cause));
@@ -235,7 +235,7 @@ export function DisplayPage() {
     }
   }
 
-  function resetCountdown(kind: "preAzan" | "preIqamah") {
+  function resetCountdown(kind: CountdownKind) {
     setCountdown((current) => ({ ...current, [kind]: DEFAULT_COUNTDOWN_WORDING[kind] }));
   }
 

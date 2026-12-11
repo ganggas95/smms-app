@@ -32,9 +32,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.alhikmah.smms.R
-import com.alhikmah.smms.domain.display.DEFAULT_PRE_AZAN_TITLE
-import com.alhikmah.smms.domain.display.DEFAULT_PRE_IQAMAH_TITLE
-import com.alhikmah.smms.domain.display.PriorityState
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.flow.StateFlow
@@ -43,8 +40,8 @@ private val COUNTDOWN_LOCALE = Locale.forLanguageTag("id-ID")
 private val COUNTDOWN_TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm", COUNTDOWN_LOCALE)
 
 /**
- * Full-screen priority takeover for the "menjelang azan" and "menjelang iqamah" countdowns.
- * Uses a solid theme colour instead of the global background and a single ornamental plaque.
+ * Full-screen priority takeover for every focus state: pre-azan/iqamah, azan/iqamah moments,
+ * recovery, khutbah, and Friday prayer. Uses a solid theme colour and a single ornamental plaque.
  */
 @Composable
 internal fun CountdownScreen(
@@ -52,34 +49,20 @@ internal fun CountdownScreen(
     clockStateFlow: StateFlow<DisplayClockState>?,
 ) {
     val theme = LocalDisplayTheme.current
-    val state = frame.priority.state
-    val copy = when (state) {
-        PriorityState.PRE_AZAN -> frame.countdownWording.preAzan
-        PriorityState.PRE_IQAMAH -> frame.countdownWording.preIqamah
-        else -> return
-    }
-    val fallbackTitle = when (state) {
-        PriorityState.PRE_AZAN -> DEFAULT_PRE_AZAN_TITLE
-        else -> DEFAULT_PRE_IQAMAH_TITLE
-    }
-    val prayerLabel = when {
-        frame.priority.friday -> "Jumat"
-        else -> frame.priority.prayer?.label ?: "Shalat"
-    }
-    val target = frame.priority.windowEnd
-    val targetTime = target
+    val content = focusScreenContent(frame) ?: return
+    val targetTime = content.target
         ?.atZone(frame.now.zone)
         ?.format(COUNTDOWN_TIME_FORMAT)
         ?: "--:--"
     val resolved = CountdownWordingResolver.resolve(
-        copy = copy,
+        copy = content.copy,
         context = CountdownWordingContext(
-            prayerLabel = prayerLabel,
+            prayerLabel = content.prayerLabel,
             targetTime = targetTime,
             mosqueName = frame.mosqueName,
             hijriDate = frame.hijriDate,
         ),
-        fallbackTitle = fallbackTitle,
+        fallbackTitle = content.fallbackTitle,
     )
     val clockState = clockStateFlow?.collectAsStateWithLifecycle()?.value
     val seconds = clockState?.countdownSeconds ?: frame.countdownSeconds ?: 0L

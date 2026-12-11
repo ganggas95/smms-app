@@ -63,7 +63,6 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.alhikmah.smms.BuildConfig
 import com.alhikmah.smms.domain.display.AudioCueKind
-import com.alhikmah.smms.domain.display.PriorityState
 import com.alhikmah.smms.domain.display.TarawihNightDisplay
 import com.alhikmah.smms.domain.media.MediaDisplay
 import com.alhikmah.smms.domain.model.DisplayBackground
@@ -122,11 +121,9 @@ fun DisplayScreen(
             frame.media?.presentation == com.alhikmah.smms.domain.model.MediaPresentation.TAKEOVER &&
             !frame.priority.isPriority
         val lowPowerActive = frame.lowPower.active && !frame.priority.isPriority
-        val countdownActive = frame.priority.state == PriorityState.PRE_AZAN ||
-            frame.priority.state == PriorityState.PRE_IQAMAH
         Box(modifier = modifier.fillMaxSize()) {
             when {
-                countdownActive -> {
+                frame.priority.isPriority -> {
                     CountdownScreen(frame = frame, clockStateFlow = clockStateFlow)
                 }
 
@@ -209,21 +206,17 @@ internal fun SlideContentView(
     videoPlayer: Player?,
     audioActive: Boolean,
 ) {
-    if (frame.priority.isPriority) {
-        PriorityView(frame, clockStateFlow = clockStateFlow)
-    } else {
-        when (frame.currentSlide) {
-            SlideType.PRAYER -> PrayerSlide(frame, clockStateFlow = clockStateFlow)
-            SlideType.OFFICERS -> OfficersSlide(frame)
-            SlideType.FRIDAY -> FridaySlide(frame)
-            SlideType.TARAWIH -> TarawihSlide(frame)
-            SlideType.ANNOUNCEMENTS -> AnnouncementsSlide(frame)
-            SlideType.MEDIA -> MediaSlideView(
-                frame = frame,
-                player = videoPlayer,
-                audioActive = audioActive,
-            )
-        }
+    when (frame.currentSlide) {
+        SlideType.PRAYER -> PrayerSlide(frame, clockStateFlow = clockStateFlow)
+        SlideType.OFFICERS -> OfficersSlide(frame)
+        SlideType.FRIDAY -> FridaySlide(frame)
+        SlideType.TARAWIH -> TarawihSlide(frame)
+        SlideType.ANNOUNCEMENTS -> AnnouncementsSlide(frame)
+        SlideType.MEDIA -> MediaSlideView(
+            frame = frame,
+            player = videoPlayer,
+            audioActive = audioActive,
+        )
     }
 }
 
@@ -1665,78 +1658,6 @@ private fun AnnouncementsSlide(frame: DisplayFrame) {
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-        }
-    }
-}
-
-@Composable
-internal fun PriorityView(
-    frame: DisplayFrame,
-    clockStateFlow: StateFlow<DisplayClockState>?,
-) {
-    val theme = LocalDisplayTheme.current
-    val state = frame.priority.state
-    val friday = frame.priority.friday
-    val title = when (state) {
-        PriorityState.PRE_AZAN -> if (friday) "MENUJU AZAN JUMAT" else "MENUJU AZAN"
-        PriorityState.AZAN_TIME -> if (friday) "AZAN JUMAT" else "WAKTU AZAN"
-        PriorityState.PRE_IQAMAH -> "MENUJU IQAMAH"
-        PriorityState.IQAMAH_TIME -> "WAKTU IQAMAH"
-        PriorityState.RECOVERY -> if (friday) "SHALAT JUMAT" else "SHALAT BERJAMAAH"
-        PriorityState.FRIDAY_KHUTBAH -> "KHUTBAH JUMAT"
-        PriorityState.FRIDAY_SHALAT -> "SHALAT JUMAT"
-        PriorityState.NORMAL_ROTATION -> ""
-    }
-    val subtitle = when (state) {
-        PriorityState.PRE_AZAN -> if (friday) {
-            "Bersiaplah untuk shalat Jumat"
-        } else {
-            "Bersiaplah untuk shalat"
-        }
-        PriorityState.AZAN_TIME -> if (friday) {
-            "Menuju khutbah Jumat"
-        } else {
-            "Seruan azan dikumandangkan"
-        }
-        PriorityState.PRE_IQAMAH -> "Menuju iqamah"
-        PriorityState.IQAMAH_TIME -> "Iqamah dikumandangkan"
-        PriorityState.RECOVERY -> if (friday) {
-            "Mohon tenang, shalat Jumat sedang berlangsung"
-        } else {
-            "Mohon tenang, shalat sedang berlangsung"
-        }
-        PriorityState.FRIDAY_KHUTBAH -> "Mohon tenang, khutbah sedang berlangsung"
-        PriorityState.FRIDAY_SHALAT -> "Marilah menunaikan shalat Jumat"
-        PriorityState.NORMAL_ROTATION -> ""
-    }
-    val isLightTheme = theme.lightPanels
-    val priorityText = if (isLightTheme) Color.White else theme.primaryText
-    val priorityAccent = if (isLightTheme) Color(0xFF2DD4BF) else theme.accent
-    val priorityHighlight = if (isLightTheme) Color(0xFFFFD166) else theme.highlight
-    val priorityMuted = if (isLightTheme) Color(0xFF94A3B8) else theme.mutedText
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(theme.priorityScrim, RoundedCornerShape(theme.cardCornerDp.dp)),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(title, style = MaterialTheme.typography.displaySmall, color = priorityAccent)
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = frame.priority.prayer?.label ?: "",
-                style = MaterialTheme.typography.displayLarge.copy(fontSize = 84.sp),
-                color = priorityText,
-                fontWeight = FontWeight.Bold,
-            )
-            Spacer(Modifier.height(12.dp))
-            CountdownText(
-                clockStateFlow = clockStateFlow,
-                fallbackSeconds = frame.countdownSeconds,
-                style = MaterialTheme.typography.displayLarge.copy(fontSize = 92.sp),
-                color = priorityHighlight,
-            )
-            Text(subtitle, style = MaterialTheme.typography.headlineSmall, color = priorityMuted)
         }
     }
 }

@@ -61,9 +61,11 @@ Tema gelap tetap memakai aksen dan warna sorotan.
 - Header, chip, dan banner tetap tampil pada slide Petugas, Jumat, Tarawih, Pengumuman, dan Media rotasi.
 - Bar jadwal hanya tampil pada slide `PRAYER`.
 - Media `TAKEOVER` tetap full-bleed tanpa header/bar.
-- Countdown pra-azan/pra-iqamah memakai layar solid warna tema dan kartu ornamen (lihat
-  [COUNTDOWN_WORDING.md](COUNTDOWN_WORDING.md)); layar waktu azan/iqamah, recovery, Jumat,
-  overlay QR, dan mode hemat daya tetap memakai jalur lama.
+- Semua state priority (menjelang azan, waktu azan, menjelang iqamah, waktu iqamah, recovery,
+  khutbah Jumat, dan shalat Jumat) memakai layar fokus full-screen solid warna tema dan kartu
+  ornamen (lihat [COUNTDOWN_WORDING.md](COUNTDOWN_WORDING.md)). Header, chip mode, banner, dan
+  bar jadwal tidak dirender selama fokus; overlay QR tetap tersedia.
+- Media `TAKEOVER` dan mode hemat daya tetap memakai jalur lama, tetapi kalah dari priority.
 
 ![Jam header Sinematik dengan detik kecil](assets/theme-sinematik-clock.png)
 

@@ -278,12 +278,22 @@ fun CountdownCopyDto.toDomain(): CountdownCopy = CountdownCopy(
 
 fun CountdownWordingConfig.toDto(): CountdownWordingDto = CountdownWordingDto(
     preAzan = preAzan.toDto(),
+    azan = azan.toDto(),
     preIqamah = preIqamah.toDto(),
+    iqamah = iqamah.toDto(),
+    recovery = recovery.toDto(),
+    fridayKhutbah = fridayKhutbah.toDto(),
+    fridayShalat = fridayShalat.toDto(),
 )
 
 fun CountdownWordingDto.toDomain(): CountdownWordingConfig = CountdownWordingConfig(
     preAzan = preAzan.toDomain(),
+    azan = azan.toDomain(),
     preIqamah = preIqamah.toDomain(),
+    iqamah = iqamah.toDomain(),
+    recovery = recovery.toDomain(),
+    fridayKhutbah = fridayKhutbah.toDomain(),
+    fridayShalat = fridayShalat.toDomain(),
 )
 
 fun BackupInfo.toDto(): BackupInfoDto = BackupInfoDto(

@@ -1,4 +1,4 @@
-# Countdown Azan & Iqamah
+# Mode Fokus Priority (Azan, Iqamah, Khutbah, Shalat Jumat)
 
 **Status:** Selesai<br>
 **Sejak:** 2026-12-11<br>
@@ -7,35 +7,45 @@
 
 ## 1. Ringkasan
 
-Saat TV memasuki state priority `PRE_AZAN` atau `PRE_IQAMAH`, layar menampilkan kartu
-countdown penuh bergaya ornamen:
+Semua state priority TV memakai satu desain **mode fokus full-screen**:
 
+- latar solid dari tema aktif, bukan background gambar global;
+- kartu ornamen dengan border tebal;
 - countdown besar `-MM:SS` (tanda minus dekoratif);
 - pembatas ornamen;
 - judul, isi/pesan, dan sumber kutipan opsional;
-- dua ikon mode senyap untuk countdown iqamah (dapat dimatikan).
+- dua ikon mode senyap bila diaktifkan.
 
-Wording untuk kedua countdown dapat diubah dari dashboard tanpa rebuild APK. Warna mengikuti
-tema TV yang aktif dan layar memakai latar **solid** dari tema, bukan background gambar global.
+Header, chip mode, banner, bar jadwal, ticker, dan running text **tidak dirender** selama mode
+fokus. Overlay QR/status dari remote tetap dapat dibuka.
+
+Wording setiap state dapat diubah dari dashboard tanpa rebuild APK.
 
 ![Countdown azan](assets/countdown-azan.png)
 
 ![Countdown iqamah](assets/countdown-iqamah.png)
 
+![Mode fokus khutbah Jumat](assets/mode-fokus-khutbah.png)
+
+![Mode fokus shalat Jumat](assets/mode-fokus-shalat-jumat.png)
+
 ## 2. State yang Memakai Layar Ini
 
-| State | Copy | Target `{jam}` |
-|---|---|---|
-| `PRE_AZAN` | `preAzan` | Waktu azan (`priority.windowEnd`) |
-| `PRE_IQAMAH` | `preIqamah` | Waktu iqamah (`priority.windowEnd`) |
+| State | Copy | Target `{jam}` | Angka countdown |
+|---|---|---|---|
+| `PRE_AZAN` | `preAzan` | `windowEnd` (waktu azan) | Menuju azan |
+| `AZAN_TIME` | `azan` | `windowStart` (azan) | Sisa jendela azan |
+| `PRE_IQAMAH` | `preIqamah` | `windowEnd` (waktu iqamah) | Menuju iqamah |
+| `IQAMAH_TIME` | `iqamah` | `windowStart` (iqamah) | Sisa jendela iqamah |
+| `RECOVERY` | `recovery` | `windowStart` | Sisa jendela shalat/recovery |
+| `FRIDAY_KHUTBAH` | `fridayKhutbah` | `windowStart` (mulai khutbah) | Sisa khutbah |
+| `FRIDAY_SHALAT` | `fridayShalat` | `windowStart` (mulai shalat) | Sisa shalat Jumat |
 
-Layar lain tidak berubah:
-
-- `AZAN_TIME`, `IQAMAH_TIME`, `RECOVERY`, `FRIDAY_KHUTBAH`, dan `FRIDAY_SHALAT` tetap memakai
-  `PriorityView` lama (header tetap terlihat).
-- Pada hari Jumat, `PRE_AZAN` memakai copy azan dengan `{shalat}` = `Jumat`; tidak ada `PRE_IQAMAH`.
-- Media takeover, low power, running text, dan overlay QR mengikuti aturan lama; priority menang
-  atas media/low power dan overlay QR tetap bisa dibuka dari remote.
+- Pada hari Jumat, `{shalat}` menjadi `Jumat` untuk `PRE_AZAN`, `AZAN_TIME`, dan `RECOVERY`;
+  `PRE_IQAMAH`/`IQAMAH_TIME` tidak aktif.
+- `RECOVERY` Jumat memakai copy `recovery`, sehingga judul default `Shalat Jumat Berjamaah`.
+- `FRIDAY_KHUTBAH` dan `FRIDAY_SHALAT` memakai copy khusus Jumat.
+- Media takeover dan low power kalah dari priority; overlay QR tetap di atas layar fokus.
 
 ## 3. Desain & Warna
 
@@ -50,7 +60,6 @@ Layar lain tidak berubah:
 | Divider ornamen | `highlight` |
 | Ikon mode senyap | `primaryText` |
 
-- Header, chip mode, banner, bar jadwal, dan running text **tidak dirender** pada layar ini.
 - Kartu memakai path ornamen ternormalisasi (`countdownFramePath`) dengan border tebal dan
   konten di area tengah (±74% lebar kartu).
 - Ukuran menyesuaikan tinggi layar: compact di 1080p, ukuran besar di 4K.
@@ -59,19 +68,22 @@ Layar lain tidak berubah:
 
 ## 4. Default Wording
 
-| Field | Countdown azan | Countdown iqamah |
-|---|---|---|
-| Judul | `Menjelang {shalat} - {jam}` | `Menjelang Iqamah` |
-| Isi | `"Salat berjamaah itu lebih utama daripada salat sendiri sebanyak 27 derajat."` | `Para jamaah mohon untuk bersiap, dan alat komunikasi mohon dalam mode senyap, terima kasih` |
-| Sumber | `HR. Bukhari` | kosong |
-| Ikon senyap | nonaktif | aktif |
+| Field | Judul default | Isi default | Sumber | Ikon senyap |
+|---|---|---|---|---|
+| `preAzan` | `Menjelang {shalat} - {jam}` | `"Salat berjamaah itu lebih utama daripada salat sendiri sebanyak 27 derajat."` | `HR. Bukhari` | nonaktif |
+| `azan` | `Azan {shalat}` | `Seruan azan dikumandangkan` | kosong | nonaktif |
+| `preIqamah` | `Menjelang Iqamah` | `Para jamaah mohon untuk bersiap, dan alat komunikasi mohon dalam mode senyap, terima kasih` | kosong | aktif |
+| `iqamah` | `Waktu Iqamah {shalat}` | `Iqamah dikumandangkan` | kosong | aktif |
+| `recovery` | `Shalat {shalat} Berjamaah` | `Mohon tenang, shalat {shalat} sedang berlangsung` | kosong | aktif |
+| `fridayKhutbah` | `Khutbah Jumat` | `Mohon tenang, khutbah sedang berlangsung` | kosong | aktif |
+| `fridayShalat` | `Shalat Jumat` | `Marilah menunaikan shalat Jumat` | kosong | aktif |
 
 ### Placeholder
 
 | Placeholder | Nilai |
 |---|---|
 | `{shalat}` | Nama shalat; hari Jumat menjadi `Jumat` |
-| `{jam}` | Waktu target dalam `HH:mm`; azan untuk pre-azan, iqamah untuk pre-iqamah |
+| `{jam}` | Waktu target dalam `HH:mm`; pre state memakai waktu event, state lain memakai awal fase |
 | `{masjid}` | Nama masjid |
 | `{hijriah}` | Tanggal Hijriah, atau kosong bila belum tersedia |
 
@@ -88,15 +100,20 @@ Layar lain tidak berubah:
 
 ## 5. Dashboard
 
-Tab **Countdown** di `/display` berisi dua editor:
+Tab **Countdown** di `/display` berisi pemilih **Layar fokus** dengan tujuh state:
 
-- **Countdown azan**
-- **Countdown iqamah**
+- Menjelang Azan
+- Waktu Azan
+- Menjelang Iqamah
+- Waktu Iqamah
+- Shalat Berjamaah
+- Khutbah Jumat
+- Shalat Jumat
 
-Field per editor: Judul (≤ 80 karakter), Isi/pesan (≤ 400), Sumber (≤ 120), dan checkbox
-“Tampilkan ikon mode senyap”. Tombol **Kembalikan default** mengembalikan copy ke nilai bawaan.
-Pratinjau di sisi kanan memakai warna tema aktif dan dapat berganti antara azan/iqamah. Bentuk
-ornamen final hanya terlihat di TV.
+Satu form dan satu pratinjau ditampilkan untuk state terpilih. Field per state: Judul (≤ 80
+karakter), Isi/pesan (≤ 400), Sumber (≤ 120), dan checkbox “Tampilkan ikon mode senyap”.
+Tombol **Kembalikan default** mengembalikan copy state terpilih. Pratinjau memakai warna tema
+aktif; bentuk ornamen final hanya terlihat di TV.
 
 Perubahan disimpan dengan tombol **Simpan wording** dan langsung tampil di TV tanpa restart.
 
@@ -110,20 +127,17 @@ Semua endpoint memerlukan sesi admin, IP allowlist, dan CSRF untuk mutasi.
 GET /api/v1/display/countdown-wording
 ```
 
+Respons memuat tujuh objek:
+
 ```json
 {
-  "preAzan": {
-    "title": "Menjelang {shalat} - {jam}",
-    "body": "\"Salat berjamaah itu lebih utama daripada salat sendiri sebanyak 27 derajat.\"",
-    "source": "HR. Bukhari",
-    "silentIcons": false
-  },
-  "preIqamah": {
-    "title": "Menjelang Iqamah",
-    "body": "Para jamaah mohon untuk bersiap, dan alat komunikasi mohon dalam mode senyap, terima kasih",
-    "source": "",
-    "silentIcons": true
-  }
+  "preAzan": {"title": "Menjelang {shalat} - {jam}", "body": "...", "source": "HR. Bukhari", "silentIcons": false},
+  "azan": {"title": "Azan {shalat}", "body": "Seruan azan dikumandangkan", "source": "", "silentIcons": false},
+  "preIqamah": {"title": "Menjelang Iqamah", "body": "...", "source": "", "silentIcons": true},
+  "iqamah": {"title": "Waktu Iqamah {shalat}", "body": "Iqamah dikumandangkan", "source": "", "silentIcons": true},
+  "recovery": {"title": "Shalat {shalat} Berjamaah", "body": "Mohon tenang, shalat {shalat} sedang berlangsung", "source": "", "silentIcons": true},
+  "fridayKhutbah": {"title": "Khutbah Jumat", "body": "Mohon tenang, khutbah sedang berlangsung", "source": "", "silentIcons": true},
+  "fridayShalat": {"title": "Shalat Jumat", "body": "Marilah menunaikan shalat Jumat", "source": "", "silentIcons": true}
 }
 ```
 
@@ -133,10 +147,12 @@ GET /api/v1/display/countdown-wording
 PUT /api/v1/display/countdown-wording
 Content-Type: application/json
 
-{"preAzan":{...},"preIqamah":{...}}
+{"preAzan":{...},"azan":{...},"preIqamah":{...},"iqamah":{...},
+ "recovery":{...},"fridayKhutbah":{...},"fridayShalat":{...}}
 ```
 
-`PUT` mengganti kedua objek sekaligus. Respons berisi konfigurasi yang sudah dinormalisasi.
+`PUT` mengganti seluruh konfigurasi. Dashboard selalu mengirim tujuh objek. Respons berisi
+konfigurasi yang sudah dinormalisasi.
 
 ### Validasi
 
@@ -145,33 +161,41 @@ Content-Type: application/json
 - Judul dan sumber harus satu baris.
 - Body boleh multi-baris; karakter kontrol selain newline ditolak.
 - Field kosong diizinkan sesuai §4.
+- Validasi berlaku untuk ketujuh copy.
 
 ## 7. Penyimpanan & Backup
 
 - Disimpan di `app_settings` dengan key `display.countdown_wording` sebagai JSON.
 - Tidak ada tabel/kolom Room baru.
 - Backup/restore `.smmsbackup` otomatis membawa key ini.
+- JSON 1.3.1 yang hanya berisi `preAzan`/`preIqamah` tetap dibaca; lima copy baru memakai
+  default.
 - JSON rusak/tidak dikenal saat dibaca → fallback ke default; aplikasi tidak crash.
-- Audit mencatat `DISPLAY_COUNTDOWN_WORDING_UPDATE`.
+- Audit mencatat `DISPLAY_COUNTDOWN_WORDING_UPDATE` dengan judul/flag seluruh state.
 
 ## 8. Edge Case
 
 | Kasus | Perilaku |
 |---|---|
-| `windowEnd` null | `{jam}` = `--:--`, countdown 0 |
-| Countdown mencapai 0 | State berganti ke `AZAN_TIME`/`IQAMAH_TIME`; layar lama muncul |
+| `windowStart`/`windowEnd` null | `{jam}` = `--:--`; countdown 0 |
+| Countdown mencapai 0 | State priority berganti sesuai timeline |
+| Setting lama tanpa field baru | Copy baru memakai default |
 | Teks terlalu panjang | Ditolak API; UI membatasi input |
 | Ganti tema saat layar aktif | Warna langsung berubah |
-| Konfigurasi lama tanpa key | Default dipakai |
-| Restore backup versi lama | Default dipakai untuk key yang tidak ada |
+| Restore backup versi lama | Default dipakai untuk key/field yang tidak ada |
 | Dua tab menyimpan bersamaan | Last write wins seperti setting lain |
 | Teks Arab | Font Amiri otomatis untuk segmen Arab |
+| Overlay QR saat fokus | Tetap bisa dibuka dari remote |
+| Media/low power saat priority | Priority full-screen menang |
 
 ## 9. Pengujian
 
-- `CountdownWordingConfigTest` — default, JSON rusak, round-trip, field parsial, normalisasi.
+- `CountdownWordingConfigTest` — default tujuh copy, JSON lama, round-trip, field parsial,
+  normalisasi.
+- `FocusScreenPolicyTest` — pemetaan state → copy/judul/target/label Jumat.
 - `CountdownWordingResolverTest` — placeholder, fallback judul, isi kosong, ikon, token tidak dikenal.
 - `DisplayFrameBuilderTest` — wording diteruskan ke frame.
-- `DisplayCountdownWordingRoutesTest` — default, simpan/baca, audit, validasi judul, auth/CSRF.
-- Verifikasi visual: tema gelap/terang, wording kustom, body kosong, teks panjang, azan/iqamah,
-  transisi ke layar waktu azan/iqamah, dan regresi layar priority lain.
+- `DisplayCountdownWordingRoutesTest` — default, simpan/baca tujuh copy, audit, validasi field
+  baru, auth/CSRF.
+- Verifikasi visual: tujuh state, tema gelap/terang, wording kustom, body kosong, teks panjang,
+  overlay QR, 1080p/4K.

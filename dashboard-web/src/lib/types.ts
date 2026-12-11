@@ -248,7 +248,12 @@ export interface CountdownCopy {
 
 export interface CountdownWording {
   preAzan: CountdownCopy;
+  azan: CountdownCopy;
   preIqamah: CountdownCopy;
+  iqamah: CountdownCopy;
+  recovery: CountdownCopy;
+  fridayKhutbah: CountdownCopy;
+  fridayShalat: CountdownCopy;
 }
 
 export interface LowPowerConfig {
