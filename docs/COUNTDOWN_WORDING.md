@@ -1,6 +1,6 @@
 # Mode Fokus Priority (Azan, Iqamah, Khutbah, Shalat Jumat)
 
-**Status:** Pre-release 1.4.0-pre<br>
+**Status:** Rilis 1.4.0<br>
 **Sejak:** 2026-12-11<br>
 **Halaman dashboard:** `/display` → tab **Countdown**<br>
 **Endpoint:** `/api/v1/display/countdown-wording`

@@ -1,11 +1,11 @@
-# Pre-Production SMMS V1.3.1 — Google TV
+# Pre-Production SMMS V1.4.0 — Google TV
 
 **Tanggal:** 2026-12-11
 
 **Target:** satu masjid, satu perangkat Google TV, local-first
 
-**Status:** siap untuk uji perangkat. Automated gate hijau (237 unit + 38 instrumented test), lint 0 error,
-release APK 1.3.1 sudah ditandatangani, dan smoke test dasar di emulator TV lulus.
+**Status:** siap untuk uji perangkat. Automated gate hijau (258 unit + 43 instrumented test), lint 0 error,
+release APK 1.4.0 sudah ditandatangani, dan verifikasi preview fokus di emulator TV lulus.
 UAT dan soak test perangkat masih harus dilakukan.
 
 Dokumen ini adalah panduan singkat untuk memasang, menguji, dan memutuskan kesiapan
@@ -21,13 +21,13 @@ rencana fitur di [SMMS_DEVELOPMENT_PLAN.md](SMMS_DEVELOPMENT_PLAN.md), dan test 
 |---|---|---|
 | Fitur inti FR-001 s.d. FR-016 | Selesai | Matriks §2 |
 | Fitur tambahan Phase 6 + tema + SMMS 1.1/1.2/1.3/1.3.1 | Selesai | Matriks §2, [PRAYER_EXTRAS.md](PRAYER_EXTRAS.md), [LOW_POWER.md](LOW_POWER.md), [RAMADHAN.md](RAMADHAN.md), [PHASE_6_REPORT.md](PHASE_6_REPORT.md), [DISPLAY_THEMES.md](DISPLAY_THEMES.md), [COUNTDOWN_WORDING.md](COUNTDOWN_WORDING.md) |
-| Unit test JVM | **237 test, 0 gagal** | `:app:testDebugUnitTest` |
-| Instrumented test | **38 test, 0 gagal** di emulator TV API 36 (termasuk migrasi 6→7) | `:app:connectedDebugAndroidTest` |
+| Unit test JVM | **258 test, 0 gagal** | `:app:testDebugUnitTest` |
+| Instrumented test | **43 test, 0 gagal** di emulator TV API 36 | `:app:connectedDebugAndroidTest` |
 | Lint | **0 error** | `:app:lintDebug` |
 | Build debug | Berhasil | `app-debug.apk` |
 | Build release + R8 | Berhasil | `app-release.apk` (signed) |
 | Dashboard typecheck + build | Berhasil | `pnpm build` (tsc + Vite) |
-| Smoke test release di emulator TV 4K | Install + health + dashboard 1.3.1 OK; verifikasi visual tema/countdown/jam lulus | §4, screenshot |
+| Smoke test release di emulator TV 4K | Install + health + dashboard 1.4.0 OK; preview fokus/background/audio lulus | §4, screenshot |
 | Uji perangkat Google TV | **Belum** | Checklist §6 |
 | Soak 168 jam | **Belum** | §7 |
 | UAT takmir | **Belum** | §9 |
@@ -99,11 +99,11 @@ karena tampilan, audio, remote, dan jaringan hanya bisa divalidasi di perangkat.
 | Item | Nilai |
 |---|---|
 | APK build | `app/build/outputs/apk/release/app-release.apk` |
-| APK distribusi | `dist/smms-1.3.1-google-tv.apk` (salinan + `dist/release-info.txt`) |
+| APK distribusi | `dist/smms-1.4.0-google-tv.apk` (salinan + `dist/release-info.txt`) |
 | applicationId | `com.alhikmah.smms` |
-| versionName / versionCode | `1.3.1` / `13` |
-| Ukuran | 17.029.171 bytes (±16 MB) |
-| SHA-256 APK | `f628b62d808da59a72e77298f140051538b1c8c88e8b55695fea7b167d02b8e5` |
+| versionName / versionCode | `1.4.0` / `15` |
+| Ukuran | 17.064.323 bytes (±16 MB) |
+| SHA-256 APK | `a9f4939f8da60e5dc6e2f87dfad48ec7968c1d7d179e1995182766a881271fc9` |
 | Signature | APK Signature Scheme v2, RSA 4096 |
 | Alias | `smms` |
 | Keystore | `keystore/smms-release.jks` (git-ignored) |
@@ -564,7 +564,7 @@ pnpm --dir dashboard-web run build
 
 ---
 
-## 13. Kandidat berikutnya — fokus Jumat, petugas, background, pratinjau audio
+## 13. Rilis stabil 1.4.0 — fokus Jumat, background, preview audio
 
 - Tab **Daftar & Unggah Audio** memiliki checkbox `Putar di TV` per file dan tombol Putar/Hentikan.
 - Browser memakai stream audio yang ada; TV memakai endpoint preview khusus.
@@ -574,6 +574,8 @@ pnpm --dir dashboard-web run build
 - Background fokus dapat diunggah dengan opacity gambar 0–100 dan opacity panel tengah 0–100;
   default panel 100 (solid).
 - Tombol **Tes di TV** menampilkan sampel fokus 10 detik memakai copy/opacity form saat itu.
-- Gate kandidat: **258 unit test**, 43 instrumented test, lint 0 error, build debug/release,
+- Gate rilis: **258 unit test**, 43 instrumented test, lint 0 error, build debug/release,
   dashboard typecheck/build.
-- Belum ada APK/tag rilis baru; 1.4.0-pre tetap menjadi pre-release terakhir.
+- APK stable 1.4.0 / versionCode 15; tag `v1.4.0`; GitHub release stable (latest).
+  Ukuran 17.064.323 bytes; SHA-256
+  `a9f4939f8da60e5dc6e2f87dfad48ec7968c1d7d179e1995182766a881271fc9`.

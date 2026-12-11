@@ -1,6 +1,6 @@
 # Pratinjau Audio di TV atau Perangkat
 
-**Status:** Selesai (kandidat rilis berikutnya)<br>
+**Status:** Rilis 1.4.0<br>
 **Sejak:** 2026-12-11<br>
 **Halaman dashboard:** `/audio` → tab **Daftar & Unggah Audio**
 
