@@ -454,3 +454,24 @@ export interface RamadhanOfficer {
 export interface RamadhanOfficerList {
   items: RamadhanOfficer[];
 }
+
+export interface PowerStatus {
+  enabled: boolean;
+  configured: boolean;
+  online: boolean;
+  relayOn?: boolean | null;
+  deviceUrl?: string | null;
+  deviceName?: string | null;
+  firmware?: string | null;
+  ip?: string | null;
+  rssiDbm?: number | null;
+  uptimeSeconds?: number | null;
+  lastSeenAt?: number | null;
+  lastError?: string | null;
+}
+
+export interface PowerConfig {
+  enabled: boolean;
+  deviceUrl: string;
+  hasToken: boolean;
+}

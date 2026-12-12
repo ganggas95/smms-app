@@ -21,6 +21,7 @@ import { AudioPage } from "./pages/AudioPage";
 import { MediaPage } from "./pages/MediaPage";
 import { SyncPage } from "./pages/SyncPage";
 import { SystemPage } from "./pages/SystemPage";
+import { PowerPage } from "./pages/PowerPage";
 import { BackupPage } from "./pages/BackupPage";
 import { AccountPage } from "./pages/AccountPage";
 
@@ -178,6 +179,8 @@ function renderPage(path: string, admin: Admin, logout: () => void) {
       return <MediaPage />;
     case "/sync":
       return <SyncPage />;
+    case "/power":
+      return <PowerPage />;
     case "/system":
       return <SystemPage />;
     case "/backup":
