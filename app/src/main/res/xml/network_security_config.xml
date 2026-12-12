@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Fitur switch daya sound system memanggil ESP32 lewat HTTP biasa di LAN masjid
+    (mis. http://192.168.1.50/status). Alamat perangkat dibatasi ke IPv4 privat /
+    hostname .local oleh PowerDeviceUrl, dan server masuk tetap dibatasi IpAllowlist.
+    Tidak ada trafik internet baru yang memakai cleartext.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

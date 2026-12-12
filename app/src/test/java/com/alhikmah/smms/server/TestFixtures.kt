@@ -44,6 +44,10 @@ import com.alhikmah.smms.domain.model.RamadhanConfig
 import com.alhikmah.smms.domain.model.RamadhanOfficerAssignment
 import com.alhikmah.smms.domain.model.RamadhanRole
 import com.alhikmah.smms.domain.model.SlideType
+import com.alhikmah.smms.domain.power.PowerConfig
+import com.alhikmah.smms.domain.power.PowerDeviceClient
+import com.alhikmah.smms.domain.power.PowerDeviceStatus
+import com.alhikmah.smms.domain.power.PowerSwitchService
 import com.alhikmah.smms.domain.repository.AdminRepository
 import com.alhikmah.smms.domain.repository.AnnouncementRepository
 import com.alhikmah.smms.domain.repository.AssignmentRepository
@@ -1084,6 +1088,38 @@ class FakeRamadhanRepository : RamadhanRepository {
     }
 }
 
+class FakePowerDeviceClient(
+    var statusResult: Outcome<PowerDeviceStatus> = Outcome.Success(
+        PowerDeviceStatus(
+            relayOn = false,
+            deviceName = "Sound System Uji",
+            firmware = "1.0.0-test",
+            ip = "192.168.1.50",
+            rssiDbm = -55,
+            uptimeSeconds = 120,
+        ),
+    ),
+) : PowerDeviceClient {
+    val calls = mutableListOf<String>()
+
+    override suspend fun status(config: PowerConfig): Outcome<PowerDeviceStatus> {
+        calls += "status"
+        return statusResult
+    }
+
+    override suspend fun setRelay(config: PowerConfig, on: Boolean): Outcome<PowerDeviceStatus> {
+        calls += if (on) "on" else "off"
+        return when (val current = statusResult) {
+            is Outcome.Failure -> current
+            is Outcome.Success -> {
+                val next = current.value.copy(relayOn = on)
+                statusResult = Outcome.Success(next)
+                Outcome.Success(next)
+            }
+        }
+    }
+}
+
 class TestFixture(
     val clock: TestClock = TestClock(Instant.parse("2026-12-05T00:00:00Z")),
     val audioPreview: AudioPreviewPlayer = NoopAudioPreviewPlayer,
@@ -1093,6 +1129,8 @@ class TestFixture(
     val store = FakeStore()
     val hasher = PasswordHasher(cost = 4)
     val settings = FakeSettingsRepository(store)
+    val powerClient = FakePowerDeviceClient()
+    val power = PowerSwitchService(settings, powerClient, clock)
     val background = FakeDisplayBackgroundRepository()
     val backup = FakeBackupService()
     val inspirations = FakeInspirationRepository()
@@ -1151,6 +1189,7 @@ class TestFixture(
         backup = backup,
         settings = settings,
         sync = sync,
+        power = power,
         admins = adminRepository,
         audit = auditRepository,
         clock = clock,

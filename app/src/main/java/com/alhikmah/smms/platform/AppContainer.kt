@@ -30,6 +30,9 @@ import com.alhikmah.smms.data.repository.RoomPrayerRepository
 import com.alhikmah.smms.data.repository.RoomRamadhanRepository
 import com.alhikmah.smms.data.repository.RoomSessionRepository
 import com.alhikmah.smms.data.repository.RoomSettingsRepository
+import com.alhikmah.smms.data.remote.Esp32PowerClient
+import com.alhikmah.smms.domain.power.PowerDeviceClient
+import com.alhikmah.smms.domain.power.PowerSwitchService
 import com.alhikmah.smms.security.PasswordHasher
 import com.alhikmah.smms.server.SmmsApi
 import com.alhikmah.smms.server.WebServer
@@ -216,6 +219,16 @@ class AppContainer(context: Context) {
 
     val mediaController: TvMediaController by lazy { TvMediaController(appContext) }
 
+    val powerDeviceClient: PowerDeviceClient by lazy { Esp32PowerClient(httpClient) }
+
+    val powerSwitchService: PowerSwitchService by lazy {
+        PowerSwitchService(
+            settings = settingsRepository,
+            client = powerDeviceClient,
+            clock = clock,
+        )
+    }
+
     val focusPreviewController: FocusPreviewControllerImpl by lazy {
         FocusPreviewControllerImpl(clock = clock, scope = appScope)
     }
@@ -251,6 +264,7 @@ class AppContainer(context: Context) {
             backup = backupService,
             settings = settingsRepository,
             sync = syncService,
+            power = powerSwitchService,
             admins = adminRepository,
             audit = auditRepository,
             clock = clock,

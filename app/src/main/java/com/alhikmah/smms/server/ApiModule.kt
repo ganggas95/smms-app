@@ -8,6 +8,7 @@ import com.alhikmah.smms.server.routes.authenticatedSessionRoutes
 import com.alhikmah.smms.server.routes.backupRoutes
 import com.alhikmah.smms.server.routes.contentRoutes
 import com.alhikmah.smms.server.routes.configurationRoutes
+import com.alhikmah.smms.server.routes.powerRoutes
 import com.alhikmah.smms.server.routes.publicAuthRoutes
 import com.alhikmah.smms.server.routes.ramadhanRoutes
 import com.alhikmah.smms.server.routes.syncRoutes
@@ -132,6 +133,7 @@ fun Application.smmsApiModule(api: SmmsApi) {
             configurationRoutes(api)
             ramadhanRoutes(api)
             systemRoutes(api)
+            powerRoutes(api)
             backupRoutes(api)
             contentRoutes(api)
             syncRoutes(api)

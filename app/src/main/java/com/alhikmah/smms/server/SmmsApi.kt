@@ -5,6 +5,7 @@ import com.alhikmah.smms.domain.display.NoopFocusPreviewController
 import com.alhikmah.smms.domain.display.FocusPreviewController
 import com.alhikmah.smms.domain.media.AudioPreviewPlayer
 import com.alhikmah.smms.domain.media.NoopAudioPreviewPlayer
+import com.alhikmah.smms.domain.power.PowerSwitchService
 import com.alhikmah.smms.domain.repository.AdminRepository
 import com.alhikmah.smms.domain.repository.AnnouncementRepository
 import com.alhikmah.smms.domain.repository.AssignmentRepository
@@ -64,6 +65,7 @@ class SmmsApi(
     val backup: BackupService,
     val settings: SettingsRepository,
     val sync: SyncService,
+    val power: PowerSwitchService,
     val admins: AdminRepository,
     val audit: AuditRepository,
     val clock: AppClock,

@@ -188,6 +188,9 @@ class DatabaseSeeder(
                 AppSettingKeys.SYNC_EQURAN_AUTO_APPROVE_NEW to "false",
                 AppSettingKeys.SYNC_EQURAN_TERMS_VERSION to "2025-06-15",
                 AppSettingKeys.HIJRI_OFFSET_DAYS to "0",
+                AppSettingKeys.POWER_ENABLED to "false",
+                AppSettingKeys.POWER_DEVICE_URL to "",
+                AppSettingKeys.POWER_DEVICE_TOKEN to "",
             )
             settings.forEach { (key, value) ->
                 if (database.appSettingDao().get(key) == null) {
