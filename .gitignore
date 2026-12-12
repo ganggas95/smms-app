@@ -48,3 +48,6 @@ firmware/**/include/config.h
 firmware/**/.pio/
 firmware/**/__pycache__/
 firmware/**/*.pyc
+
+# Local toolchain (PlatformIO Core, pip cache) — not part of the repo
+/.tools/
