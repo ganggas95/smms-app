@@ -26,6 +26,11 @@ dan background TV. Release APK sudah ditandatangani dan siap diuji di Google TV.
 [docs/TV_PERFORMANCE.md](docs/TV_PERFORMANCE.md), [docs/PHASE_6_REPORT.md](docs/PHASE_6_REPORT.md), dan
 [docs/SMMS_DEVELOPMENT_PLAN.md](docs/SMMS_DEVELOPMENT_PLAN.md).
 
+Branch fitur `feat/esp32-sound-switch` menambahkan **kontrol manual daya sound system via ESP32**:
+firmware di [`firmware/esp32-sound-switch`](firmware/esp32-sound-switch/README.md), halaman
+**Daya & Sound System** di dashboard, dan panduan di
+[docs/ESP32_SOUND_SWITCH.md](docs/ESP32_SOUND_SWITCH.md).
+
 TV menampilkan jadwal harian, countdown, Hijriah, petugas, dua jadwal Jumat berikutnya, pengumuman,
 running text 3 konten acak/hari (termasuk konten khusus Jumat dan Ramadhan), rotasi slide, petugas
 Tarawih malam ini + malam berikutnya selama Ramadhan, waktu Imsak dengan hitung mundur dan audio
@@ -133,8 +138,8 @@ otomasi; detail kontrak, timezone, cache, error, dan atribusi ada di
 Setelah APK terpasang, buka `http://IP_TV:8080/` dari HP/laptop di LAN yang sama. Pada instalasi
 pertama, PIN tampil di layar TV dan dipakai di halaman `/setup`. Setelah itu login dengan akun
 takmir. Halaman tersedia: Ringkasan, Masjid, Jadwal Shalat, Iqamah, Petugas, Penugasan, Jumat,
-Ramadhan, Pengumuman, Tampilan TV, Inspirasi, Audio, Media, Sinkronisasi, Sistem & Audit, Backup,
-dan Akun.
+Ramadhan, Pengumuman, Tampilan TV, Inspirasi, Audio, Media, Sinkronisasi, Daya & Sound System,
+Sistem & Audit, Backup, dan Akun.
 
 Latar belakang TV dapat diatur di halaman **Tampilan TV** (tema, warna solid, atau gambar)
 dengan peredup agar teks tetap terbaca. Detail ada di
@@ -142,6 +147,18 @@ dengan peredup agar teks tetap terbaca. Detail ada di
 
 Backup/restore tersedia di halaman **Backup**: ZIP `.smmsbackup`, enkripsi passphrase opsional,
 retensi 10 file, safety backup sebelum restore. Impor/ekspor CSV tersedia di halaman **Jadwal Shalat**.
+
+## Kontrol daya sound system (ESP32)
+
+Firmware [`firmware/esp32-sound-switch`](firmware/esp32-sound-switch/README.md) mengendalikan relay
+daya amplifier/sound system dan menyediakan API HTTP untuk SMMS. Setelah firmware di-flash dan
+berada di LAN yang sama dengan TV, buka halaman **Daya & Sound System**, isi alamat ESP32, aktifkan
+kontrol, lalu gunakan tombol **Nyalakan** / **Matikan**. Sakelar fisik dan LCD di perangkat tetap
+bekerja.
+
+Fitur ini **manual** (belum ada jadwal otomatis atau *lease* fail-safe), status relay adalah status
+perintah bukan sensor beban, dan perangkat memakai HTTP biasa di LAN. Wiring, keselamatan, uji
+bench, dan troubleshooting ada di [docs/ESP32_SOUND_SWITCH.md](docs/ESP32_SOUND_SWITCH.md).
 
 ## Struktur repo
 
@@ -159,6 +176,7 @@ app/                         Aplikasi Android TV (satu modul, package berlapis)
 ├── src/main/assets/dashboard/  Hasil build Vite (generated, git-ignored)
 ├── schemas/                 Room schema export (committed)
 dashboard-web/               React + TypeScript + Vite
+firmware/esp32-sound-switch/ Firmware ESP32 switch daya sound system
 docs/                        Spesifikasi, rencana, test plan, laporan
 keystore/debug.keystore      Kunci debug bersama (bukan kunci release)
 ```
@@ -187,6 +205,10 @@ keystore/debug.keystore      Kunci debug bersama (bukan kunci release)
 pnpm --dir dashboard-web run typecheck
 pnpm --dir dashboard-web run build
 ```
+
+Firmware ESP32 tidak dibangun oleh Gradle. Jalankan `pio run` di
+`firmware/esp32-sound-switch/` pada mesin dengan PlatformIO, lalu uji bench dengan
+`python3 firmware/esp32-sound-switch/tools/mock_device.py --port 8000`.
 
 Test plan lengkap dan traceability ke ID QA ada di [docs/TEST_PLAN.md](docs/TEST_PLAN.md).
 Saat ini: **unit test JVM** (termasuk auth/CSRF/CRUD/sync/display/tema/background/backup/CSV,
@@ -218,3 +240,4 @@ debug/release berhasil. Dashboard: `pnpm --dir dashboard-web run typecheck` dan
 - [Laporan Phase 6 — Running text, audio, video](docs/PHASE_6_REPORT.md)
 - [Auto-start setelah reboot di Android TV](docs/AUTO_START.md)
 - [Panduan pre-production Google TV](docs/PRE_PRODUCTION.md)
+- [Switch daya sound system via ESP32](docs/ESP32_SOUND_SWITCH.md)
