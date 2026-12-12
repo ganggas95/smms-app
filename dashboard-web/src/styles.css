@@ -315,7 +315,7 @@ h3 { font-size: 1rem; }
 .input:focus { border-color: var(--teal); box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.12); }
 .input:disabled { opacity: 0.65; }
 .textarea { resize: vertical; min-height: 88px; }
-select.input { appearance: auto; }
+select.input { appearance: auto; min-width: 0; max-width: 100%; }
 .checkbox-row { display: flex; align-items: center; gap: 9px; color: #c9dde2; font-size: 0.86rem; cursor: pointer; padding-top: 8px; }
 .checkbox-row input { width: 16px; height: 16px; accent-color: var(--teal); flex: none; }
 .terms-check { align-items: flex-start; padding: 12px; background: rgba(255, 209, 102, 0.05); border: 1px solid rgba(255, 209, 102, 0.16); border-radius: 10px; }
@@ -673,7 +673,7 @@ select.input { appearance: auto; }
   gap: 16px;
   align-items: start;
 }
-.countdown-editor-forms { display: flex; flex-direction: column; gap: 14px; }
+.countdown-editor-forms { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .countdown-copy-card {
   display: flex;
   flex-direction: column;
@@ -685,7 +685,7 @@ select.input { appearance: auto; }
 }
 .countdown-copy-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .countdown-copy-head strong { font-size: 0.92rem; }
-.countdown-preview-pane { display: flex; flex-direction: column; gap: 10px; }
+.countdown-preview-pane { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .countdown-preview {
   position: relative;
   display: grid;
@@ -756,7 +756,7 @@ select.input { appearance: auto; }
 .countdown-preview-body span { flex: 0 0 auto; font-size: clamp(0.7rem, 1.4vw, 1rem); }
 .countdown-preview-card > small { opacity: 0.7; font-size: clamp(0.42rem, 0.8vw, 0.6rem); }
 @media (max-width: 1040px) {
-  .countdown-editor { grid-template-columns: 1fr; }
+  .countdown-editor { grid-template-columns: minmax(0, 1fr); }
   .countdown-preview { max-width: 640px; width: 100%; }
 }
 
@@ -783,8 +783,8 @@ select.input { appearance: auto; }
 .image-current > div { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .image-current strong { font-size: 0.82rem; }
 .logo-editor { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 18px; align-items: start; }
-.logo-preview { display: grid; place-items: center; width: 150px; height: 150px; padding: 14px; border: 1px solid var(--line); border-radius: 16px; background: rgba(4, 16, 23, 0.35); }
-.logo-preview img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.logo-preview { display: flex; align-items: center; justify-content: center; width: 150px; height: 150px; padding: 14px; border: 1px solid var(--line); border-radius: 16px; background: rgba(4, 16, 23, 0.35); }
+.logo-preview img { min-width: 0; min-height: 0; max-width: 100%; max-height: 100%; object-fit: contain; }
 .logo-preview.empty { color: var(--muted); font-size: 0.78rem; text-align: center; border-style: dashed; }
 .upload-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .file-input { flex: 1; min-width: 190px; padding: 6px; font-size: 0.78rem; }
