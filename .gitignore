@@ -42,3 +42,9 @@ dashboard-web/.pnpm-store/
 
 # Distribution artifacts (APK copies, checksums)
 /dist/
+
+# ESP32 firmware secrets and build output
+firmware/**/include/config.h
+firmware/**/.pio/
+firmware/**/__pycache__/
+firmware/**/*.pyc
