@@ -206,13 +206,14 @@ pnpm --dir dashboard-web run typecheck
 pnpm --dir dashboard-web run build
 ```
 
-Firmware ESP32 tidak dibangun oleh Gradle. Jalankan `pio run` di
+Firmware ESP32 tidak dibangun oleh Gradle. Build sudah diverifikasi dengan `pio run`
+(PlatformIO Core 6.2.0, `espressif32` 6.13.0); jalankan `pio run` di
 `firmware/esp32-sound-switch/` pada mesin dengan PlatformIO, lalu uji bench dengan
 `python3 firmware/esp32-sound-switch/tools/mock_device.py --port 8000`.
 
 Test plan lengkap dan traceability ke ID QA ada di [docs/TEST_PLAN.md](docs/TEST_PLAN.md).
-Saat ini: **unit test JVM** (termasuk auth/CSRF/CRUD/sync/display/tema/background/backup/CSV,
-penanda audio, waktu tambahan, alur Jumat, Ramadhan, low power, logo masjid) lulus;
+Saat ini: **298 unit test JVM** (termasuk auth/CSRF/CRUD/sync/display/tema/background/backup/CSV,
+penanda audio, waktu tambahan, alur Jumat, Ramadhan, low power, logo masjid, kontrol daya ESP32) lulus;
 **38 instrumented test** lulus di emulator TV API 36 (termasuk migrasi 6→7); lint **0 error**; build
 debug/release berhasil. Dashboard: `pnpm --dir dashboard-web run typecheck` dan
 `pnpm --dir dashboard-web run build`.

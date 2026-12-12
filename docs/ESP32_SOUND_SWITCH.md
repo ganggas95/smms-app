@@ -97,6 +97,9 @@ pio device monitor -b 115200
 Arduino IDE: board **ESP32 Dev Module**, library **LiquidCrystal I2C**, upload 921600. Detail ada di
 [firmware README](../firmware/esp32-sound-switch/README.md).
 
+Build diverifikasi dengan PlatformIO Core 6.2.0, `espressif32` 6.13.0 (Arduino core 2.0.17), dan
+LiquidCrystal_I2C 1.1.4: RAM 13,9%, Flash 61,2%, status `SUCCESS`.
+
 ### 4.3 Endpoint perangkat
 
 | Method | Path | Auth | Respons |

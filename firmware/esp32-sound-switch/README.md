@@ -173,6 +173,14 @@ permintaan berasal dari TV).
 
 ## Verifikasi
 
-Firmware ini belum dikompilasi pada lingkungan penyusunan repo. Jalankan `pio run` dan uji bench
-sebelum menghubungkan sound system. Kontrak API mengikuti
-[`docs/ESP32_SOUND_SWITCH.md`](../../docs/ESP32_SOUND_SWITCH.md).
+Diverifikasi pada 2026-12-12 dengan PlatformIO Core 6.2.0, platform `espressif32` 6.13.0
+(Arduino core 2.0.17), dan LiquidCrystal_I2C 1.1.4:
+
+```text
+RAM:   [=         ]  13.9% (used 45504 bytes from 327680 bytes)
+Flash: [======    ]  61.2% (used 801741 bytes from 1310720 bytes)
+========================= [SUCCESS] Took 2.17 seconds =========================
+```
+
+Uji bench dengan lampu 40 W dan `tools/mock_device.py` tetap wajib sebelum menghubungkan sound
+system. Kontrak API mengikuti [`docs/ESP32_SOUND_SWITCH.md`](../../docs/ESP32_SOUND_SWITCH.md).
