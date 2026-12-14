@@ -115,7 +115,7 @@ class ScheduleExtrasRepositoryTest {
 
 
     @Test
-    fun audioPlaylistsPersistAndProtectReferencedAssets() = runBlocking {
+    fun audioPlaylistsPersistAndProtectReferencedAssets() = runBlocking<Unit> {
         listOf("a", "b", "c").forEach { id ->
             database.mediaAssetDao().upsert(
                 MediaAssetEntity(
