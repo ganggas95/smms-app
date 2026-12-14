@@ -83,6 +83,25 @@ data class AudioPriorityEventEntity(
     @ColumnInfo(name = "updated_at") val updatedAt: Long = 0L,
 )
 
+@Entity(
+    tableName = "audio_playlist_tracks",
+    primaryKeys = ["slot_key", "asset_id"],
+    foreignKeys = [
+        ForeignKey(
+            entity = MediaAssetEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["asset_id"],
+            onDelete = ForeignKey.RESTRICT,
+        ),
+    ],
+    indices = [Index(value = ["asset_id"])],
+)
+data class AudioPlaylistTrackEntity(
+    @ColumnInfo(name = "slot_key") val slotKey: String,
+    @ColumnInfo(name = "asset_id") val assetId: String,
+    @ColumnInfo(name = "sort_order") val sortOrder: Int = 0,
+)
+
 
 @Entity(
     tableName = "audio_markers",

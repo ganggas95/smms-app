@@ -367,6 +367,7 @@ fun Route.contentRoutes(api: SmmsApi) {
                     leadMinutes = dto.leadMinutes,
                     loop = dto.loop,
                     enabled = dto.enabled,
+                    assetIds = dto.assetIds.ifEmpty { listOfNotNull(dto.assetId) },
                 )
             }
         }
@@ -401,6 +402,7 @@ fun Route.contentRoutes(api: SmmsApi) {
                     leadMinutes = dto.leadMinutes,
                     loop = dto.loop,
                     enabled = dto.enabled,
+                    assetIds = dto.assetIds.ifEmpty { listOfNotNull(dto.assetId) },
                 )
             }
         }

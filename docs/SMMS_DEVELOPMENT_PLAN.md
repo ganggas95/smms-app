@@ -168,7 +168,7 @@ Detail konvensi:
 - `RotationEngine`: memilih slide; Prayer Dashboard selalu ada; Petugas/Jumat/Pengumuman dilewati bila tidak ada data; prioritas menghentikan rotasi; setelah recovery mulai dari Prayer Dashboard.
 - Countdown dari `eventInstant - now`, tick 500 ms, tanpa decrement counter; target lewat → event berikutnya.
 - Hijriah: `IslamicCalendar` Umm al-Qura + offset; fallback `HijrahDate`; dihilangkan bila tidak tersedia.
-- `ClockMonitor`: deteksi pergeseran jam > 5 detik → peringatan visual, tanpa koreksi senyap.
+- `TimeSync` + `TimeTrustPolicy`: verifikasi NTP/HTTP, trusted app clock, mode aman saat jam terbukti salah; sinkronisasi manual dari dashboard.
 - Dua jadwal Jumat berikutnya tampil sebagai slide rotasi setiap hari; petugas kosong → "Belum ditentukan".
 - Overlay TV (remote OK/Info): URL, QR, status server/jaringan, port, peringatan jam, PIN setup.
 
@@ -263,7 +263,7 @@ Total ± 50–67 dev-days (termasuk Phase 2.5); TV/server dan dashboard dapat pa
 | minSdk 36 tidak kompatibel perangkat | Turunkan ke 28; uji hardware final |
 | Sandbox Gradle | `GRADLE_USER_HOME` workspace atau approval |
 | HTTP LAN polos | Cookie flags, allowlist private, rate limit, opsi HTTPS di masa depan |
-| Jam perangkat tidak akurat | `ClockMonitor` + peringatan; panduan NTP TV |
+| Jam perangkat tidak akurat | Trusted app clock + NTP/HTTP, mode aman saat `INVALID`, sinkronisasi manual dari dashboard; panduan di [TIME_SYNC.md](TIME_SYNC.md) |
 | Auto-start/FGS berbeda per OEM | Uji perangkat; dokumentasi best-effort |
 | SIHAT belum terverifikasi | Sync default NONAKTIF; EQuran opt-in; adapter pluggable |
 | EQuran.id pihak ketiga, tanpa SLA, cakupan 34 provinsi/2026–2028 | Cache, opt-in, preview/approval, fallback manual, atribusi, validasi ketat |
@@ -359,9 +359,9 @@ Hasil lengkap ada di [PHASE_2_5_REPORT.md](PHASE_2_5_REPORT.md).
 - [x] Rotasi slide + skip data kosong + priority overlay pre-azan/azan/pre-iqamah/iqamah/recovery.
 - [x] Petugas, Jumat (setting Jumat/Kamis), pengumuman aktif, atribusi sumber sync.
 - [x] Overlay QR/URL/status jaringan dari remote OK/Info.
-- [x] Deteksi lompatan jam (`ClockMonitor`).
+- [x] Sinkronisasi waktu NTP/HTTP + mode aman saat jam perangkat terbukti salah.
 - [x] Verifikasi 4K + 1080p dan rotasi live.
-- [x] `DisplayFrameBuilderTest`, `ClockMonitorTest`, seluruh test lama; build debug/release/lint.
+- [x] `DisplayFrameBuilderTest`, `TimeTrustPolicyTest`, `SystemAppClockTest`, seluruh test lama; build debug/release/lint.
 
 Hasil lengkap ada di [PHASE_3_REPORT.md](PHASE_3_REPORT.md).
 

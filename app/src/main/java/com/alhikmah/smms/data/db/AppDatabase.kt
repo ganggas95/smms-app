@@ -9,6 +9,7 @@ import com.alhikmah.smms.data.db.dao.AdminDao
 import com.alhikmah.smms.data.db.dao.AnnouncementDao
 import com.alhikmah.smms.data.db.dao.AudioEventDao
 import com.alhikmah.smms.data.db.dao.AudioMarkerDao
+import com.alhikmah.smms.data.db.dao.AudioPlaylistTrackDao
 import com.alhikmah.smms.data.db.dao.AudioPriorityEventDao
 import com.alhikmah.smms.data.db.dao.AuxiliaryTimeDao
 import com.alhikmah.smms.data.db.dao.AppSettingDao
@@ -33,6 +34,7 @@ import com.alhikmah.smms.data.db.entity.AdminSessionEntity
 import com.alhikmah.smms.data.db.entity.AnnouncementEntity
 import com.alhikmah.smms.data.db.entity.AudioEventEntity
 import com.alhikmah.smms.data.db.entity.AudioMarkerEntity
+import com.alhikmah.smms.data.db.entity.AudioPlaylistTrackEntity
 import com.alhikmah.smms.data.db.entity.AudioPriorityEventEntity
 import com.alhikmah.smms.data.db.entity.AuxiliaryTimeEntity
 import com.alhikmah.smms.data.db.entity.AppSettingEntity
@@ -81,6 +83,7 @@ import com.alhikmah.smms.data.db.entity.SyncMonthCacheEntity
         MediaAssetEntity::class,
         AudioEventEntity::class,
         AudioPriorityEventEntity::class,
+        AudioPlaylistTrackEntity::class,
         AudioMarkerEntity::class,
         AuxiliaryTimeEntity::class,
         FridayConfigEntity::class,
@@ -90,7 +93,7 @@ import com.alhikmah.smms.data.db.entity.SyncMonthCacheEntity
         RamadhanOfficerEntity::class,
         RamadhanInspirationFlagEntity::class,
     ],
-    version = 7,
+    version = 8,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -111,6 +114,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun mediaAssetDao(): MediaAssetDao
     abstract fun audioEventDao(): AudioEventDao
     abstract fun audioPriorityEventDao(): AudioPriorityEventDao
+    abstract fun audioPlaylistTrackDao(): AudioPlaylistTrackDao
     abstract fun audioMarkerDao(): AudioMarkerDao
     abstract fun auxiliaryTimeDao(): AuxiliaryTimeDao
     abstract fun fridayInspirationFlagDao(): FridayInspirationFlagDao

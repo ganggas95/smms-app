@@ -106,6 +106,7 @@ data class DisplayFrame(
     val fridays: List<FridayDisplay> = emptyList(),
     val announcements: List<AnnouncementDisplay> = emptyList(),
     val runningText: String? = null,
+    val runningTextBoldRanges: List<IntRange> = emptyList(),
     val media: MediaDisplay? = null,
     val audioCue: AudioCue? = null,
     val missingPrayers: Set<PrayerName> = emptySet(),
@@ -155,6 +156,7 @@ object DisplayFrameBuilder {
         existingFilePaths: Set<String>? = null,
         ramadhan: RamadhanDisplayState = RamadhanDisplayState(),
         countdownWording: CountdownWordingConfig = CountdownWordingConfig.DEFAULT,
+        clockTrusted: Boolean = true,
     ): DisplayFrame {
         val today = now.atZone(zone).toLocalDate()
         val todaySchedules = schedules.filter { it.date == today }
@@ -255,13 +257,21 @@ object DisplayFrameBuilder {
             AuxiliaryRow(name = name, time = time)
         }
 
-        val rows = timeline.slots.map { slot ->
-            PrayerRow(
-                prayer = slot.prayer,
-                time = slot.azan?.atZone(zone)?.toLocalTime(),
-                isNext = nextKey == (slot.date to slot.prayer),
-                isMissing = slot.azan == null,
-            )
+        val rows = if (clockTrusted) {
+            timeline.slots.map { slot ->
+                PrayerRow(
+                    prayer = slot.prayer,
+                    time = slot.azan?.atZone(zone)?.toLocalTime(),
+                    isNext = nextKey == (slot.date to slot.prayer),
+                    isMissing = slot.azan == null,
+                )
+            }
+        } else {
+            // Keep the five-row layout stable but do not expose any time derived from an
+            // unverified date.
+            PrayerName.entries.map { prayer ->
+                PrayerRow(prayer = prayer, time = null, isNext = false, isMissing = false)
+            }
         }
 
         val mosqueAddress = profile?.address?.trim()?.takeIf { it.isNotEmpty() }
@@ -270,36 +280,53 @@ object DisplayFrameBuilder {
                 .joinToString(", ")
                 .takeIf { it.isNotEmpty() }
 
+        val tickerContent = if (clockTrusted) {
+            InspirationFormatter.tickerContent(
+                items = inspirations,
+                isFriday = isFriday,
+                isRamadhan = ramadhan.active,
+                seed = today.toEpochDay(),
+            )
+        } else {
+            null
+        }
+
         return DisplayFrame(
             mosqueName = profile?.name?.takeIf { it.isNotBlank() } ?: "SMMS",
             mosqueAddress = mosqueAddress,
             logoPath = profile?.logoPath?.trim()?.takeIf { it.isNotEmpty() },
             now = now.atZone(zone),
-            hijriDate = hijriDate,
+            hijriDate = if (clockTrusted) hijriDate else null,
             prayerRows = rows,
-            nextPrayer = upcoming,
-            countdownSeconds = countdown,
-            priority = priority,
-            currentSlide = currentSlide,
-            officerRows = officerRows,
-            fridays = fridays,
-            announcements = activeAnnouncements.map { AnnouncementDisplay(it.title, it.content) },
-            runningText = InspirationFormatter.ticker(
-                items = inspirations,
-                isFriday = isFriday,
-                isRamadhan = ramadhan.active,
-                seed = today.toEpochDay(),
-            ),
-            media = media,
-            audioCue = audioCue,
-            missingPrayers = timeline.missing,
-            auxiliaryRows = auxiliaryRows,
-            isFriday = isFriday,
-            lowPower = lowPower,
-            ramadhan = ramadhan,
+            nextPrayer = if (clockTrusted) upcoming else null,
+            countdownSeconds = if (clockTrusted) countdown else null,
+            priority = if (clockTrusted) priority else PriorityMoment(PriorityState.NORMAL_ROTATION),
+            currentSlide = if (clockTrusted) currentSlide else SlideType.PRAYER,
+            officerRows = if (clockTrusted) officerRows else emptyList(),
+            fridays = if (clockTrusted) fridays else emptyList(),
+            announcements = if (clockTrusted) {
+                activeAnnouncements.map { AnnouncementDisplay(it.title, it.content) }
+            } else {
+                emptyList()
+            },
+            runningText = tickerContent?.text,
+            runningTextBoldRanges = tickerContent?.boldRanges.orEmpty(),
+            media = if (clockTrusted) media else null,
+            audioCue = if (clockTrusted) audioCue else null,
+            missingPrayers = if (clockTrusted) timeline.missing else emptySet(),
+            auxiliaryRows = if (clockTrusted) auxiliaryRows else emptyList(),
+            isFriday = clockTrusted && isFriday,
+            lowPower = if (clockTrusted) lowPower else LowPowerState(),
+            ramadhan = if (clockTrusted) ramadhan else RamadhanDisplayState(),
             countdownWording = countdownWording,
-            hasData = todaySchedules.isNotEmpty(),
-            attribution = if (todaySchedules.any { it.source == PrayerSource.SYNC }) ATTRIBUTION else null,
+            hasData = clockTrusted && todaySchedules.isNotEmpty(),
+            attribution = if (clockTrusted &&
+                todaySchedules.any { it.source == PrayerSource.SYNC }
+            ) {
+                ATTRIBUTION
+            } else {
+                null
+            },
             planSignature = plan.slides.joinToString("|") { "${it.type.id}:${it.durationSeconds}" } +
                 "|media:${media?.source ?: "-"}:${media?.durationSeconds ?: 0}" +
                 "|tarawih:${ramadhan.hasTarawih}",

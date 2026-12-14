@@ -13,6 +13,7 @@ import type {
   MediaAssetList,
 } from "../lib/types";
 import { PRAYERS, PRAYER_LABEL, formatDateTime } from "../lib/format";
+import { AudioMultiSelect } from "../components/AudioMultiSelect";
 import { Badge, Button, Card, EmptyState, ErrorState, Field, Loading, Notice, PageHeader, Pagination, Tabs } from "../components/ui";
 
 type AudioTab = "pre-prayer" | "markers" | "library";
@@ -43,6 +44,7 @@ const EMPTY_MARKERS: AudioMarker[] = [
 const EMPTY_EVENTS: AudioEvent[] = PRAYERS.map((prayer) => ({
   prayer,
   assetId: null,
+  assetIds: [],
   leadMinutes: 15,
   loop: false,
   enabled: false,
@@ -50,25 +52,38 @@ const EMPTY_EVENTS: AudioEvent[] = PRAYERS.map((prayer) => ({
 
 interface PriorityConfig {
   enabled: boolean;
-  assetId: string | null;
+  assetIds: string[];
   leadMinutes: number;
   loop: boolean;
 }
 
 const DEFAULT_PRIORITY_CONFIG: PriorityConfig = {
   enabled: false,
-  assetId: null,
+  assetIds: [],
   leadMinutes: 15,
   loop: true,
 };
 
+function eventAssetIds(event: AudioEvent): string[] {
+  if (event.assetIds && event.assetIds.length > 0) return event.assetIds;
+  return event.assetId ? [event.assetId] : [];
+}
+
+function sameIds(left: string[], right: string[]): boolean {
+  if (left.length !== right.length) return false;
+  const a = [...left].sort();
+  const b = [...right].sort();
+  return a.every((value, index) => value === b[index]);
+}
+
 function derivePriorityConfig(events: AudioPriorityEvent[]): PriorityConfig {
-  const withAsset = events.filter((event) => event.assetId);
+  const withAsset = events.filter((event) => eventAssetIds(event).length > 0);
   const picked = withAsset.find((event) => event.enabled) ?? withAsset[0] ?? events[0];
   if (!picked) return DEFAULT_PRIORITY_CONFIG;
+  const assetIds = eventAssetIds(picked);
   return {
-    enabled: picked.enabled && picked.assetId != null,
-    assetId: picked.assetId,
+    enabled: picked.enabled && assetIds.length > 0,
+    assetIds,
     leadMinutes: picked.leadMinutes,
     loop: picked.loop,
   };
@@ -78,7 +93,7 @@ function hasMixedPriorityConfig(events: AudioPriorityEvent[], config: PriorityCo
   if (events.length < 2) return false;
   return events.some((event) =>
     event.enabled !== config.enabled ||
-    (event.assetId ?? null) !== config.assetId ||
+    !sameIds(eventAssetIds(event), config.assetIds) ||
     event.leadMinutes !== config.leadMinutes ||
     event.loop !== config.loop
   );
@@ -125,12 +140,10 @@ export function AudioPage() {
 
   useEffect(() => {
     if (!data) return;
-    setEvents(PRAYERS.map((prayer) => data.events.find((event) => event.prayer === prayer) ?? {
-      prayer,
-      assetId: null,
-      leadMinutes: 15,
-      loop: false,
-      enabled: false,
+    setEvents(PRAYERS.map((prayer) => {
+      const found = data.events.find((event) => event.prayer === prayer);
+      if (found) return { ...found, assetIds: eventAssetIds(found) };
+      return { prayer, assetId: null, assetIds: [], leadMinutes: 15, loop: false, enabled: false };
     }));
     const config = derivePriorityConfig(data.priorityEvents);
     setPriorityConfig(config);
@@ -176,9 +189,18 @@ export function AudioPage() {
   }
 
   async function saveEvents() {
+    const missing = events.find((event) => event.enabled && eventAssetIds(event).length === 0);
+    if (missing) {
+      show("error", `Pilih minimal satu audio untuk ${PRAYER_LABEL[missing.prayer] ?? missing.prayer}.`);
+      return;
+    }
     setBusy("events");
     try {
-      await apiPut<AudioEvents>("/audio-events", { events });
+      const payload = events.map((event) => {
+        const assetIds = eventAssetIds(event);
+        return { ...event, assetIds, assetId: assetIds[0] ?? null };
+      });
+      await apiPut<AudioEvents>("/audio-events", { events: payload });
       show("success", "Jadwal audio sebelum shalat disimpan.");
       reload();
     } catch (cause) {
@@ -189,13 +211,20 @@ export function AudioPage() {
   }
 
   async function savePriority() {
-    if (priorityConfig.enabled && !priorityConfig.assetId) {
+    if (priorityConfig.enabled && priorityConfig.assetIds.length === 0) {
       show("error", "Pilih audio prioritas atau nonaktifkan mode prioritas.");
       return;
     }
     setBusy("priority");
     try {
-      const events = PRAYERS.map((prayer) => ({ prayer, ...priorityConfig }));
+      const events = PRAYERS.map((prayer) => ({
+        prayer,
+        enabled: priorityConfig.enabled,
+        assetIds: priorityConfig.assetIds,
+        assetId: priorityConfig.assetIds[0] ?? null,
+        leadMinutes: priorityConfig.leadMinutes,
+        loop: priorityConfig.loop,
+      }));
       await apiPut<AudioPriorityEvents>("/audio-priority-events", { events });
       show("success", "Audio prioritas global disimpan untuk semua shalat.");
       reload();
@@ -369,7 +398,7 @@ export function AudioPage() {
 
       {tab === "pre-prayer" ? (
         <>
-        <Card title="Audio utama" description="Satu audio utama per waktu shalat. Audio berhenti tepat saat azan.">
+        <Card title="Audio utama" description="Pilih satu atau beberapa audio per waktu shalat. Audio diputar acak dan berhenti tepat saat azan.">
           <div className="audio-event-list">
             {events.map((event) => (
               <div className="audio-event-row" key={event.prayer}>
@@ -380,10 +409,12 @@ export function AudioPage() {
                     <span>Aktif</span>
                   </label>
                 </div>
-                <select className="input" value={event.assetId ?? ""} onChange={(input) => update(event.prayer, { assetId: input.target.value || null })}>
-                  <option value="">— Pilih audio —</option>
-                  {data.assets.map((asset) => <option key={asset.id} value={asset.id}>{asset.title} · {asset.category ?? ""}</option>)}
-                </select>
+                <AudioMultiSelect
+                  assets={data.assets}
+                  value={eventAssetIds(event)}
+                  onChange={(assetIds) => update(event.prayer, { assetIds })}
+                  title={`Audio ${PRAYER_LABEL[event.prayer] ?? event.prayer}`}
+                />
                 <label className="field inline-field">
                   <span className="field-label">Mulai</span>
                   <input className="input mini-input" type="number" min={1} max={60} value={event.leadMinutes} onChange={(input) => update(event.prayer, { leadMinutes: Number(input.target.value) })} />
@@ -403,7 +434,7 @@ export function AudioPage() {
 
       <Card
         title="Audio prioritas"
-        description="Satu audio untuk semua waktu shalat. Audio ini menggantikan audio utama saat window prioritas dimulai dan berhenti tepat saat azan."
+        description="Satu atau beberapa audio untuk semua waktu shalat. Audio ini menggantikan audio utama saat window prioritas dimulai dan berhenti tepat saat azan."
       >
         <div className="stack">
           {priorityMixed ? (
@@ -422,16 +453,12 @@ export function AudioPage() {
           </label>
           <div className="form-grid two">
             <Field label="Audio prioritas" hint="Berlaku untuk semua waktu shalat.">
-              <select
-                className="input"
-                value={priorityConfig.assetId ?? ""}
-                onChange={(input) => setPriorityConfig({ ...priorityConfig, assetId: input.target.value || null })}
-              >
-                <option value="">— Pilih satu audio prioritas —</option>
-                {data.assets.map((asset) => (
-                  <option key={asset.id} value={asset.id}>{asset.title} · {asset.category ?? ""}</option>
-                ))}
-              </select>
+              <AudioMultiSelect
+                assets={data.assets}
+                value={priorityConfig.assetIds}
+                onChange={(assetIds) => setPriorityConfig({ ...priorityConfig, assetIds })}
+                title="Audio prioritas"
+              />
             </Field>
             <Field label="Mulai" hint="Menit sebelum azan, 1–60.">
               <input
@@ -453,8 +480,9 @@ export function AudioPage() {
             <span>Ulangi audio sampai azan</span>
           </label>
           <p className="muted small">
-            Audio utama tetap diatur per shalat di atas. Audio prioritas ini hanya satu dan
-            otomatis dipakai pada semua shalat ketika window-nya tiba.
+            Audio utama tetap diatur per shalat di atas. Audio prioritas ini dipakai untuk semua
+            shalat ketika window-nya tiba; jika lebih dari satu, urutannya diacak dan berlanjut
+            otomatis sampai azan.
           </p>
           <div className="form-actions">
             <Button onClick={savePriority} disabled={busy !== null}>
@@ -590,7 +618,7 @@ export function AudioPage() {
                     <div>
                       <div className="inline-group">
                         <Badge tone="teal">{asset.category ?? "AUDIO"}</Badge>
-                        {priorityConfig.enabled && priorityConfig.assetId === asset.id ? <Badge tone="amber">PRIORITAS</Badge> : null}
+                        {priorityConfig.enabled && priorityConfig.assetIds.includes(asset.id) ? <Badge tone="amber">PRIORITAS</Badge> : null}
                         <strong>{asset.title}</strong>
                       </div>
                       <span className="muted small">{formatDateTime(asset.createdAt)} · {(asset.sizeBytes / (1024 * 1024)).toFixed(1)} MB</span>

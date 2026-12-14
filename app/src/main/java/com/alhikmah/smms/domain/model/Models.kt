@@ -100,6 +100,8 @@ data class FridayConfig(
     val khutbahMinutes: Int = 20,
     val shalatMinutes: Int = 10,
     val updatedAt: Long = 0L,
+    val audioAssetIds: List<String> = emptyList(),
+    val mainAudioAssetIds: List<String> = emptyList(),
 ) {
     companion object {
         const val DEFAULT_ID = "default"

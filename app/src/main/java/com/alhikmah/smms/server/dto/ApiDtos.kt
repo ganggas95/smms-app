@@ -255,7 +255,26 @@ data class SystemStatusDto(
     val lastBackupAt: Long? = null,
     val lastSyncAt: Long? = null,
     val clockWarning: Boolean = false,
+    val timeTrust: String? = null,
+    val timeSource: String? = null,
+    val lastTimeSyncAt: Long? = null,
+    val timeSyncError: String? = null,
+    val deviceNow: Long? = null,
     val homeLauncher: Boolean = false,
+)
+
+@Serializable
+data class ManualTimeRequest(
+    val epochMillis: Long,
+)
+
+@Serializable
+data class TimeSyncResultDto(
+    val trust: String,
+    val source: String? = null,
+    val deviceNow: Long,
+    val lastSyncAt: Long? = null,
+    val error: String? = null,
 )
 
 @Serializable
@@ -470,6 +489,7 @@ data class AudioEventDto(
     val leadMinutes: Int = 15,
     val loop: Boolean = false,
     val enabled: Boolean = false,
+    val assetIds: List<String> = emptyList(),
 )
 
 @Serializable
@@ -482,6 +502,7 @@ data class AudioPriorityEventDto(
     val leadMinutes: Int = 15,
     val loop: Boolean = false,
     val enabled: Boolean = false,
+    val assetIds: List<String> = emptyList(),
 )
 
 @Serializable
@@ -536,6 +557,8 @@ data class FridayConfigDto(
     val azanMinutes: Int = 15,
     val khutbahMinutes: Int = 20,
     val shalatMinutes: Int = 10,
+    val audioAssetIds: List<String> = emptyList(),
+    val mainAudioAssetIds: List<String> = emptyList(),
 )
 
 @Serializable

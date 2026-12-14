@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.util.Log
+import android.os.SystemClock
 import com.alhikmah.smms.BuildConfig
 import com.alhikmah.smms.data.db.AppDatabase
 import com.alhikmah.smms.data.db.DatabaseGate
@@ -42,6 +43,9 @@ import com.alhikmah.smms.server.security.IpAllowlist
 import com.alhikmah.smms.server.security.LoginRateLimiter
 import com.alhikmah.smms.platform.display.FocusPreviewControllerImpl
 import com.alhikmah.smms.platform.media.TvMediaController
+import com.alhikmah.smms.platform.time.HttpTimeSource
+import com.alhikmah.smms.platform.time.NetworkTimeSync
+import com.alhikmah.smms.platform.time.SntpTimeSource
 import com.alhikmah.smms.server.security.SetupPinManager
 import com.alhikmah.smms.sync.EquranSyncService
 import com.alhikmah.smms.sync.SyncScheduler
@@ -56,6 +60,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
@@ -66,9 +72,14 @@ class AppContainer(context: Context) {
 
     val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    val clock: AppClock = SystemAppClock(ZoneId.of(BuildConfig.DEFAULT_TIMEZONE))
+    private val monotonicMillis: () -> Long = { SystemClock.elapsedRealtime() }
 
-    private val startedAtMillis: Long = clock.nowMillis()
+    val clock: SystemAppClock = SystemAppClock(
+        zoneId = ZoneId.of(BuildConfig.DEFAULT_TIMEZONE),
+        monotonicMillis = monotonicMillis,
+    )
+
+    private val startedAtElapsedMillis: Long = monotonicMillis()
 
     val database: AppDatabase by lazy { AppDatabase.create(appContext) }
 
@@ -216,6 +227,20 @@ class AppContainer(context: Context) {
         )
     }
 
+    val timeSync: NetworkTimeSync by lazy {
+        NetworkTimeSync(
+            clock = clock,
+            settings = settingsRepository,
+            audit = auditRepository,
+            scope = appScope,
+            sources = listOf(
+                SntpTimeSource(monotonicMillis = monotonicMillis),
+                HttpTimeSource(monotonicMillis = monotonicMillis),
+            ),
+            log = { message -> Log.i(TAG, message) },
+        )
+    }
+
 
     val mediaController: TvMediaController by lazy { TvMediaController(appContext) }
 
@@ -268,7 +293,8 @@ class AppContainer(context: Context) {
             admins = adminRepository,
             audit = auditRepository,
             clock = clock,
-            startedAtMillis = startedAtMillis,
+            timeSync = timeSync,
+            uptimeMillis = { monotonicMillis() - startedAtElapsedMillis },
         )
     }
 
@@ -306,6 +332,22 @@ class AppContainer(context: Context) {
                 database.appSettingDao().get("setup.completed")
             }.onFailure {
                 Log.e(TAG, "Database warm-up failed", it)
+            }
+
+            runCatching { timeSync.initialize() }
+                .onFailure { Log.e(TAG, "Time sync initialization failed", it) }
+            timeSync.startPeriodic()
+
+            appScope.launch {
+                networkAddressProvider.state
+                    .map { it.connected }
+                    .distinctUntilChanged()
+                    .collect { connected ->
+                        if (connected) {
+                            runCatching { timeSync.syncNow(force = true) }
+                                .onFailure { Log.w(TAG, "Network time sync failed", it) }
+                        }
+                    }
             }
         }
     }

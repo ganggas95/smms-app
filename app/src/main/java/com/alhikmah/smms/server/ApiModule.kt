@@ -33,7 +33,6 @@ import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
 import io.ktor.serialization.kotlinx.json.json
 import com.alhikmah.smms.server.security.AuthCookies
-import java.time.Instant
 import kotlinx.serialization.json.Json
 import org.slf4j.event.Level
 
@@ -123,7 +122,7 @@ fun Application.smmsApiModule(api: SmmsApi) {
                     HealthResponse(
                         status = "ok",
                         version = api.version,
-                        serverTime = Instant.now().toString(),
+                        serverTime = api.clock.now().toString(),
                     ),
                 )
             }

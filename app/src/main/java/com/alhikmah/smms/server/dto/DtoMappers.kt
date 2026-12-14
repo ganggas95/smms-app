@@ -384,23 +384,31 @@ fun FridayConfig.toDto(): FridayConfigDto = FridayConfigDto(
     azanMinutes = azanMinutes,
     khutbahMinutes = khutbahMinutes,
     shalatMinutes = shalatMinutes,
+    audioAssetIds = audioAssetIds.ifEmpty { listOfNotNull(audioAssetId) },
+    mainAudioAssetIds = mainAudioAssetIds.ifEmpty { listOfNotNull(mainAudioAssetId) },
 )
 
-fun FridayConfigDto.toDomain(): FridayConfig = FridayConfig(
-    enabled = enabled,
-    audioEnabled = audioEnabled,
-    audioAssetId = audioAssetId,
-    audioLeadMinutes = audioLeadMinutes,
-    audioLoop = audioLoop,
-    mainAudioEnabled = mainAudioEnabled,
-    mainAudioAssetId = mainAudioAssetId,
-    mainAudioLeadMinutes = mainAudioLeadMinutes,
-    mainAudioLoop = mainAudioLoop,
-    preAzanSeconds = preAzanSeconds,
-    azanMinutes = azanMinutes,
-    khutbahMinutes = khutbahMinutes,
-    shalatMinutes = shalatMinutes,
-)
+fun FridayConfigDto.toDomain(): FridayConfig {
+    val audioIds = audioAssetIds.ifEmpty { listOfNotNull(audioAssetId) }
+    val mainIds = mainAudioAssetIds.ifEmpty { listOfNotNull(mainAudioAssetId) }
+    return FridayConfig(
+        enabled = enabled,
+        audioEnabled = audioEnabled,
+        audioAssetId = audioIds.firstOrNull(),
+        audioLeadMinutes = audioLeadMinutes,
+        audioLoop = audioLoop,
+        mainAudioEnabled = mainAudioEnabled,
+        mainAudioAssetId = mainIds.firstOrNull(),
+        mainAudioLeadMinutes = mainAudioLeadMinutes,
+        mainAudioLoop = mainAudioLoop,
+        preAzanSeconds = preAzanSeconds,
+        azanMinutes = azanMinutes,
+        khutbahMinutes = khutbahMinutes,
+        shalatMinutes = shalatMinutes,
+        audioAssetIds = audioIds,
+        mainAudioAssetIds = mainIds,
+    )
+}
 
 fun MediaAsset.toDto(): MediaAssetDto = MediaAssetDto(
     id = id,
@@ -421,6 +429,7 @@ fun AudioPriorityEvent.toDto(): AudioPriorityEventDto = AudioPriorityEventDto(
     leadMinutes = leadMinutes,
     loop = loop,
     enabled = enabled,
+    assetIds = assetIds.ifEmpty { listOfNotNull(assetId) },
 )
 
 fun AudioEvent.toDto(): AudioEventDto = AudioEventDto(
@@ -429,6 +438,7 @@ fun AudioEvent.toDto(): AudioEventDto = AudioEventDto(
     leadMinutes = leadMinutes,
     loop = loop,
     enabled = enabled,
+    assetIds = assetIds.ifEmpty { listOfNotNull(assetId) },
 )
 
 fun MediaSlide.toDto(): MediaSlideDto = MediaSlideDto(

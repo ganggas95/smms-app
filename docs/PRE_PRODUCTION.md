@@ -231,6 +231,8 @@ Screenshot:
    - IP TV bisa berubah; gunakan DHCP reservation bila perlu.
 6. **Waktu dan layar**
    - Aktifkan tanggal/jam otomatis (NTP), timezone `Asia/Makassar` (atau sesuai masjid).
+     SMMS juga punya sinkronisasi NTP/HTTP sendiri dan mode aman saat jam terbukti salah;
+     detail dan fallback manual ada di [TIME_SYNC.md](TIME_SYNC.md).
    - Matikan screensaver/energy saving, atau aktifkan **Stay awake** di Developer options.
    - Set aplikasi SMMS sebagai favorit di launcher.
 7. **Pertama kali**
@@ -297,7 +299,13 @@ Centang setiap baris; catat tanggal, hasil, dan catatan.
 - [ ] Kembalikan jadwal asli setelah uji.
 
 ### F. Audio, penanda, running text, video
-- [ ] Upload MP3; set audio utama + offset; audio berhenti tepat saat azan.
+- [ ] Upload 3 MP3; pilih ketiganya untuk audio utama Subuh; audio berikutnya diputar acak
+      setelah track sebelumnya selesai, dan berhenti tepat saat azan.
+- [ ] Nyalakan “Ulangi sampai azan”; playlist berulang sampai azan. Matikan; berhenti setelah
+      track terakhir.
+- [ ] Set audio prioritas global dan tarhim Jumat dengan beberapa file; pastikan urutan acak
+      dan perpindahan otomatis.
+- [ ] Konfigurasi satu file lama tetap berfungsi; backup lama menjadi playlist satu item.
 - [ ] Set audio prioritas global (mis. Tarhim); ia menggantikan audio utama di semua shalat.
 - [ ] Simpan sekali; cek API memiliki 5 event identik.
 - [ ] Set penanda azan per shalat (Subuh–Isya); masing-masing berbunyi tepat saat azan.
@@ -357,6 +365,12 @@ Centang setiap baris; catat tanggal, hasil, dan catatan.
 - [ ] Reboot TV: server hidup; buka SMMS, data dan jadwal tetap ada.
 - [ ] `adb shell am force-stop com.alhikmah.smms`, buka lagi; data tetap.
 - [ ] Cabut listrik saat idle; setelah nyala, DB sehat dan jadwal benar.
+- [ ] Matikan tanggal/jam otomatis TV lalu set tanggal salah (mis. 2025-01-01). Jalankan ulang
+      SMMS dengan internet: `/system` berubah ke `TRUSTED`, jam dan jadwal hari itu benar.
+- [ ] Dengan internet diblokir dan jam salah, TV menampilkan "Waktu perangkat belum benar"
+      (bukan jadwal yang salah) dan `clockWarning` aktif di `/system`.
+- [ ] Dari dashboard, tombol **Gunakan jam perangkat ini** memulihkan jam dan jadwal TV ≤5 detik.
+- [ ] Kembalikan waktu otomatis TV; pastikan tidak ada warning palsu saat offline.
 - [ ] Ganti IP (Wi-Fi → Ethernet); URL/QR mengikuti.
 - [ ] Port 8080 dipakai aplikasi lain; server pindah ke 8081 dan URL benar.
 - [ ] Layar tidak dim/saver saat display berjalan.

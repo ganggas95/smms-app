@@ -11,6 +11,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import com.alhikmah.smms.domain.display.AudioCue
+import com.alhikmah.smms.domain.display.AudioTrack
 import com.alhikmah.smms.domain.media.AudioPreviewPlayer
 import com.alhikmah.smms.domain.media.AudioPreviewStartResult
 import com.alhikmah.smms.domain.media.AudioPreviewState
@@ -43,6 +44,7 @@ class TvMediaController(context: Context) : AudioPreviewPlayer {
 
     private var audioKey: String? = null
     private var videoSource: String? = null
+    private var scheduledErrorCount = 0
 
     @Volatile
     private var activeAudioSource: AudioSource? = null
@@ -58,6 +60,9 @@ class TvMediaController(context: Context) : AudioPreviewPlayer {
             repeatMode = Player.REPEAT_MODE_OFF
             addListener(object : Player.Listener {
                 override fun onPlaybackStateChanged(playbackState: Int) {
+                    if (playbackState == Player.STATE_READY) {
+                        scheduledErrorCount = 0
+                    }
                     if (playbackState != Player.STATE_ENDED) return
                     when (activeAudioSource) {
                         AudioSource.PREVIEW -> {
@@ -86,8 +91,22 @@ class TvMediaController(context: Context) : AudioPreviewPlayer {
                         }
 
                         AudioSource.SCHEDULED -> {
-                            activeAudioSource = null
-                            audioKey = null
+                            scheduledErrorCount += 1
+                            val current = audioPlayerInstance
+                            if (current == null || scheduledErrorCount >= current.mediaItemCount) {
+                                activeAudioSource = null
+                                audioKey = null
+                            } else {
+                                val nextIndex =
+                                    if (current.currentMediaItemIndex < current.mediaItemCount - 1) {
+                                        current.currentMediaItemIndex + 1
+                                    } else {
+                                        0
+                                    }
+                                current.seekTo(nextIndex, 0L)
+                                current.prepare()
+                                current.play()
+                            }
                         }
 
                         null -> Unit
@@ -118,8 +137,12 @@ class TvMediaController(context: Context) : AudioPreviewPlayer {
         player.clearMediaItems()
         activeAudioSource = AudioSource.SCHEDULED
         audioKey = cue.key
-        player.repeatMode = if (cue.loop) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
-        player.setMediaItem(MediaItem.fromUri(toUri(cue.source)))
+        scheduledErrorCount = 0
+        player.repeatMode = if (cue.loop) Player.REPEAT_MODE_ALL else Player.REPEAT_MODE_OFF
+        val tracks = cue.tracks.ifEmpty {
+            listOf(AudioTrack(cue.key, cue.title, cue.source))
+        }
+        player.setMediaItems(tracks.map { MediaItem.fromUri(toUri(it.source)) })
         player.prepare()
         player.play()
     }

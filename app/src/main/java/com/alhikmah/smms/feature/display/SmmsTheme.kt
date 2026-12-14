@@ -76,28 +76,41 @@ object ArabicTextSupport {
         text: String,
         nonArabicFont: FontFamily,
         arabicFont: FontFamily,
+        boldRanges: List<IntRange> = emptyList(),
     ): AnnotatedString {
-        if (text.isEmpty() || !containsArabic(text)) {
-            return AnnotatedString(text)
-        }
-        return buildAnnotatedString {
-            var index = 0
-            while (index < text.length) {
-                val startArabic = isArabicChar(text[index])
-                var end = index + 1
-                while (end < text.length) {
-                    val ch = text[end]
-                    if (ch.isWhitespace() || isArabicChar(ch) == startArabic) {
-                        end++
-                    } else {
-                        break
+        val base = if (text.isEmpty() || !containsArabic(text)) {
+            AnnotatedString(text)
+        } else {
+            buildAnnotatedString {
+                var index = 0
+                while (index < text.length) {
+                    val startArabic = isArabicChar(text[index])
+                    var end = index + 1
+                    while (end < text.length) {
+                        val ch = text[end]
+                        if (ch.isWhitespace() || isArabicChar(ch) == startArabic) {
+                            end++
+                        } else {
+                            break
+                        }
                     }
+                    val font = if (startArabic) arabicFont else nonArabicFont
+                    pushStyle(SpanStyle(fontFamily = font))
+                    append(text, index, end)
+                    pop()
+                    index = end
                 }
-                val font = if (startArabic) arabicFont else nonArabicFont
-                pushStyle(SpanStyle(fontFamily = font))
-                append(text, index, end)
-                pop()
-                index = end
+            }
+        }
+        if (boldRanges.isEmpty() || text.isEmpty()) return base
+        return buildAnnotatedString {
+            append(base)
+            boldRanges.forEach { range ->
+                val start = range.first.coerceIn(0, text.length)
+                val end = (range.last + 1).coerceIn(start, text.length)
+                if (end > start) {
+                    addStyle(SpanStyle(fontWeight = FontWeight.Bold), start, end)
+                }
             }
         }
     }

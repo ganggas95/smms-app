@@ -98,6 +98,7 @@ data class AudioEvent(
     val loop: Boolean = false,
     val enabled: Boolean = false,
     val updatedAt: Long = 0L,
+    val assetIds: List<String> = emptyList(),
 )
 
 data class AudioPriorityEvent(
@@ -107,7 +108,19 @@ data class AudioPriorityEvent(
     val loop: Boolean = false,
     val enabled: Boolean = false,
     val updatedAt: Long = 0L,
+    val assetIds: List<String> = emptyList(),
 )
+
+/** Slot keys for the generic pre-azan audio playlist table. */
+object AudioPlaylistSlot {
+    const val MAX_TRACKS = 20
+    const val FRIDAY_MAIN = "FRIDAY:MAIN"
+    const val FRIDAY_TARHIM = "FRIDAY:TARHIM"
+
+    fun event(prayer: PrayerName): String = "EVENT:${prayer.id}"
+
+    fun priority(prayer: PrayerName): String = "PRIORITY:${prayer.id}"
+}
 
 enum class AudioMarkerKind(val id: String) {
     AZAN("AZAN"),

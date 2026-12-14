@@ -4,15 +4,18 @@ import com.alhikmah.smms.domain.model.AudioEvent
 import com.alhikmah.smms.domain.model.AudioMarker
 import com.alhikmah.smms.domain.model.AudioMarkerKind
 import com.alhikmah.smms.domain.model.AudioMarkerSlot
+import com.alhikmah.smms.domain.model.AudioPlaylistSlot
 import com.alhikmah.smms.domain.model.AudioPriorityEvent
 import com.alhikmah.smms.domain.model.FridayConfig
 import com.alhikmah.smms.domain.model.MediaAsset
+import com.alhikmah.smms.domain.model.MediaKind
 import com.alhikmah.smms.domain.model.PrayerName
 import java.io.File
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
+import kotlin.random.Random
 
 enum class AudioCueKind {
     PRE_PRAYER,
@@ -22,6 +25,13 @@ enum class AudioCueKind {
     FRIDAY_AUDIO,
     IMSAK_COUNTDOWN,
 }
+
+data class AudioTrack(
+    val assetId: String,
+    val title: String,
+    val source: String,
+    val durationMs: Long? = null,
+)
 
 data class AudioCue(
     val key: String,
@@ -34,6 +44,7 @@ data class AudioCue(
     val priority: Boolean = false,
     val kind: AudioCueKind = AudioCueKind.PRE_PRAYER,
     val eventLabel: String? = null,
+    val tracks: List<AudioTrack> = emptyList(),
 )
 
 /**
@@ -123,10 +134,12 @@ object AudioEventScheduler {
                 priority = false,
                 kind = AudioCueKind.PRE_PRAYER,
                 prayer = event.prayer,
-                assetId = event.assetId,
+                assetIds = event.assetIds.ifEmpty { listOfNotNull(event.assetId) },
                 leadMinutes = event.leadMinutes,
                 loop = event.loop,
                 enabled = event.enabled,
+                holdUntilAzan = false,
+                layer = AudioLayer.MAIN,
                 now = now,
                 zone = zone,
                 date = date,
@@ -142,10 +155,12 @@ object AudioEventScheduler {
                 priority = true,
                 kind = AudioCueKind.PRIORITY,
                 prayer = event.prayer,
-                assetId = event.assetId,
+                assetIds = event.assetIds.ifEmpty { listOfNotNull(event.assetId) },
                 leadMinutes = event.leadMinutes,
                 loop = event.loop,
                 enabled = event.enabled,
+                holdUntilAzan = true,
+                layer = AudioLayer.PRIORITY,
                 now = now,
                 zone = zone,
                 date = date,
@@ -221,27 +236,40 @@ object AudioEventScheduler {
         )
     }
 
+    private enum class AudioLayer {
+        MAIN,
+        PRIORITY,
+        FRIDAY_MAIN,
+        FRIDAY_TARHIM,
+    }
+
+    private data class Playlist(
+        val tracks: List<AudioTrack>,
+        val totalDurationMillis: Long?,
+    )
+
     private data class FridayAudioWindow(
-        val asset: MediaAsset,
-        val source: String,
+        val tracks: List<AudioTrack>,
         val start: Instant,
         val stop: Instant,
         val loop: Boolean,
         val priority: Boolean,
     ) {
         fun activeCue(now: Instant, date: LocalDate): AudioCue? {
-            if (now.isBefore(start) || !now.isBefore(stop)) return null
+            if (tracks.isEmpty() || now.isBefore(start) || !now.isBefore(stop)) return null
             val tag = if (priority) "PRIORITY" else "MAIN"
+            val ids = tracks.map { it.assetId }.sorted().joinToString(",")
             return AudioCue(
-                key = "${date}:FRIDAY:$tag:${asset.id}:${start.epochSecond}",
-                title = asset.title,
-                source = source,
+                key = "${date}:FRIDAY:$tag:${start.epochSecond}:$loop:$ids",
+                title = playlistTitle(tracks),
+                source = tracks.first().source,
                 loop = loop,
                 prayer = PrayerName.ZUHUR,
                 startAt = start,
                 stopAt = stop,
                 priority = priority,
                 kind = AudioCueKind.FRIDAY_AUDIO,
+                tracks = tracks,
             )
         }
     }
@@ -254,12 +282,17 @@ object AudioEventScheduler {
     ): FridayAudioWindow? {
         if (!config.audioEnabled) return null
         if (config.audioLeadMinutes !in 1..60) return null
-        val asset = config.audioAssetId?.let { assets[it] } ?: return null
-        val source = sourceOf(asset, existingFilePaths) ?: return null
+        val start = azan.minusSeconds(config.audioLeadMinutes * 60L)
+        val playlist = playlistFor(
+            assetIds = config.audioAssetIds.ifEmpty { listOfNotNull(config.audioAssetId) },
+            assets = assets,
+            existingFilePaths = existingFilePaths,
+            seed = playlistSeed(start, PrayerName.ZUHUR, AudioLayer.FRIDAY_TARHIM),
+        )
+        if (playlist.tracks.isEmpty()) return null
         return FridayAudioWindow(
-            asset = asset,
-            source = source,
-            start = azan.minusSeconds(config.audioLeadMinutes * 60L),
+            tracks = playlist.tracks,
+            start = start,
             stop = azan,
             loop = config.audioLoop,
             priority = true,
@@ -275,22 +308,28 @@ object AudioEventScheduler {
     ): FridayAudioWindow? {
         if (!config.mainAudioEnabled) return null
         if (config.mainAudioLeadMinutes !in 1..60) return null
-        val asset = config.mainAudioAssetId?.let { assets[it] } ?: return null
-        val source = sourceOf(asset, existingFilePaths) ?: return null
         val start = azan.minusSeconds(config.mainAudioLeadMinutes * 60L)
         // Keep the two Friday layers sequential; invalid legacy ordering must not overlap.
         if (priorityStart != null && !start.isBefore(priorityStart)) return null
         val stopLimit = priorityStart ?: azan
-        val durationEnd = if (!config.mainAudioLoop && (asset.durationMs ?: 0L) > 0L) {
-            start.plusMillis(asset.durationMs!!)
-        } else {
+        val playlist = playlistFor(
+            assetIds = config.mainAudioAssetIds.ifEmpty {
+                listOfNotNull(config.mainAudioAssetId)
+            },
+            assets = assets,
+            existingFilePaths = existingFilePaths,
+            seed = playlistSeed(start, PrayerName.ZUHUR, AudioLayer.FRIDAY_MAIN),
+        )
+        if (playlist.tracks.isEmpty()) return null
+        val stop = if (config.mainAudioLoop) {
             stopLimit
+        } else {
+            playlist.totalDurationMillis?.let { minInstant(start.plusMillis(it), stopLimit) }
+                ?: stopLimit
         }
-        val stop = if (durationEnd.isBefore(stopLimit)) durationEnd else stopLimit
         if (!start.isBefore(stop)) return null
         return FridayAudioWindow(
-            asset = asset,
-            source = source,
+            tracks = playlist.tracks,
             start = start,
             stop = stop,
             loop = config.mainAudioLoop,
@@ -303,10 +342,12 @@ object AudioEventScheduler {
         priority: Boolean,
         kind: AudioCueKind,
         prayer: PrayerName,
-        assetId: String?,
+        assetIds: List<String>,
         leadMinutes: Int,
         loop: Boolean,
         enabled: Boolean,
+        holdUntilAzan: Boolean,
+        layer: AudioLayer,
         now: Instant,
         zone: ZoneId,
         date: LocalDate,
@@ -317,29 +358,80 @@ object AudioEventScheduler {
         if (!enabled) return null
         if (leadMinutes !in 1..60) return null
         val time = prayerTimes[prayer] ?: return null
-        val asset = assetId?.let { assets[it] } ?: return null
-        val source = sourceOf(asset, existingFilePaths) ?: return null
         val azan = date.atTime(time).atZone(zone).toInstant()
         val start = azan.minusSeconds(leadMinutes * 60L)
-        val durationEnd = if (!loop && (asset.durationMs ?: 0L) > 0L) {
-            start.plusMillis(asset.durationMs!!)
-        } else {
+        val playlist = playlistFor(
+            assetIds = assetIds,
+            assets = assets,
+            existingFilePaths = existingFilePaths,
+            seed = playlistSeed(start, prayer, layer),
+        )
+        if (playlist.tracks.isEmpty()) return null
+        val stop = if (loop || holdUntilAzan) {
             azan
+        } else {
+            playlist.totalDurationMillis?.let { minInstant(start.plusMillis(it), azan) }
+                ?: azan
         }
-        val stop = if (durationEnd.isBefore(azan)) durationEnd else azan
         if (now.isBefore(start) || !now.isBefore(stop)) return null
+        val ids = playlist.tracks.map { it.assetId }.sorted().joinToString(",")
         return AudioCue(
-            key = "${date}:${slot}:${prayer.id}:${asset.id}:${start.epochSecond}",
-            title = asset.title,
-            source = source,
+            key = "${date}:${slot}:${prayer.id}:${start.epochSecond}:$loop:$ids",
+            title = playlistTitle(playlist.tracks),
+            source = playlist.tracks.first().source,
             loop = loop,
             prayer = prayer,
             startAt = start,
             stopAt = stop,
             priority = priority,
             kind = kind,
+            tracks = playlist.tracks,
         )
     }
+
+    private fun playlistFor(
+        assetIds: List<String>,
+        assets: Map<String, MediaAsset>,
+        existingFilePaths: Set<String>?,
+        seed: Long,
+    ): Playlist {
+        val tracks = assetIds
+            .mapNotNull { assets[it] }
+            .filter { it.kind == MediaKind.AUDIO }
+            .distinctBy { it.id }
+            .mapNotNull { asset ->
+                val source = sourceOf(asset, existingFilePaths) ?: return@mapNotNull null
+                AudioTrack(
+                    assetId = asset.id,
+                    title = asset.title,
+                    source = source,
+                    durationMs = asset.durationMs?.takeIf { it > 0L },
+                )
+            }
+            .sortedBy { it.assetId }
+            .take(AudioPlaylistSlot.MAX_TRACKS)
+            .shuffled(Random(seed))
+        val total = if (tracks.isNotEmpty() && tracks.all { it.durationMs != null }) {
+            tracks.sumOf { it.durationMs!! }
+        } else {
+            null
+        }
+        return Playlist(tracks = tracks, totalDurationMillis = total)
+    }
+
+    private fun playlistSeed(
+        start: Instant,
+        prayer: PrayerName,
+        layer: AudioLayer,
+    ): Long = start.epochSecond * 1_000_003L +
+        prayer.ordinal * 1_009L +
+        layer.ordinal * 101L
+
+    private fun playlistTitle(tracks: List<AudioTrack>): String =
+        if (tracks.size == 1) tracks.first().title else "${tracks.size} audio"
+
+    private fun minInstant(first: Instant, second: Instant): Instant =
+        if (first.isBefore(second)) first else second
 
     private fun resolveImsakCue(
         now: Instant,

@@ -5,6 +5,7 @@ import androidx.room.Query
 import androidx.room.Upsert
 import com.alhikmah.smms.data.db.entity.AudioEventEntity
 import com.alhikmah.smms.data.db.entity.AudioMarkerEntity
+import com.alhikmah.smms.data.db.entity.AudioPlaylistTrackEntity
 import com.alhikmah.smms.data.db.entity.AudioPriorityEventEntity
 import com.alhikmah.smms.data.db.entity.FridayInspirationFlagEntity
 import com.alhikmah.smms.data.db.entity.InspirationEntity
@@ -129,6 +130,30 @@ interface AudioPriorityEventDao {
 
     @Upsert
     suspend fun upsertAll(entities: List<AudioPriorityEventEntity>)
+}
+
+@Dao
+interface AudioPlaylistTrackDao {
+    @Query("SELECT * FROM audio_playlist_tracks ORDER BY slot_key, sort_order, asset_id")
+    fun observeAll(): Flow<List<AudioPlaylistTrackEntity>>
+
+    @Query("SELECT * FROM audio_playlist_tracks ORDER BY slot_key, sort_order, asset_id")
+    suspend fun getAll(): List<AudioPlaylistTrackEntity>
+
+    @Query(
+        "SELECT * FROM audio_playlist_tracks " +
+            "WHERE slot_key = :slotKey ORDER BY sort_order, asset_id",
+    )
+    suspend fun getBySlot(slotKey: String): List<AudioPlaylistTrackEntity>
+
+    @Query("DELETE FROM audio_playlist_tracks WHERE slot_key = :slotKey")
+    suspend fun deleteBySlot(slotKey: String)
+
+    @Upsert
+    suspend fun upsertAll(entities: List<AudioPlaylistTrackEntity>)
+
+    @Query("SELECT COUNT(*) FROM audio_playlist_tracks WHERE asset_id = :id")
+    suspend fun countByAsset(id: String): Int
 }
 
 @Dao

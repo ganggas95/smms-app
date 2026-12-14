@@ -4,12 +4,14 @@ import androidx.room.withTransaction
 import com.alhikmah.smms.data.db.AppDatabase
 import com.alhikmah.smms.data.db.DbFormats
 import com.alhikmah.smms.data.db.entity.AppSettingEntity
+import com.alhikmah.smms.data.db.entity.AudioPlaylistTrackEntity
 import com.alhikmah.smms.data.db.entity.FridayAssignmentEntity
 import com.alhikmah.smms.data.db.entity.FridayServiceEntity
 import com.alhikmah.smms.data.db.toDomain
 import com.alhikmah.smms.data.db.toEntity
 import com.alhikmah.smms.domain.DomainError
 import com.alhikmah.smms.domain.Outcome
+import com.alhikmah.smms.domain.model.AudioPlaylistSlot
 import com.alhikmah.smms.domain.model.FridayAssignment
 import com.alhikmah.smms.domain.model.FridayConfig
 import com.alhikmah.smms.domain.model.FridayRole
@@ -31,6 +33,7 @@ class RoomFridayRepository(
     private val dao = database.fridayDao()
     private val officerDao = database.officerDao()
     private val settingsDao = database.appSettingDao()
+    private val playlistDao = database.audioPlaylistTrackDao()
 
     override fun observeUpcoming(fromDate: LocalDate, limit: Int): Flow<List<FridayService>> =
         dao.observeUpcoming(DbFormats.formatDate(fromDate), limit)
@@ -53,7 +56,8 @@ class RoomFridayRepository(
             settingsDao.observe(AppSettingKeys.FRIDAY_PRE_AZAN_SECONDS),
             settingsDao.observe(AppSettingKeys.FRIDAY_AZAN_MINUTES),
         ) { preAzan, azan -> listOf(preAzan, azan) }
-        return combine(dao.observeConfig(), mainAudio, timing) { row, audio, timingValues ->
+        return combine(dao.observeConfig(), mainAudio, timing, playlistDao.observeAll()) {
+                row, audio, timingValues, tracks ->
             (row?.toDomain() ?: FridayConfig()).withMainAudioSettings(
                 enabled = audio[0],
                 assetId = audio[1],
@@ -62,7 +66,7 @@ class RoomFridayRepository(
             ).withFridayTiming(
                 preAzanSeconds = timingValues[0],
                 azanMinutes = timingValues[1],
-            ).normalizedTiming()
+            ).normalizedTiming().withPlaylists(tracks)
         }
     }
 
@@ -75,35 +79,43 @@ class RoomFridayRepository(
         ).withFridayTiming(
             preAzanSeconds = settingsDao.get(AppSettingKeys.FRIDAY_PRE_AZAN_SECONDS),
             azanMinutes = settingsDao.get(AppSettingKeys.FRIDAY_AZAN_MINUTES),
-        ).normalizedTiming()
+        ).normalizedTiming().withPlaylists(playlistDao.getAll())
 
     override suspend fun updateConfig(
         config: FridayConfig,
         adminId: String?,
         ip: String?,
     ): Outcome<FridayConfig> {
-        Validators.fridayConfig(config)?.let { return Outcome.Failure(it) }
+        val audioIds = normalizeAudioPlaylist(config.audioAssetIds, config.audioAssetId)
+        val mainIds = normalizeAudioPlaylist(config.mainAudioAssetIds, config.mainAudioAssetId)
+        val normalized = config.copy(
+            audioAssetIds = audioIds,
+            audioAssetId = audioIds.firstOrNull(),
+            mainAudioAssetIds = mainIds,
+            mainAudioAssetId = mainIds.firstOrNull(),
+        )
+        Validators.fridayConfig(normalized)?.let { return Outcome.Failure(it) }
         return dbOutcome {
-            if (config.audioEnabled) {
-                val asset = config.audioAssetId?.let { database.mediaAssetDao().getById(it) }
-                    ?: throw DomainError.Validation("audioAssetId", "Pilih audio prioritas Jumat.")
-                if (asset.kind != "AUDIO") {
-                    throw DomainError.Validation("audioAssetId", "Asset harus berupa audio.")
-                }
-            }
-            if (config.mainAudioEnabled) {
-                val asset = config.mainAudioAssetId?.let { database.mediaAssetDao().getById(it) }
-                    ?: throw DomainError.Validation("mainAudioAssetId", "Pilih audio utama Jumat.")
-                if (asset.kind != "AUDIO") {
-                    throw DomainError.Validation("mainAudioAssetId", "Asset harus berupa audio.")
-                }
-            }
+            validatePlaylist(
+                ids = audioIds,
+                enabled = normalized.audioEnabled,
+                field = "audioAssetIds",
+                label = "audio prioritas Jumat",
+            )
+            validatePlaylist(
+                ids = mainIds,
+                enabled = normalized.mainAudioEnabled,
+                field = "mainAudioAssetIds",
+                label = "audio utama Jumat",
+            )
             val now = clock.nowMillis()
-            val saved = config.copy(updatedAt = now)
+            val saved = normalized.copy(updatedAt = now)
             database.withTransaction {
                 dao.upsertConfig(saved.toEntity())
                 putMainAudioSettings(saved, now)
                 putFridayTimingSettings(saved, now)
+                replacePlaylist(AudioPlaylistSlot.FRIDAY_TARHIM, saved.audioAssetIds)
+                replacePlaylist(AudioPlaylistSlot.FRIDAY_MAIN, saved.mainAudioAssetIds)
                 audit.record(
                     adminId = adminId,
                     action = "FRIDAY_CONFIG_UPDATE",
@@ -123,6 +135,60 @@ class RoomFridayRepository(
             }
             saved
         }
+    }
+
+    private suspend fun validatePlaylist(
+        ids: List<String>,
+        enabled: Boolean,
+        field: String,
+        label: String,
+    ) {
+        if (ids.size > AudioPlaylistSlot.MAX_TRACKS) {
+            throw DomainError.Validation(
+                field,
+                "Maksimal ${AudioPlaylistSlot.MAX_TRACKS} audio untuk $label.",
+            )
+        }
+        if (enabled && ids.isEmpty()) {
+            throw DomainError.Validation(field, "Pilih $label.")
+        }
+        ids.forEach { id ->
+            val asset = database.mediaAssetDao().getById(id)
+                ?: throw DomainError.Validation(field, "Audio tidak ditemukan.")
+            if (asset.kind != "AUDIO") {
+                throw DomainError.Validation(field, "Asset harus berupa audio.")
+            }
+        }
+    }
+
+    private suspend fun replacePlaylist(slotKey: String, assetIds: List<String>) {
+        playlistDao.deleteBySlot(slotKey)
+        if (assetIds.isNotEmpty()) {
+            playlistDao.upsertAll(audioPlaylistEntities(slotKey, assetIds))
+        }
+    }
+
+    private fun FridayConfig.withPlaylists(
+        tracks: List<AudioPlaylistTrackEntity>,
+    ): FridayConfig {
+        val tarhim = normalizeAudioPlaylist(
+            tracks.filter { it.slotKey == AudioPlaylistSlot.FRIDAY_TARHIM }
+                .sortedBy { it.sortOrder }
+                .map { it.assetId },
+            audioAssetId,
+        )
+        val main = normalizeAudioPlaylist(
+            tracks.filter { it.slotKey == AudioPlaylistSlot.FRIDAY_MAIN }
+                .sortedBy { it.sortOrder }
+                .map { it.assetId },
+            mainAudioAssetId,
+        )
+        return copy(
+            audioAssetIds = tarhim,
+            audioAssetId = tarhim.firstOrNull(),
+            mainAudioAssetIds = main,
+            mainAudioAssetId = main.firstOrNull(),
+        )
     }
 
     private suspend fun putMainAudioSettings(config: FridayConfig, now: Long) {

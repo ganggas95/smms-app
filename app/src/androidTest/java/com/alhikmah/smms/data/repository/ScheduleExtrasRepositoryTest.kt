@@ -7,6 +7,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.alhikmah.smms.data.db.AppDatabase
 import com.alhikmah.smms.data.db.entity.MediaAssetEntity
 import com.alhikmah.smms.domain.Outcome
+import com.alhikmah.smms.domain.model.AudioEvent
 import com.alhikmah.smms.domain.model.AudioMarker
 import com.alhikmah.smms.domain.model.AudioMarkerSlot
 import com.alhikmah.smms.domain.model.AuxiliaryTime
@@ -15,6 +16,7 @@ import com.alhikmah.smms.domain.model.FridayConfig
 import com.alhikmah.smms.domain.model.InspirationCategory
 import com.alhikmah.smms.domain.model.InspirationItem
 import com.alhikmah.smms.domain.model.MediaKind
+import com.alhikmah.smms.domain.model.PrayerName
 import com.alhikmah.smms.platform.AppClock
 import java.io.File
 import java.time.Instant
@@ -109,6 +111,58 @@ class ScheduleExtrasRepositoryTest {
 
         val missing = assertIs<Outcome.Failure>(media.replaceAudioMarkers(markers.drop(1)))
         assertEquals("VALIDATION_ERROR", missing.error.code)
+    }
+
+
+    @Test
+    fun audioPlaylistsPersistAndProtectReferencedAssets() = runBlocking {
+        listOf("a", "b", "c").forEach { id ->
+            database.mediaAssetDao().upsert(
+                MediaAssetEntity(
+                    id = id,
+                    kind = MediaKind.AUDIO.id,
+                    title = "Audio $id",
+                    sourceType = "URL",
+                    url = "https://example.com/$id.mp3",
+                    durationMs = 60_000,
+                ),
+            )
+        }
+        val events = PrayerName.entries.map { prayer ->
+            AudioEvent(
+                prayer = prayer,
+                leadMinutes = 15,
+                loop = false,
+                enabled = prayer == PrayerName.SUBUH,
+                assetIds = if (prayer == PrayerName.SUBUH) listOf("a", "b") else emptyList(),
+            )
+        }
+
+        val saved = assertIs<Outcome.Success<List<AudioEvent>>>(media.replaceAudioEvents(events)).value
+        val subuh = saved.first { it.prayer == PrayerName.SUBUH }
+        assertEquals(listOf("a", "b"), subuh.assetIds)
+        assertEquals("a", subuh.assetId)
+
+        val missing = events.map { event ->
+            if (event.prayer == PrayerName.ZUHUR) {
+                event.copy(enabled = true, assetIds = emptyList(), assetId = null)
+            } else {
+                event
+            }
+        }
+        assertIs<Outcome.Failure>(media.replaceAudioEvents(missing))
+
+        val config = FridayConfig(
+            enabled = true,
+            audioEnabled = true,
+            audioLeadMinutes = 15,
+            audioLoop = true,
+            audioAssetIds = listOf("a", "c"),
+        )
+        assertIs<Outcome.Success<FridayConfig>>(friday.updateConfig(config))
+        assertEquals(listOf("a", "c"), friday.getConfig().audioAssetIds)
+
+        assertIs<Outcome.Failure>(media.deleteAsset("a"))
     }
 
     @Test

@@ -3,6 +3,7 @@ package com.alhikmah.smms.domain.validation
 import com.alhikmah.smms.domain.DomainError
 import com.alhikmah.smms.domain.model.Announcement
 import com.alhikmah.smms.domain.model.AudioMarker
+import com.alhikmah.smms.domain.model.AudioPlaylistSlot
 import com.alhikmah.smms.domain.model.AuxiliaryTime
 import com.alhikmah.smms.domain.model.DisplayConfig
 import com.alhikmah.smms.domain.model.FridayConfig
@@ -91,15 +92,25 @@ object Validators {
         if (config.shalatMinutes !in 5..10) {
             return DomainError.Validation("shalatMinutes", "Durasi shalat Jumat harus 5–10 menit")
         }
-        if (config.audioEnabled && config.audioAssetId.isNullOrBlank()) {
+        val audioIds = config.audioAssetIds.ifEmpty { listOfNotNull(config.audioAssetId) }
+        val mainAudioIds = config.mainAudioAssetIds.ifEmpty { listOfNotNull(config.mainAudioAssetId) }
+        if (audioIds.size > AudioPlaylistSlot.MAX_TRACKS ||
+            mainAudioIds.size > AudioPlaylistSlot.MAX_TRACKS
+        ) {
             return DomainError.Validation(
-                "audioAssetId",
+                "audioAssetIds",
+                "Maksimal ${AudioPlaylistSlot.MAX_TRACKS} audio per slot.",
+            )
+        }
+        if (config.audioEnabled && audioIds.isEmpty()) {
+            return DomainError.Validation(
+                "audioAssetIds",
                 "Pilih audio prioritas Jumat atau nonaktifkan pemutaran audio.",
             )
         }
-        if (config.mainAudioEnabled && config.mainAudioAssetId.isNullOrBlank()) {
+        if (config.mainAudioEnabled && mainAudioIds.isEmpty()) {
             return DomainError.Validation(
-                "mainAudioAssetId",
+                "mainAudioAssetIds",
                 "Pilih audio utama Jumat atau nonaktifkan audio utama.",
             )
         }

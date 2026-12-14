@@ -106,6 +106,7 @@ class DatabaseSeeder(
                     },
                 )
             }
+            AudioPlaylistBackfill.run(database)
         }
     }
 

@@ -121,7 +121,7 @@ internal fun HeroDisplayScreen(
                                     modifier = Modifier.fillMaxSize(),
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    HeroEmptyPrayerState(compact)
+                                    HeroEmptyPrayerState(compact, frame.clockWarning)
                                 }
                             }
                         }
@@ -148,7 +148,11 @@ internal fun HeroDisplayScreen(
                                 .fillMaxWidth()
                                 .padding(horizontal = if (compact) 16.dp else 24.dp),
                         ) {
-                            RunningTextTicker(text = ticker, compact = true)
+                            RunningTextTicker(
+                                text = ticker,
+                                compact = true,
+                                boldRanges = frame.runningTextBoldRanges,
+                            )
                         }
                     }
                     if (frame.prayerRows.isNotEmpty()) {
@@ -166,7 +170,11 @@ internal fun HeroDisplayScreen(
                             .fillMaxWidth()
                             .padding(horizontal = if (compact) 16.dp else 24.dp),
                     ) {
-                        RunningTextTicker(text = ticker, compact = true)
+                        RunningTextTicker(
+                            text = ticker,
+                            compact = true,
+                            boldRanges = frame.runningTextBoldRanges,
+                        )
                     }
                     Spacer(Modifier.height(8.dp))
                 }
@@ -502,7 +510,7 @@ private fun HeroPrayerStripItem(
 }
 
 @Composable
-private fun HeroEmptyPrayerState(compact: Boolean) {
+private fun HeroEmptyPrayerState(compact: Boolean, clockWarning: Boolean) {
     val theme = LocalDisplayTheme.current
     val shape = RoundedCornerShape(20.dp)
     Column(
@@ -515,14 +523,14 @@ private fun HeroEmptyPrayerState(compact: Boolean) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
-            text = "Jadwal shalat belum tersedia",
+            text = scheduleUnavailableTitle(clockWarning),
             style = MaterialTheme.typography.headlineSmall,
             color = theme.primaryText,
             fontWeight = FontWeight.SemiBold,
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            text = "Tambahkan jadwal dari dashboard atau sinkronkan EQuran.id.",
+            text = scheduleUnavailableHint(clockWarning),
             style = MaterialTheme.typography.bodyMedium,
             color = theme.mutedText,
             textAlign = TextAlign.Center,

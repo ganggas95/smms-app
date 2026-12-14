@@ -890,6 +890,12 @@ select.input { appearance: auto; min-width: 0; max-width: 100%; }
 .audio-event-row > div:first-child { display: flex; flex-direction: column; gap: 2px; }
 .audio-event-row .inline-field { flex-wrap: wrap; }
 .audio-event-row select { min-width: 0; }
+.audio-multi { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.audio-multi-selected { display: flex; flex-wrap: wrap; gap: 4px; }
+.audio-multi-list { display: flex; flex-direction: column; gap: 2px; max-height: 46vh; overflow-y: auto; margin: 12px 0; padding-right: 4px; }
+.audio-multi-row { padding: 8px 10px; margin: 0; border-bottom: 1px solid var(--line); }
+.audio-multi-row:last-child { border-bottom: 0; }
+.audio-multi-row span { min-width: 0; word-break: break-word; }
 .mini-input { width: 72px; flex: none; }
 .audio-assets { display: flex; flex-direction: column; gap: 10px; }
 .audio-asset { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: rgba(4, 16, 23, 0.3); }

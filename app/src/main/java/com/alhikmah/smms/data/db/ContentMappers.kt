@@ -85,7 +85,7 @@ fun AudioEventEntity.toDomain(): AudioEvent = AudioEvent(
 
 fun AudioEvent.toEntity(): AudioEventEntity = AudioEventEntity(
     prayerName = prayer.id,
-    assetId = assetId,
+    assetId = assetIds.firstOrNull() ?: assetId,
     leadMinutes = leadMinutes,
     loop = loop,
     enabled = enabled,
@@ -103,7 +103,7 @@ fun AudioPriorityEventEntity.toDomain(): AudioPriorityEvent = AudioPriorityEvent
 
 fun AudioPriorityEvent.toEntity(): AudioPriorityEventEntity = AudioPriorityEventEntity(
     prayerName = prayer.id,
-    assetId = assetId,
+    assetId = assetIds.firstOrNull() ?: assetId,
     leadMinutes = leadMinutes,
     loop = loop,
     enabled = enabled,

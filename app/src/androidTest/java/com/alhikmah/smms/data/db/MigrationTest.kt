@@ -241,7 +241,70 @@ class MigrationTest {
         migrated.close()
     }
 
+
+    @Test
+    fun migrate7To8_createsAudioPlaylistsAndBackfillsLegacyAssets() {
+        helper.createDatabase(TEST_DB_7, 7).apply {
+            execSQL(
+                "INSERT INTO media_assets " +
+                    "(id, kind, category, title, source_type, url, file_path, mime_type, " +
+                    "size_bytes, duration_ms, created_at, updated_at) " +
+                    "VALUES ('asset-a', 'AUDIO', 'TARHIM', 'Tarhim', 'URL', " +
+                    "'https://example.com/a.mp3', NULL, 'audio/mpeg', 10, 60000, 1, 1)",
+            )
+            execSQL(
+                "INSERT INTO audio_events " +
+                    "(prayer_name, asset_id, lead_minutes, loop, enabled, updated_at) " +
+                    "VALUES ('SUBUH', 'asset-a', 15, 0, 1, 1)",
+            )
+            execSQL(
+                "INSERT INTO audio_priority_events " +
+                    "(prayer_name, asset_id, lead_minutes, loop, enabled, updated_at) " +
+                    "VALUES ('SUBUH', 'asset-a', 15, 1, 1, 1)",
+            )
+            execSQL(
+                "INSERT INTO friday_config " +
+                    "(id, enabled, audio_enabled, audio_asset_id, audio_lead_minutes, " +
+                    "audio_loop, khutbah_minutes, shalat_minutes, updated_at) " +
+                    "VALUES ('default', 1, 1, 'asset-a', 15, 1, 20, 10, 1)",
+            )
+            execSQL(
+                "INSERT INTO app_settings (key, value, updated_at) " +
+                    "VALUES ('friday.main_audio.asset_id', 'asset-a', 1)",
+            )
+            close()
+        }
+
+        val migrated = helper.runMigrationsAndValidate(
+            TEST_DB_7,
+            8,
+            true,
+            DatabaseMigrations.MIGRATION_7_8,
+        )
+
+        migrated.query(
+            "SELECT slot_key, asset_id FROM audio_playlist_tracks ORDER BY slot_key",
+        ).use { cursor ->
+            val rows = mutableListOf<Pair<String, String>>()
+            while (cursor.moveToNext()) {
+                rows += cursor.getString(0) to cursor.getString(1)
+            }
+            assertEquals(
+                listOf(
+                    "EVENT:SUBUH" to "asset-a",
+                    "FRIDAY:MAIN" to "asset-a",
+                    "FRIDAY:TARHIM" to "asset-a",
+                    "PRIORITY:SUBUH" to "asset-a",
+                ),
+                rows,
+            )
+        }
+
+        migrated.close()
+    }
+
     private companion object {
+        const val TEST_DB_7 = "smms-migration-7-8-test.db"
         const val TEST_DB_6 = "smms-migration-6-7-test.db"
         const val TEST_DB_5 = "smms-migration-5-6-test.db"
         const val TEST_DB_4 = "smms-migration-4-5-test.db"

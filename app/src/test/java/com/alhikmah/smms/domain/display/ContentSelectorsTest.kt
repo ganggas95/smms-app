@@ -126,7 +126,7 @@ class ContentSelectorsTest {
     }
 
     @Test
-    fun `non looping priority ends early and main resumes`() {
+    fun `non looping priority keeps the priority window until azan`() {
         val azan = date.atTime(LocalTime.parse("04:45")).atZone(zone).toInstant()
         val times = mapOf(PrayerName.SUBUH to LocalTime.parse("04:45"))
         val main = AudioEvent(PrayerName.SUBUH, asset.id, 60, loop = true, enabled = true)
@@ -150,7 +150,8 @@ class ContentSelectorsTest {
         )
 
         assertEquals(true, during?.priority)
-        assertEquals(false, after?.priority)
+        assertEquals(true, after?.priority)
+        assertEquals(shortAsset.title, after?.title)
     }
 
     @Test
@@ -228,6 +229,27 @@ class ContentSelectorsTest {
         assertTrue(ticker.contains("Al-Insyirah"))
         assertTrue(ticker.contains("إِنَّ"))
         assertTrue(!ticker.contains("HR. Ahmad"))
+    }
+
+    @Test
+    fun `ticker content marks the Arabic original and source as bold`() {
+        val items = listOf(
+            InspirationItem(
+                id = "quran-1",
+                category = InspirationCategory.QURAN,
+                arabicText = "إِنَّ مَعَ الْعُسْرِ يُسْرًا",
+                text = "Sesungguhnya bersama kesulitan ada kemudahan.",
+                source = "QS. Al-Insyirah: 6",
+                sortOrder = 1,
+            ),
+        )
+
+        val content = requireNotNull(InspirationFormatter.tickerContent(items))
+        val boldTexts = content.boldRanges.map { content.text.substring(it) }
+
+        assertTrue(boldTexts.contains("إِنَّ مَعَ الْعُسْرِ يُسْرًا"))
+        assertTrue(boldTexts.contains("QS. Al-Insyirah: 6"))
+        assertEquals(InspirationFormatter.ticker(items), content.text)
     }
 
     @Test

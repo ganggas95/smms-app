@@ -158,6 +158,51 @@ class ContentRoutesTest {
         assertEquals(HttpStatusCode.BadRequest, response.status)
     }
 
+
+    @Test
+    fun `audio event and friday config accept playlists`() = testApplication {
+        val fixture = TestFixture()
+        runBlocking { fixture.seedAdmin() }
+        application { smmsApiModule(fixture.api) }
+        val client = cookieClient()
+        val csrf = login(client)
+
+        val events = client.put("/api/v1/audio-events") {
+            header("X-CSRF-Token", csrf)
+            contentType(ContentType.Application.Json)
+            setBody(
+                """
+                {"events":[
+                  {"prayer":"SUBUH","assetIds":["a","b"],"assetId":"a","leadMinutes":15,"loop":true,"enabled":true},
+                  {"prayer":"ZUHUR","assetIds":[],"leadMinutes":15,"loop":false,"enabled":false},
+                  {"prayer":"ASAR","assetIds":[],"leadMinutes":15,"loop":false,"enabled":false},
+                  {"prayer":"MAGRIB","assetIds":[],"leadMinutes":15,"loop":false,"enabled":false},
+                  {"prayer":"ISYA","assetIds":[],"leadMinutes":15,"loop":false,"enabled":false}
+                ]}
+                """.trimIndent(),
+            )
+        }
+        assertEquals(HttpStatusCode.OK, events.status)
+        assertTrue(events.bodyAsText().contains("\"assetIds\":[\"a\",\"b\"]"), events.bodyAsText())
+
+        val friday = client.put("/api/v1/friday/config") {
+            header("X-CSRF-Token", csrf)
+            contentType(ContentType.Application.Json)
+            setBody(
+                """
+                {"enabled":true,"audioEnabled":true,"audioAssetIds":["a","b"],"audioAssetId":"a",
+                 "audioLeadMinutes":15,"audioLoop":true,"mainAudioEnabled":true,
+                 "mainAudioAssetIds":["c"],"mainAudioAssetId":"c","mainAudioLeadMinutes":30,
+                 "mainAudioLoop":false,"preAzanSeconds":60,"azanMinutes":15,
+                 "khutbahMinutes":20,"shalatMinutes":10}
+                """.trimIndent(),
+            )
+        }
+        assertEquals(HttpStatusCode.OK, friday.status)
+        assertTrue(friday.bodyAsText().contains("\"audioAssetIds\":[\"a\",\"b\"]"), friday.bodyAsText())
+        assertTrue(friday.bodyAsText().contains("\"mainAudioAssetIds\":[\"c\"]"), friday.bodyAsText())
+    }
+
     private suspend fun login(client: HttpClient): String {
         val response = client.post("/api/v1/auth/login") {
             contentType(ContentType.Application.Json)

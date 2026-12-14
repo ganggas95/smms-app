@@ -23,6 +23,7 @@ import com.alhikmah.smms.domain.repository.OfficerRepository
 import com.alhikmah.smms.domain.repository.PrayerRepository
 import com.alhikmah.smms.domain.repository.RamadhanRepository
 import com.alhikmah.smms.domain.repository.SettingsRepository
+import com.alhikmah.smms.domain.time.TimeSync
 import com.alhikmah.smms.platform.AppClock
 import com.alhikmah.smms.server.security.AuthService
 import com.alhikmah.smms.server.security.CsrfService
@@ -69,6 +70,7 @@ class SmmsApi(
     val admins: AdminRepository,
     val audit: AuditRepository,
     val clock: AppClock,
-    val startedAtMillis: Long,
+    val timeSync: TimeSync? = null,
+    val uptimeMillis: () -> Long = { 0L },
     val sessionConfig: SessionConfig = SessionConfig(),
 )

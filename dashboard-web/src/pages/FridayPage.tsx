@@ -4,6 +4,7 @@ import { useAsyncData, useNotice } from "../lib/hooks";
 import { Link } from "../lib/router";
 import type { FridayConfig, FridayService, MediaAsset, MediaAssetList, Officer } from "../lib/types";
 import { FRIDAY_ROLES, ROLE_LABEL, formatDate, nextFridayIso, todayIso } from "../lib/format";
+import { AudioMultiSelect } from "../components/AudioMultiSelect";
 import { Badge, Button, Card, EmptyState, ErrorState, Field, InlineNotice, Loading, Modal, Notice, PageHeader, Tabs, Toolbar } from "../components/ui";
 
 type FridayTab = "schedule" | "config";
@@ -12,10 +13,6 @@ const TARHIM_CATEGORY = "TARHIM";
 
 function isTarhim(asset: MediaAsset): boolean {
   return asset.category?.toUpperCase() === TARHIM_CATEGORY;
-}
-
-function audioLabel(asset: MediaAsset): string {
-  return asset.category ? `${asset.title} · ${asset.category}` : asset.title;
 }
 
 interface FridayData {
@@ -60,19 +57,36 @@ export function FridayPage() {
     azanMinutes: 15,
     khutbahMinutes: 20,
     shalatMinutes: 10,
+    audioAssetIds: [],
+    mainAudioAssetIds: [],
   });
   const [configBusy, setConfigBusy] = useState(false);
   const [tab, setTab] = useState<FridayTab>("schedule");
 
   useEffect(() => {
-    if (data) setConfig(data.config);
+    if (!data) return;
+    const audioAssetIds = data.config.audioAssetIds?.length
+      ? data.config.audioAssetIds
+      : data.config.audioAssetId
+        ? [data.config.audioAssetId]
+        : [];
+    const mainAudioAssetIds = data.config.mainAudioAssetIds?.length
+      ? data.config.mainAudioAssetIds
+      : data.config.mainAudioAssetId
+        ? [data.config.mainAudioAssetId]
+        : [];
+    setConfig({ ...data.config, audioAssetIds, mainAudioAssetIds });
   }, [data]);
 
   const activeOfficers = (data?.officers ?? []).filter((officer) => officer.isActive);
   const tarhimAssets = (data?.audioAssets ?? []).filter(isTarhim);
   const otherAudioAssets = (data?.audioAssets ?? []).filter((asset) => !isTarhim(asset));
-  const selectedAudio = data?.audioAssets.find((asset) => asset.id === config.audioAssetId);
-  const selectedMainAudio = data?.audioAssets.find((asset) => asset.id === config.mainAudioAssetId);
+  const selectedAudio = data?.audioAssets.find(
+    (asset) => asset.id === (config.audioAssetIds ?? [])[0],
+  );
+  const selectedMainAudio = data?.audioAssets.find(
+    (asset) => asset.id === (config.mainAudioAssetIds ?? [])[0],
+  );
   const mainAudioCandidates = [...(data?.audioAssets ?? [])].sort((left, right) => {
     const rank = (asset: MediaAsset) => asset.category === "QURAN"
       ? 0
@@ -88,9 +102,9 @@ export function FridayPage() {
     setConfig((current) => ({
       ...current,
       mainAudioEnabled: enabled,
-      mainAudioAssetId: enabled && !current.mainAudioAssetId
-        ? (mainAudioCandidates[0]?.id ?? null)
-        : current.mainAudioAssetId,
+      mainAudioAssetIds: enabled && (current.mainAudioAssetIds ?? []).length === 0
+        ? [mainAudioCandidates[0]?.id ?? ""].filter(Boolean)
+        : (current.mainAudioAssetIds ?? []),
     }));
   }
 
@@ -99,9 +113,9 @@ export function FridayPage() {
       ...current,
       audioEnabled: enabled,
       // Tarhim is the usual Friday priority audio; preselect the first one when enabling.
-      audioAssetId: enabled && !current.audioAssetId
-        ? (tarhimAssets[0]?.id ?? null)
-        : current.audioAssetId,
+      audioAssetIds: enabled && (current.audioAssetIds ?? []).length === 0
+        ? [tarhimAssets[0]?.id ?? ""].filter(Boolean)
+        : (current.audioAssetIds ?? []),
     }));
   }
 
@@ -159,7 +173,7 @@ export function FridayPage() {
   }
 
   async function saveConfig() {
-    if (config.audioEnabled && !config.audioAssetId) {
+    if (config.audioEnabled && (config.audioAssetIds ?? []).length === 0) {
       show("error", "Pilih audio tarhim atau nonaktifkan audio prioritas Jumat.");
       return;
     }
@@ -167,7 +181,7 @@ export function FridayPage() {
       show("error", "Waktu mulai audio prioritas Jumat harus 1–60 menit sebelum azan.");
       return;
     }
-    if (config.mainAudioEnabled && !config.mainAudioAssetId) {
+    if (config.mainAudioEnabled && (config.mainAudioAssetIds ?? []).length === 0) {
       show("error", "Pilih audio utama Jumat atau nonaktifkan audio utama.");
       return;
     }
@@ -182,7 +196,16 @@ export function FridayPage() {
     }
     setConfigBusy(true);
     try {
-      const saved = await apiPut<FridayConfig>("/friday/config", config);
+      const audioAssetIds = config.audioAssetIds ?? [];
+      const mainAudioAssetIds = config.mainAudioAssetIds ?? [];
+      const payload: FridayConfig = {
+        ...config,
+        audioAssetIds,
+        mainAudioAssetIds,
+        audioAssetId: audioAssetIds[0] ?? null,
+        mainAudioAssetId: mainAudioAssetIds[0] ?? null,
+      };
+      const saved = await apiPut<FridayConfig>("/friday/config", payload);
       setConfig(saved);
       show("success", "Pengaturan Jumat disimpan.");
       reload();
@@ -300,7 +323,8 @@ export function FridayPage() {
           </div>
           <p className="muted small">
             Audio utama diputar lebih awal sebelum tarhim. Saat window audio prioritas (tarhim)
-            dimulai, audio utama diganti tarhim; keduanya berhenti tepat saat azan.
+            dimulai, audio utama diganti tarhim; keduanya berhenti tepat saat azan. Jika memilih
+            beberapa audio, urutannya diacak dan berlanjut otomatis.
           </p>
           <label className="checkbox-row">
             <input type="checkbox" checked={config.mainAudioEnabled} onChange={(event) => toggleMainAudio(event.target.checked)} />
@@ -311,14 +335,12 @@ export function FridayPage() {
               label="Audio utama"
               hint="Qur'an/Tilawah diurutkan lebih dulu; audio prioritas Jumat tetap tersedia."
             >
-              <select
-                className="input"
-                value={config.mainAudioAssetId ?? ""}
-                onChange={(event) => setConfig({ ...config, mainAudioAssetId: event.target.value || null })}
-              >
-                <option value="">— Pilih audio utama —</option>
-                {mainAudioCandidates.map((asset) => <option key={asset.id} value={asset.id}>{audioLabel(asset)}</option>)}
-              </select>
+              <AudioMultiSelect
+                assets={mainAudioCandidates}
+                value={config.mainAudioAssetIds ?? []}
+                onChange={(mainAudioAssetIds) => setConfig({ ...config, mainAudioAssetIds })}
+                title="Audio utama Jumat"
+              />
             </Field>
             <Field label="Mulai (menit sebelum azan)" hint="1–60 menit; harus lebih awal dari audio prioritas.">
               <input
@@ -354,7 +376,8 @@ export function FridayPage() {
           </div>
           <p className="muted small">
             Tarhim mulai setelah audio utama dan menggantikan audio utama serta audio global pada
-            Zuhur Jumat. Audio berhenti tepat saat azan.
+            Zuhur Jumat. Audio berhenti tepat saat azan; beberapa file diputar acak dan berlanjut
+            otomatis.
           </p>
           {tarhimAssets.length === 0 ? (
             <InlineNotice kind="warning">
@@ -379,19 +402,12 @@ export function FridayPage() {
                 ? "Belum ada audio kategori Tarhim."
                 : "Tarhim muncul lebih dulu; audio kategori lain tetap tersedia."}
             >
-              <select
-                className="input"
-                value={config.audioAssetId ?? ""}
-                onChange={(event) => setConfig({ ...config, audioAssetId: event.target.value || null })}
-              >
-                <option value="">— Pilih tarhim —</option>
-                {tarhimAssets.map((asset) => <option key={asset.id} value={asset.id}>{audioLabel(asset)}</option>)}
-                {otherAudioAssets.length > 0 ? (
-                  <optgroup label="Kategori audio lain">
-                    {otherAudioAssets.map((asset) => <option key={asset.id} value={asset.id}>{audioLabel(asset)}</option>)}
-                  </optgroup>
-                ) : null}
-              </select>
+              <AudioMultiSelect
+                assets={[...tarhimAssets, ...otherAudioAssets]}
+                value={config.audioAssetIds ?? []}
+                onChange={(audioAssetIds) => setConfig({ ...config, audioAssetIds })}
+                title="Audio prioritas Jumat (tarhim)"
+              />
             </Field>
             <Field label="Mulai (menit sebelum azan)" hint="1–60 menit.">
               <input

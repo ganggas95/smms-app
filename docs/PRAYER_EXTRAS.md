@@ -1,7 +1,7 @@
 # Audio Penanda, Waktu Tambahan, dan Mode Jumat
 
 **Status:** Selesai (SMMS 1.1.0)  
-**Database:** Room v7 / backup schema 7 (fitur Ramadhan menambah tabel `ramadhan_*`; tabel audio/waktu tambahan tidak berubah)
+**Database:** Room v8 / backup schema 8 (playlist audio pre-azan menambah tabel `audio_playlist_tracks`)
 **Dashboard:** `/audio`, `/prayers`, `/friday`, `/inspirations`
 
 ## 1. Audio penanda azan dan iqamah
@@ -38,7 +38,9 @@ Penanda iqamah > Penanda azan > Audio hitung mundur Imsak (Ramadhan) > Audio pri
 ## 2a. Audio prioritas global
 
 - Audio prioritas yang menggantikan audio utama sebelum azan memakai **satu konfigurasi**:
-  satu file, satu offset, satu opsi loop, satu toggle aktif.
+  satu atau beberapa file, satu offset, satu opsi loop, satu toggle aktif.
+- Jika lebih dari satu file dipilih, urutannya diacak dan file berikutnya diputar otomatis
+  sampai azan; opsi loop mengulang playlist sampai azan.
 - Dashboard hanya menampilkan satu form di `/audio`; konfigurasi diterapkan ke semua shalat.
 - Backend tetap menyimpan lima baris `audio_priority_events` (satu per shalat) agar kontrak API,
   backup, dan scheduler lama tetap kompatibel. UI selalu menulis kelima baris dengan nilai sama.
@@ -83,10 +85,12 @@ Hari Jumat memakai jadwal **Zuhur** sebagai waktu azan Jumat.
   - Pre-Azan/Azan → Muazin;
   - Khutbah → Khatib;
   - Shalat Jumat → Imam.
-- **Audio utama Jumat** opsional: satu file (mis. Qur'an/tilawah), mulai X menit sebelum azan.
+- **Audio utama Jumat** opsional: satu atau beberapa file (mis. Qur'an/tilawah), mulai X menit
+  sebelum azan; beberapa file diputar acak dan berlanjut otomatis.
   Audio ini diputar lebih awal dan berhenti saat window audio prioritas dimulai.
-- **Audio prioritas Jumat (tarhim)** opsional: satu file, mulai Y menit sebelum azan, menggantikan
-  audio utama, dan berhenti tepat saat azan. Jika keduanya aktif, X harus lebih besar dari Y.
+- **Audio prioritas Jumat (tarhim)** opsional: satu atau beberapa file, mulai Y menit sebelum azan,
+  menggantikan audio utama, dan berhenti tepat saat azan. Beberapa file diputar acak dan berlanjut
+  otomatis; loop mengulang playlist sampai azan. Jika keduanya aktif, X harus lebih besar dari Y.
 - Keduanya dikonfigurasi di tab **Pengaturan Jumat** pada halaman `/friday`. Audio utama disimpan
   di `app_settings` (`friday.main_audio.*`); audio prioritas tetap di `friday_config.audio*`.
   Jika salah satu audio Jumat aktif, audio global Zuhur ditekan agar tidak bentrok.
@@ -120,21 +124,24 @@ Semua endpoint mengikuti sesi admin, CSRF, dan IP allowlist yang sudah ada.
 
 ## 6. Database dan backup
 
-Tabel baru pada v6:
+Tabel baru pada v6/v8:
 
 | Tabel | Fungsi |
 |---|---|
+| `audio_playlist_tracks` | playlist audio utama, prioritas global, audio utama Jumat, dan tarhim |
 | `audio_markers` | 5 penanda azan + 1 iqamah |
 | `auxiliary_times` | Imsak/Terbit/Dhuha per tanggal |
 | `friday_config` | audio prioritas Jumat (tarhim), durasi khutbah/shalat, master switch |
 | `friday_inspiration_flags` | penanda konten Jumat-saja |
 
-Backup schema menjadi **6**. Backup v3–v5 tetap dapat direstore; tabel baru dibersihkan lalu
+Backup schema menjadi **8**. Backup v3–v7 tetap dapat direstore; tabel baru dibersihkan lalu
 default marker/Friday config dibuat ulang.
 
 ## 7. Batasan
 
 - Tidak ada transcode audio; format harus didukung ExoPlayer.
 - Marker memakai durasi file; file yang sangat panjang dipotong 5 menit.
-- Audio prioritas Jumat bersifat global (satu file untuk semua Jumat), bukan per tanggal.
+- Audio prioritas Jumat bersifat global (satu playlist untuk semua Jumat), bukan per tanggal.
+- Urutan acak stabil per window; aplikasi yang restart di tengah window memulai playlist dari awal.
+- Marker azan/iqamah dan audio Imsak tetap satu file karena bersifat satu momen.
 - Label overlay khutbah/shalat adalah teks bawaan; yang dapat diedit adalah running text Jumat.

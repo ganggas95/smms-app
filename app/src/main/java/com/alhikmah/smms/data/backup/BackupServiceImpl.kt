@@ -9,6 +9,7 @@ import com.alhikmah.smms.data.db.entity.AudioMarkerEntity
 import com.alhikmah.smms.data.db.entity.AudioPriorityEventEntity
 import com.alhikmah.smms.data.db.entity.DisplayConfigEntity
 import com.alhikmah.smms.data.db.entity.FridayConfigEntity
+import com.alhikmah.smms.data.repository.AudioPlaylistBackfill
 import com.alhikmah.smms.data.repository.AuditWriter
 import com.alhikmah.smms.data.repository.dbOutcome
 import com.alhikmah.smms.domain.DomainError
@@ -539,6 +540,7 @@ class BackupServiceImpl(
                 },
             )
         }
+        AudioPlaylistBackfill.run(database)
     }
 
     private fun restoreFiles(

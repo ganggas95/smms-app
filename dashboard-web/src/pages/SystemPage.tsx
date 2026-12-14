@@ -1,11 +1,35 @@
 import { useState } from "react";
-import { apiGet } from "../lib/api";
-import { useAsyncData, usePagination } from "../lib/hooks";
-import type { AuditPage, NetworkInfo, SystemStatus, VersionInfo } from "../lib/types";
+import { apiGet, apiPost, errorMessage } from "../lib/api";
+import { useAsyncData, useNotice, usePagination } from "../lib/hooks";
+import type { AuditPage, NetworkInfo, SystemStatus, TimeSyncResult, VersionInfo } from "../lib/types";
 import { formatDateTime, formatDuration } from "../lib/format";
-import { Badge, Button, Card, EmptyState, ErrorState, Loading, PageHeader, Pagination, Tabs, Toolbar } from "../components/ui";
+import { Badge, Button, Card, EmptyState, ErrorState, InlineNotice, Loading, Notice, PageHeader, Pagination, Tabs, Toolbar } from "../components/ui";
 
 type SystemTab = "overview" | "audit";
+
+const TIME_TRUST_LABEL: Record<string, string> = {
+  SYNCING: "Menyinkronkan...",
+  TRUSTED: "Tersinkron",
+  UNVERIFIED: "Belum terverifikasi",
+  INVALID: "Tidak valid",
+};
+
+const TIME_TRUST_TONE: Record<string, string> = {
+  SYNCING: "neutral",
+  TRUSTED: "teal",
+  UNVERIFIED: "amber",
+  INVALID: "amber",
+};
+
+function trustLabel(value: string | null | undefined): string {
+  if (!value) return "—";
+  return TIME_TRUST_LABEL[value] ?? value;
+}
+
+function trustTone(value: string | null | undefined): string {
+  if (!value) return "neutral";
+  return TIME_TRUST_TONE[value] ?? "neutral";
+}
 
 interface SystemData {
   status: SystemStatus;
@@ -24,6 +48,8 @@ export function SystemPage() {
     ]);
     return { status, network, version, audit };
   }, []);
+  const { notice, show, clear } = useNotice();
+  const [timeBusy, setTimeBusy] = useState<string | null>(null);
   const [typeFilter, setTypeFilter] = useState("");
   const [search, setSearch] = useState("");
   const [tab, setTab] = useState<SystemTab>("overview");
@@ -45,6 +71,38 @@ export function SystemPage() {
   if (error || !data) return <ErrorState message={error ?? "Status sistem tidak tersedia."} onRetry={reload} />;
 
   const types = [...new Set(data.audit.items.map((entry) => entry.entityType))].sort();
+  const timeTrust = data.status.timeTrust ?? (data.status.clockWarning ? "INVALID" : "TRUSTED");
+
+  async function syncAutomatically() {
+    setTimeBusy("auto");
+    try {
+      const result = await apiPost<TimeSyncResult>("/system/time/sync");
+      show("success", `Sinkronisasi waktu selesai: ${trustLabel(result.trust)}.`);
+      await reload();
+    } catch (syncError) {
+      show("error", errorMessage(syncError));
+    } finally {
+      setTimeBusy(null);
+    }
+  }
+
+  async function syncFromThisDevice() {
+    const applied = window.confirm(
+      "Gunakan jam dari perangkat ini untuk TV? Pastikan jam HP/PC ini sudah benar. " +
+        "Jika dashboard meminta login ulang setelahnya, masuk kembali.",
+    );
+    if (!applied) return;
+    setTimeBusy("manual");
+    try {
+      await apiPost<TimeSyncResult>("/system/time", { epochMillis: Date.now() });
+      show("success", "Jam TV diperbarui dari perangkat ini.");
+      await reload();
+    } catch (syncError) {
+      show("error", errorMessage(syncError));
+    } finally {
+      setTimeBusy(null);
+    }
+  }
 
   return (
     <div className="page-stack">
@@ -53,14 +111,49 @@ export function SystemPage() {
         description="Status server lokal, jaringan, versi aplikasi, dan jejak perubahan."
         actions={<Button variant="secondary" onClick={reload}>Segarkan</Button>}
       />
+      <Notice notice={notice} onClose={clear} />
       <div className="stat-grid">
         <div className={`stat ${data.status.databaseHealthy ? "teal" : "amber"}`}><span>Database</span><strong>{data.status.databaseHealthy ? "Sehat" : "Perlu cek"}</strong></div>
         <div className="stat"><span>Uptime</span><strong>{formatDuration(data.status.uptimeSeconds)}</strong></div>
         <div className="stat"><span>Port server</span><strong>{data.status.serverPort}</strong></div>
         <div className="stat"><span>Versi</span><strong>{data.version.version}</strong></div>
-        <div className={`stat ${data.status.clockWarning ? "amber" : "teal"}`}><span>Jam perangkat</span><strong>{data.status.clockWarning ? "Perlu dicek" : "Normal"}</strong></div>
+        <div className={`stat ${trustTone(timeTrust)}`}><span>Jam perangkat</span><strong>{trustLabel(timeTrust)}</strong></div>
         <div className={`stat ${data.status.homeLauncher ? "teal" : "amber"}`}><span>Auto-start</span><strong>{data.status.homeLauncher ? "SMMS Home" : "Belum"}</strong></div>
       </div>
+
+      <Card
+        title="Sinkronisasi waktu"
+        description="SMMS memakai jam aplikasi sendiri yang diverifikasi lewat NTP/HTTP. Jam sistem Android tidak diubah."
+        actions={<Badge tone={trustTone(timeTrust)}>{trustLabel(timeTrust)}</Badge>}
+      >
+        {data.status.clockWarning ? (
+          <InlineNotice kind="warning">
+            Jam perangkat terbukti tidak sesuai. Jadwal shalat dan audio ditahan sampai jam benar.
+            Sambungkan internet agar sinkronisasi otomatis berjalan, atau gunakan tombol di bawah.
+          </InlineNotice>
+        ) : null}
+        <dl className="kv">
+          <div><dt>Jam TV saat ini</dt><dd>{formatDateTime(data.status.deviceNow)}</dd></div>
+          <div><dt>Sumber jam</dt><dd>{data.status.timeSource ?? "—"}</dd></div>
+          <div><dt>Sinkron terakhir</dt><dd>{formatDateTime(data.status.lastTimeSyncAt)}</dd></div>
+          {data.status.timeSyncError ? (
+            <div><dt>Kendala terakhir</dt><dd>{data.status.timeSyncError}</dd></div>
+          ) : null}
+        </dl>
+        <div className="inline-group">
+          <Button onClick={syncAutomatically} disabled={timeBusy !== null}>
+            {timeBusy === "auto" ? "Menyinkronkan..." : "Sinkronkan otomatis"}
+          </Button>
+          <Button variant="secondary" onClick={syncFromThisDevice} disabled={timeBusy !== null}>
+            {timeBusy === "manual" ? "Menerapkan..." : "Gunakan jam perangkat ini"}
+          </Button>
+        </div>
+        <p className="muted small">
+          Tombol terakhir berguna jika TV tidak punya internet; pastikan jam HP/PC ini benar.
+          Untuk sinkronisasi EQuran lewat HTTPS, jam sistem TV tetap harus diatur otomatis.
+          Sinkronisasi otomatis hanya mengirim permintaan waktu NTP/HTTP, tanpa data pribadi.
+        </p>
+      </Card>
 
       <Tabs<SystemTab>
         active={tab}
@@ -93,11 +186,12 @@ export function SystemPage() {
             <div><dt>Backup terakhir</dt><dd>{formatDateTime(data.status.lastBackupAt)}</dd></div>
             <div><dt>Sync terakhir</dt><dd>{formatDateTime(data.status.lastSyncAt)}</dd></div>
             <div><dt>Tipe build</dt><dd>{data.version.buildType ?? "—"}</dd></div>
-            <div><dt>Peringatan jam</dt><dd>{data.status.clockWarning ? "Aktif" : "Tidak ada"}</dd></div>
+            <div><dt>Status jam</dt><dd>{trustLabel(timeTrust)}</dd></div>
           </dl>
           <p className="muted small">
             Server berjalan di perangkat TV. Tidak ada data yang dikirim ke layanan eksternal selain
-            permintaan sync EQuran.id bila diaktifkan.
+            permintaan sync EQuran.id bila diaktifkan dan permintaan waktu NTP/HTTP untuk
+            sinkronisasi jam.
           </p>
         </Card>
       </div>

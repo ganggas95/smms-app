@@ -349,6 +349,74 @@ object DatabaseMigrations {
         }
     }
 
+    val MIGRATION_7_8: Migration = object : Migration(7, 8) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `audio_playlist_tracks` (
+                    `slot_key` TEXT NOT NULL,
+                    `asset_id` TEXT NOT NULL,
+                    `sort_order` INTEGER NOT NULL,
+                    PRIMARY KEY(`slot_key`, `asset_id`),
+                    FOREIGN KEY(`asset_id`) REFERENCES `media_assets`(`id`)
+                        ON UPDATE NO ACTION ON DELETE RESTRICT
+                )
+                """.trimIndent(),
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_audio_playlist_tracks_asset_id` " +
+                    "ON `audio_playlist_tracks` (`asset_id`)",
+            )
+            db.execSQL(
+                """
+                INSERT OR IGNORE INTO `audio_playlist_tracks` (`slot_key`, `asset_id`, `sort_order`)
+                SELECT 'EVENT:' || `prayer_name`, `asset_id`, 0
+                FROM `audio_events`
+                WHERE `asset_id` IS NOT NULL
+                  AND `asset_id` <> ''
+                  AND EXISTS (SELECT 1 FROM `media_assets` WHERE `id` = `audio_events`.`asset_id`)
+                """.trimIndent(),
+            )
+            db.execSQL(
+                """
+                INSERT OR IGNORE INTO `audio_playlist_tracks` (`slot_key`, `asset_id`, `sort_order`)
+                SELECT 'PRIORITY:' || `prayer_name`, `asset_id`, 0
+                FROM `audio_priority_events`
+                WHERE `asset_id` IS NOT NULL
+                  AND `asset_id` <> ''
+                  AND EXISTS (
+                      SELECT 1 FROM `media_assets`
+                      WHERE `id` = `audio_priority_events`.`asset_id`
+                  )
+                """.trimIndent(),
+            )
+            db.execSQL(
+                """
+                INSERT OR IGNORE INTO `audio_playlist_tracks` (`slot_key`, `asset_id`, `sort_order`)
+                SELECT 'FRIDAY:TARHIM', `audio_asset_id`, 0
+                FROM `friday_config`
+                WHERE `audio_asset_id` IS NOT NULL
+                  AND `audio_asset_id` <> ''
+                  AND EXISTS (
+                      SELECT 1 FROM `media_assets`
+                      WHERE `id` = `friday_config`.`audio_asset_id`
+                  )
+                """.trimIndent(),
+            )
+            db.execSQL(
+                """
+                INSERT OR IGNORE INTO `audio_playlist_tracks` (`slot_key`, `asset_id`, `sort_order`)
+                SELECT 'FRIDAY:MAIN', `value`, 0
+                FROM `app_settings`
+                WHERE `key` = 'friday.main_audio.asset_id'
+                  AND `value` IS NOT NULL
+                  AND `value` <> ''
+                  AND EXISTS (SELECT 1 FROM `media_assets` WHERE `id` = `app_settings`.`value`)
+                """.trimIndent(),
+            )
+        }
+    }
+
     val ALL: Array<Migration> = arrayOf(
         MIGRATION_1_2,
         MIGRATION_2_3,
@@ -356,6 +424,7 @@ object DatabaseMigrations {
         MIGRATION_4_5,
         MIGRATION_5_6,
         MIGRATION_6_7,
+        MIGRATION_7_8,
     )
 
     private fun migrateMosques(db: SupportSQLiteDatabase) {

@@ -220,7 +220,10 @@ fun DisplayScreen(
                             )
                             ?.let { text ->
                                 Spacer(Modifier.height(10.dp))
-                                RunningTextTicker(text = text)
+                                RunningTextTicker(
+                                    text = text,
+                                    boldRanges = frame.runningTextBoldRanges,
+                                )
                             }
                         if (SHOW_DISPLAY_FOOTER) {
                             Spacer(Modifier.height(16.dp))
@@ -321,9 +324,15 @@ private fun LowPowerScreen(
             val next = frame.nextPrayer
             if (next == null) {
                 Text(
-                    text = "Jadwal shalat belum tersedia",
+                    text = scheduleUnavailableTitle(frame.clockWarning),
                     style = MaterialTheme.typography.titleLarge,
                     color = Color(0xFFFFD166),
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = scheduleUnavailableHint(frame.clockWarning),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFF8FB3BC),
                 )
             } else {
                 Text(
@@ -686,13 +695,13 @@ private fun NextPrayerCard(
             Text("menuju azan", style = MaterialTheme.typography.bodyLarge, color = theme.mutedText)
         } else {
             Text(
-                text = "Jadwal shalat belum tersedia",
+                text = scheduleUnavailableTitle(frame.clockWarning),
                 style = MaterialTheme.typography.headlineSmall,
                 color = theme.highlight,
             )
             Spacer(Modifier.height(12.dp))
             Text(
-                text = "Tambahkan jadwal dari dashboard atau sinkronkan EQuran.id.",
+                text = scheduleUnavailableHint(frame.clockWarning),
                 style = MaterialTheme.typography.bodyMedium,
                 color = theme.mutedText,
             )
@@ -792,13 +801,13 @@ private fun NextPrayerBanner(
         } else {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    text = "Jadwal shalat belum tersedia",
+                    text = scheduleUnavailableTitle(frame.clockWarning),
                     style = MaterialTheme.typography.headlineSmall,
                     color = theme.highlight,
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = "Tambahkan jadwal dari dashboard atau sinkronkan EQuran.id.",
+                    text = scheduleUnavailableHint(frame.clockWarning),
                     style = MaterialTheme.typography.bodyMedium,
                     color = theme.mutedText,
                 )
@@ -1526,20 +1535,24 @@ private fun YouTubeEmbedView(source: String) {
 }
 
 @Composable
-internal fun RunningTextTicker(text: String, compact: Boolean = false) {
+internal fun RunningTextTicker(
+    text: String,
+    compact: Boolean = false,
+    boldRanges: List<IntRange> = emptyList(),
+) {
     val theme = LocalDisplayTheme.current
     val textStyle = if (compact) {
-        MaterialTheme.typography.bodySmall
+        MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp, lineHeight = 22.sp)
     } else {
-        MaterialTheme.typography.bodyLarge
+        MaterialTheme.typography.titleMedium.copy(fontSize = 22.sp, lineHeight = 28.sp)
     }
     val infoStyle = if (compact) {
-        MaterialTheme.typography.labelSmall
+        MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp)
     } else {
-        MaterialTheme.typography.labelLarge
+        MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp)
     }
-    val barHeight = if (compact) 34.dp else 46.dp
-    val horizontalPadding = if (compact) 12.dp else 16.dp
+    val barHeight = if (compact) 44.dp else 58.dp
+    val horizontalPadding = if (compact) 14.dp else 18.dp
     val density = LocalDensity.current
     val speedPxPerSec = remember(density) { with(density) { 68.dp.toPx() } }
     val gapPx = remember(density) { with(density) { 96.dp.toPx() } }
@@ -1602,6 +1615,7 @@ internal fun RunningTextTicker(text: String, compact: Boolean = false) {
                         maxLines = 1,
                         softWrap = false,
                         overflow = TextOverflow.Clip,
+                        boldRanges = boldRanges,
                     )
                     if (cyclePx > 0f) {
                         SmartText(
@@ -1612,6 +1626,7 @@ internal fun RunningTextTicker(text: String, compact: Boolean = false) {
                             maxLines = 1,
                             softWrap = false,
                             overflow = TextOverflow.Clip,
+                            boldRanges = boldRanges,
                         )
                     }
                 },
@@ -1735,7 +1750,7 @@ private fun Footer(frame: DisplayFrame, network: NetworkState, setupPin: String?
             }
             if (frame.clockWarning) {
                 Text(
-                    text = "Waktu perangkat berubah — periksa pengaturan waktu",
+                    text = "Jam perangkat belum tersinkron — periksa pengaturan waktu TV",
                     style = MaterialTheme.typography.bodySmall,
                     color = theme.highlight,
                 )
@@ -1851,10 +1866,11 @@ internal fun SmartText(
     softWrap: Boolean = true,
     overflow: TextOverflow = TextOverflow.Clip,
     textAlign: TextAlign = TextAlign.Unspecified,
+    boldRanges: List<IntRange> = emptyList(),
 ) {
     val fonts = LocalSmmsFonts.current
-    val styled = remember(text, fonts) {
-        ArabicTextSupport.formatMixedText(text, fonts.googleSans, fonts.amiri)
+    val styled = remember(text, fonts, boldRanges) {
+        ArabicTextSupport.formatMixedText(text, fonts.googleSans, fonts.amiri, boldRanges)
     }
     Text(
         text = styled,

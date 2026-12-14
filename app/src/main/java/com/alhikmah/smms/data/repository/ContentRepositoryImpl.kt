@@ -3,6 +3,7 @@ package com.alhikmah.smms.data.repository
 import androidx.room.withTransaction
 import com.alhikmah.smms.data.db.AppDatabase
 import com.alhikmah.smms.data.db.entity.FridayInspirationFlagEntity
+import com.alhikmah.smms.data.db.entity.AudioPlaylistTrackEntity
 import com.alhikmah.smms.data.db.entity.MediaAssetEntity
 import com.alhikmah.smms.data.db.entity.RamadhanInspirationFlagEntity
 import com.alhikmah.smms.data.db.toDomain
@@ -13,6 +14,7 @@ import com.alhikmah.smms.domain.media.YouTubeUrlParser
 import com.alhikmah.smms.domain.model.AudioEvent
 import com.alhikmah.smms.domain.model.AudioMarker
 import com.alhikmah.smms.domain.model.AudioMarkerSlot
+import com.alhikmah.smms.domain.model.AudioPlaylistSlot
 import com.alhikmah.smms.domain.model.AudioPriorityEvent
 import com.alhikmah.smms.domain.model.InspirationCategory
 import com.alhikmah.smms.domain.model.InspirationItem
@@ -210,6 +212,7 @@ class RoomMediaRepository(
     private val assetDao = database.mediaAssetDao()
     private val audioDao = database.audioEventDao()
     private val priorityDao = database.audioPriorityEventDao()
+    private val playlistDao = database.audioPlaylistTrackDao()
     private val markerDao = database.audioMarkerDao()
     private val slideDao = database.mediaSlideDao()
 
@@ -217,10 +220,24 @@ class RoomMediaRepository(
         assetDao.observeAll().map { rows -> rows.map { it.toDomain() } }
 
     override fun observeAudioEvents(): Flow<List<AudioEvent>> =
-        audioDao.observeAll().map { rows -> rows.map { it.toDomain() } }
+        combine(audioDao.observeAll(), playlistDao.observeAll()) { rows, tracks ->
+            val bySlot = tracks.groupBy { it.slotKey }
+            rows.map { row ->
+                row.toDomain().withPlaylist(bySlot[AudioPlaylistSlot.event(
+                    PrayerName.fromId(row.prayerName) ?: PrayerName.SUBUH,
+                )].orEmpty().map { it.assetId })
+            }
+        }
 
     override fun observeAudioPriorityEvents(): Flow<List<AudioPriorityEvent>> =
-        priorityDao.observeAll().map { rows -> rows.map { it.toDomain() } }
+        combine(priorityDao.observeAll(), playlistDao.observeAll()) { rows, tracks ->
+            val bySlot = tracks.groupBy { it.slotKey }
+            rows.map { row ->
+                row.toDomain().withPlaylist(bySlot[AudioPlaylistSlot.priority(
+                    PrayerName.fromId(row.prayerName) ?: PrayerName.SUBUH,
+                )].orEmpty().map { it.assetId })
+            }
+        }
 
     override fun observeAudioMarkers(): Flow<List<AudioMarker>> =
         markerDao.observeAll().map { rows ->
@@ -236,10 +253,27 @@ class RoomMediaRepository(
     override suspend fun getAsset(id: String): MediaAsset? =
         assetDao.getById(id)?.toDomain()
 
-    override suspend fun getAudioEvents(): List<AudioEvent> = audioDao.getAll().map { it.toDomain() }
+    override suspend fun getAudioEvents(): List<AudioEvent> {
+        val bySlot = playlistDao.getAll().groupBy { it.slotKey }
+        return audioDao.getAll().map { row ->
+            row.toDomain().withPlaylist(
+                bySlot[AudioPlaylistSlot.event(
+                    PrayerName.fromId(row.prayerName) ?: PrayerName.SUBUH,
+                )].orEmpty().map { it.assetId },
+            )
+        }
+    }
 
-    override suspend fun getAudioPriorityEvents(): List<AudioPriorityEvent> =
-        priorityDao.getAll().map { it.toDomain() }
+    override suspend fun getAudioPriorityEvents(): List<AudioPriorityEvent> {
+        val bySlot = playlistDao.getAll().groupBy { it.slotKey }
+        return priorityDao.getAll().map { row ->
+            row.toDomain().withPlaylist(
+                bySlot[AudioPlaylistSlot.priority(
+                    PrayerName.fromId(row.prayerName) ?: PrayerName.SUBUH,
+                )].orEmpty().map { it.assetId },
+            )
+        }
+    }
 
     override suspend fun getAudioMarkers(): List<AudioMarker> {
         val rows = markerDao.getAll()
@@ -305,6 +339,7 @@ class RoomMediaRepository(
             val asset = assetDao.getById(id) ?: throw DomainError.NotFound("Media tidak ditemukan")
             if (assetDao.countAudioReferences(id) > 0 ||
                 assetDao.countAudioPriorityReferences(id) > 0 ||
+                playlistDao.countByAsset(id) > 0 ||
                 assetDao.countAudioMarkerReferences(id) > 0 ||
                 assetDao.countFridayAudioReferences(id) > 0 ||
                 assetDao.countRamadhanAudioReferences(id) > 0 ||
@@ -345,17 +380,42 @@ class RoomMediaRepository(
             if (event.leadMinutes !in 1..60) {
                 throw DomainError.Validation("leadMinutes", "Offset harus 1–60 menit.")
             }
-            if (event.enabled) {
-                val asset = event.assetId?.let { assetDao.getById(it) }
-                    ?: throw DomainError.Validation("assetId", "Pilih audio untuk ${event.prayer.label}.")
+            val ids = normalizeAudioPlaylist(event.assetIds, event.assetId)
+            if (ids.size > AudioPlaylistSlot.MAX_TRACKS) {
+                throw DomainError.Validation(
+                    "assetIds",
+                    "Maksimal ${AudioPlaylistSlot.MAX_TRACKS} audio per shalat.",
+                )
+            }
+            if (event.enabled && ids.isEmpty()) {
+                throw DomainError.Validation("assetIds", "Pilih audio untuk ${event.prayer.label}.")
+            }
+            ids.forEach { id ->
+                val asset = assetDao.getById(id)
+                    ?: throw DomainError.Validation("assetIds", "Audio tidak ditemukan.")
                 if (asset.kind != MediaKind.AUDIO.id) {
-                    throw DomainError.Validation("assetId", "Asset harus berupa audio.")
+                    throw DomainError.Validation("assetIds", "Asset harus berupa audio.")
                 }
             }
         }
+        val normalized = events.map { event ->
+            val ids = normalizeAudioPlaylist(event.assetIds, event.assetId)
+            event.copy(assetIds = ids, assetId = ids.firstOrNull())
+        }
         val now = clock.nowMillis()
         database.withTransaction {
-            audioDao.upsertAll(events.map { it.copy(updatedAt = now).toEntity() })
+            audioDao.upsertAll(normalized.map { it.copy(updatedAt = now).toEntity() })
+            normalized.forEach { event ->
+                val slot = AudioPlaylistSlot.event(event.prayer)
+                playlistDao.deleteBySlot(slot)
+                if (event.assetIds.isNotEmpty()) {
+                    playlistDao.upsertAll(
+                        event.assetIds.mapIndexed { index, assetId ->
+                            AudioPlaylistTrackEntity(slot, assetId, index)
+                        },
+                    )
+                }
+            }
             audit.record(
                 adminId = adminId,
                 action = "AUDIO_EVENT_UPDATE",
@@ -365,7 +425,7 @@ class RoomMediaRepository(
                 ip = ip,
             )
         }
-        audioDao.getAll().map { it.toDomain() }
+        getAudioEvents()
     }
 
     override suspend fun replaceAudioMarkers(
@@ -421,17 +481,45 @@ class RoomMediaRepository(
             if (event.leadMinutes !in 1..60) {
                 throw DomainError.Validation("leadMinutes", "Offset harus 1–60 menit.")
             }
-            if (event.enabled) {
-                val asset = event.assetId?.let { assetDao.getById(it) }
-                    ?: throw DomainError.Validation("assetId", "Pilih audio prioritas untuk ${event.prayer.label}.")
+            val ids = normalizeAudioPlaylist(event.assetIds, event.assetId)
+            if (ids.size > AudioPlaylistSlot.MAX_TRACKS) {
+                throw DomainError.Validation(
+                    "assetIds",
+                    "Maksimal ${AudioPlaylistSlot.MAX_TRACKS} audio per shalat.",
+                )
+            }
+            if (event.enabled && ids.isEmpty()) {
+                throw DomainError.Validation(
+                    "assetIds",
+                    "Pilih audio prioritas untuk ${event.prayer.label}.",
+                )
+            }
+            ids.forEach { id ->
+                val asset = assetDao.getById(id)
+                    ?: throw DomainError.Validation("assetIds", "Audio prioritas tidak ditemukan.")
                 if (asset.kind != MediaKind.AUDIO.id) {
-                    throw DomainError.Validation("assetId", "Asset harus berupa audio.")
+                    throw DomainError.Validation("assetIds", "Asset harus berupa audio.")
                 }
             }
         }
+        val normalized = events.map { event ->
+            val ids = normalizeAudioPlaylist(event.assetIds, event.assetId)
+            event.copy(assetIds = ids, assetId = ids.firstOrNull())
+        }
         val now = clock.nowMillis()
         database.withTransaction {
-            priorityDao.upsertAll(events.map { it.copy(updatedAt = now).toEntity() })
+            priorityDao.upsertAll(normalized.map { it.copy(updatedAt = now).toEntity() })
+            normalized.forEach { event ->
+                val slot = AudioPlaylistSlot.priority(event.prayer)
+                playlistDao.deleteBySlot(slot)
+                if (event.assetIds.isNotEmpty()) {
+                    playlistDao.upsertAll(
+                        event.assetIds.mapIndexed { index, assetId ->
+                            AudioPlaylistTrackEntity(slot, assetId, index)
+                        },
+                    )
+                }
+            }
             audit.record(
                 adminId = adminId,
                 action = "AUDIO_PRIORITY_UPDATE",
@@ -441,7 +529,7 @@ class RoomMediaRepository(
                 ip = ip,
             )
         }
-        priorityDao.getAll().map { it.toDomain() }
+        getAudioPriorityEvents()
     }
 
     override suspend fun saveMediaSlide(
@@ -540,3 +628,13 @@ class RoomMediaRepository(
 
 private fun defaultAudioMarkers(): List<AudioMarker> =
     AudioMarkerSlot.entries.map { AudioMarker(slot = it) }
+
+private fun AudioEvent.withPlaylist(playlist: List<String>): AudioEvent {
+    val ids = normalizeAudioPlaylist(playlist, assetId)
+    return copy(assetIds = ids, assetId = ids.firstOrNull())
+}
+
+private fun AudioPriorityEvent.withPlaylist(playlist: List<String>): AudioPriorityEvent {
+    val ids = normalizeAudioPlaylist(playlist, assetId)
+    return copy(assetIds = ids, assetId = ids.firstOrNull())
+}

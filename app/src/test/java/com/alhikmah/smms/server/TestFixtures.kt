@@ -64,6 +64,7 @@ import com.alhikmah.smms.domain.repository.PrayerRepository
 import com.alhikmah.smms.domain.repository.RamadhanRepository
 import com.alhikmah.smms.domain.repository.SessionRepository
 import com.alhikmah.smms.domain.repository.SettingsRepository
+import com.alhikmah.smms.domain.time.TimeSync
 import com.alhikmah.smms.domain.settings.AppSettingKeys
 import com.alhikmah.smms.domain.validation.Validators
 import com.alhikmah.smms.platform.AppClock
@@ -88,9 +89,14 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
 class TestClock(var current: Instant) : AppClock {
+    var info: com.alhikmah.smms.domain.time.TimeInfo =
+        com.alhikmah.smms.domain.time.TimeInfo()
+
     override fun now(): Instant = current
 
     override fun zone(): ZoneId = ZoneId.of("Asia/Makassar")
+
+    override val timeInfo: com.alhikmah.smms.domain.time.TimeInfo get() = info
 
     fun advanceMillis(millis: Long) {
         current = current.plusMillis(millis)
@@ -651,8 +657,8 @@ class FakeMediaRepository : MediaRepository {
 
     override suspend fun deleteAsset(id: String, adminId: String?, ip: String?): Outcome<Unit> {
         if (assets.value.none { it.id == id }) return Outcome.Failure(DomainError.NotFound("Tidak ditemukan"))
-        if (audio.value.any { it.assetId == id } ||
-            priorityAudio.value.any { it.assetId == id } ||
+        if (audio.value.any { it.assetId == id || it.assetIds.contains(id) } ||
+            priorityAudio.value.any { it.assetId == id || it.assetIds.contains(id) } ||
             markers.value.any { it.assetId == id } ||
             slides.value.any { it.assetId == id }
         ) {
@@ -676,6 +682,12 @@ class FakeMediaRepository : MediaRepository {
         if (events.any { it.leadMinutes !in 1..60 }) {
             return Outcome.Failure(DomainError.Validation("leadMinutes", "Offset harus 1–60 menit"))
         }
+        if (events.any {
+                it.enabled && it.assetIds.ifEmpty { listOfNotNull(it.assetId) }.isEmpty()
+            }
+        ) {
+            return Outcome.Failure(DomainError.Validation("assetIds", "Pilih audio"))
+        }
         audio.value = events
         return Outcome.Success(events)
     }
@@ -694,8 +706,11 @@ class FakeMediaRepository : MediaRepository {
         if (events.any { it.leadMinutes !in 1..60 }) {
             return Outcome.Failure(DomainError.Validation("leadMinutes", "Offset harus 1–60 menit"))
         }
-        if (events.any { it.enabled && it.assetId == null }) {
-            return Outcome.Failure(DomainError.Validation("assetId", "Pilih audio prioritas"))
+        if (events.any {
+                it.enabled && it.assetIds.ifEmpty { listOfNotNull(it.assetId) }.isEmpty()
+            }
+        ) {
+            return Outcome.Failure(DomainError.Validation("assetIds", "Pilih audio prioritas"))
         }
         priorityAudio.value = events
         return Outcome.Success(events)
@@ -1125,6 +1140,7 @@ class TestFixture(
     val audioPreview: AudioPreviewPlayer = NoopAudioPreviewPlayer,
     val focusBackground: FocusBackgroundRepository = NoopFocusBackgroundRepository,
     val focusPreview: FocusPreviewController = NoopFocusPreviewController,
+    val timeSync: TimeSync? = null,
 ) {
     val store = FakeStore()
     val hasher = PasswordHasher(cost = 4)
@@ -1193,7 +1209,8 @@ class TestFixture(
         admins = adminRepository,
         audit = auditRepository,
         clock = clock,
-        startedAtMillis = clock.nowMillis(),
+        timeSync = timeSync,
+        uptimeMillis = { 120_000L },
     )
 
     suspend fun seedAdmin(

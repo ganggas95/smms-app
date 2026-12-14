@@ -7,7 +7,7 @@ yang disajikan langsung dari APK. Fungsi inti tetap berjalan tanpa internet.
 **Status saat ini:** Phase 0–6 selesai, ditambah SMMS 1.1.0 (audio penanda azan/iqamah,
 waktu tambahan Imsak/Terbit/Dhuha, mode Jumat tanpa iqamah, running text khusus Jumat),
 SMMS 1.2.x (mode hemat daya malam dengan slide sederhana + peredupan visual, sync
-EQuran untuk Imsak/Terbit/Dhuha, satu audio prioritas global, audio utama Jumat + audio prioritas Jumat/tarhim,
+EQuran untuk Imsak/Terbit/Dhuha, playlist audio acak untuk audio utama/prioritas/tarhim, audio utama Jumat + audio prioritas Jumat/tarhim,
 logo masjid, dan mode SMMS sebagai Home app), serta SMMS 1.3.0 (fitur Ramadhan: petugas
 Tarawih per malam, audio hitung mundur Imsak 20/10/5/tepat waktu, slide petugas Tarawih,
 dan running text bercentang Ramadhan), ditambah SMMS 1.3.1 (tema Sinematik layar penuh,
@@ -16,7 +16,9 @@ header, dan perbaikan kontras kartu Jumat). Mode fokus full-screen untuk seluruh
 priority (azan, iqamah, recovery, khutbah, dan shalat Jumat) dengan wording per state,
 serta **SMMS 1.4.0** (pratinjau audio TV/perangkat, alur fokus Jumat dengan durasi yang
 dapat diatur, nama petugas otomatis, background full-screen + opacity, dan tombol tes
-preview 10 detik).
+preview 10 detik). SMMS juga memverifikasi jam dari NTP/HTTP, menahan jadwal saat jam
+perangkat terbukti salah (mode aman), dan menyediakan sinkronisasi jam manual dari dashboard
+LAN. Detail: [docs/TIME_SYNC.md](docs/TIME_SYNC.md).
 Fondasi lain tetap: data core, server/auth, sync EQuran.id, TV display, dashboard web,
 backup/restore, CSV, audio pra-shalat/prioritas, video/live termasuk YouTube Embed, 7 tema
 (termasuk template layar penuh `SINEMATIK`),
@@ -237,6 +239,7 @@ debug/release berhasil. Dashboard: `pnpm --dir dashboard-web run typecheck` dan
 - [Audio penanda, waktu tambahan, dan mode Jumat](docs/PRAYER_EXTRAS.md)
 - [Fitur Ramadhan: petugas Tarawih, Imsak, running text](docs/RAMADHAN.md)
 - [Mode hemat daya malam](docs/LOW_POWER.md)
+- [Sinkronisasi waktu TV & mode aman](docs/TIME_SYNC.md)
 - [Laporan Phase 5 — Reliability, Backup, CSV](docs/PHASE_5_REPORT.md)
 - [Laporan Phase 6 — Running text, audio, video](docs/PHASE_6_REPORT.md)
 - [Auto-start setelah reboot di Android TV](docs/AUTO_START.md)

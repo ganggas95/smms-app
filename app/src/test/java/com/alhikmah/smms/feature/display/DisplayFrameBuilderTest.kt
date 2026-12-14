@@ -120,6 +120,27 @@ class DisplayFrameBuilderTest {
     }
 
     @Test
+    fun `untrusted clock suppresses every time-derived display value`() {
+        val frame = build(clockTrusted = false)
+
+        assertFalse(frame.hasData)
+        assertNull(frame.nextPrayer)
+        assertNull(frame.countdownSeconds)
+        assertNull(frame.hijriDate)
+        assertTrue(frame.prayerRows.all { it.time == null && !it.isNext && !it.isMissing })
+        assertTrue(frame.missingPrayers.isEmpty())
+        assertFalse(frame.priority.isPriority)
+        assertFalse(frame.lowPower.active)
+        assertEquals(SlideType.PRAYER, frame.currentSlide)
+        assertTrue(frame.announcements.isEmpty())
+        assertNull(frame.media)
+        assertNull(frame.audioCue)
+        assertNull(frame.runningText)
+        assertNull(frame.attribution)
+        assertTrue(frame.fridays.isEmpty())
+    }
+
+    @Test
     fun `priority window is reflected in the frame`() {
         val beforeAzan = Instant.parse("2026-12-04T20:35:00Z") // 04:35 WITA
         val frame = build(now = beforeAzan)
@@ -357,6 +378,7 @@ class DisplayFrameBuilderTest {
         lowPowerConfig: LowPowerConfig = LowPowerConfig(),
         ramadhan: RamadhanDisplayState = RamadhanDisplayState(),
         countdownWording: CountdownWordingConfig = CountdownWordingConfig.DEFAULT,
+        clockTrusted: Boolean = true,
     ): DisplayFrame = DisplayFrameBuilder.build(
         now = now,
         zone = zone,
@@ -383,6 +405,7 @@ class DisplayFrameBuilderTest {
         lowPowerConfig = lowPowerConfig,
         ramadhan = ramadhan,
         countdownWording = countdownWording,
+        clockTrusted = clockTrusted,
     )
 
     private fun schedule(

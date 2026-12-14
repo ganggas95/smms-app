@@ -116,6 +116,7 @@ class DisplayViewModel(
         )
 
     private val data = MutableStateFlow(DisplayData())
+    private val clockTrustedState = MutableStateFlow(true)
     private val recomputeMutex = Mutex()
     private var hasEmittedFrame = false
     private var thresholds = PriorityThresholds()
@@ -123,7 +124,7 @@ class DisplayViewModel(
     private var lastPlanSignature: String = ""
     private var lastPriorityActive: Boolean = false
     private var lastLowPowerActive: Boolean = false
-    private val clockMonitor = ClockMonitor()
+    private var lastClockTrusted: Boolean? = null
 
     private val zoneFlow = mosques.observeProfile()
         .map { zoneOf(it) }
@@ -132,11 +133,11 @@ class DisplayViewModel(
     private val dateTicker = flow {
         while (true) {
             emit(Unit)
-            delay(30_000)
+            delay(5_000)
         }
     }
 
-    private val todayFlow = combine(dateTicker, zoneFlow) { _, zone ->
+    private val todayFlow = combine(dateTicker, zoneFlow, clockTrustedState) { _, zone, _ ->
         clock.now().atZone(zone).toLocalDate()
     }.distinctUntilChanged()
 
@@ -332,6 +333,19 @@ class DisplayViewModel(
         val zone = zoneOf(profile)
         val now = clock.now()
         val today = now.atZone(zone).toLocalDate()
+        val clockWarning = clock.timeInfo.isWarning
+        val clockTrusted = !clockWarning
+        if (lastClockTrusted != clockTrusted) {
+            // A sync can move the clock by days. Restart the rotation timeline and force the date
+            // flow to query the schedule for the new date immediately.
+            rotationStartedAt = now
+            lastClockTrusted = clockTrusted
+            clockTrustedState.value = clockTrusted
+        }
+        val previousNow = _clockState.value.now.toInstant()
+        if (Duration.between(previousNow, now).abs().toMillis() > CLOCK_JUMP_RESET_MILLIS) {
+            rotationStartedAt = now
+        }
         // Friday information is a normal rotation slide every day. The upcoming service is
         // selected from the repository flow (from today onward), not only on Friday/Thursday.
         val services = FridayDisplaySelector.upcoming(snapshot.friday.services, limit = 2)
@@ -347,16 +361,20 @@ class DisplayViewModel(
         val auxiliaryImsak = snapshot.auxiliaryTimes
             .firstOrNull { it.date == today && it.name == AuxiliaryTimeName.IMSAK }
             ?.time
-        val ramadhanState: RamadhanDisplayState = RamadhanResolver.resolve(
-            config = snapshot.ramadhan.config,
-            today = today,
-            now = now,
-            zone = zone,
-            prayerTimes = prayerTimes,
-            auxiliaryImsak = auxiliaryImsak,
-            assignments = snapshot.ramadhan.officers,
-            officerNames = officerNames,
-        )
+        val ramadhanState: RamadhanDisplayState = if (clockTrusted) {
+            RamadhanResolver.resolve(
+                config = snapshot.ramadhan.config,
+                today = today,
+                now = now,
+                zone = zone,
+                prayerTimes = prayerTimes,
+                auxiliaryImsak = auxiliaryImsak,
+                assignments = snapshot.ramadhan.officers,
+                officerNames = officerNames,
+            )
+        } else {
+            RamadhanDisplayState()
+        }
         val iqamahIntervals = snapshot.friday.people.core.rules.associate { it.prayer to it.intervalMinutes }
         val iqamahOverrides = snapshot.friday.people.core.overrides
             .filter { it.date == today }
@@ -366,22 +384,30 @@ class DisplayViewModel(
             prayer to today.atTime(time).atZone(zone).toInstant()
                 .plusSeconds(minutes * 60L)
         }.toMap()
-        val audioCue = AudioEventScheduler.resolve(
-            now = now,
-            zone = zone,
-            date = today,
-            prayerTimes = prayerTimes,
-            events = snapshot.audioEvents,
-            assets = assets,
-            priorityEvents = snapshot.audioPriorityEvents,
-            markers = snapshot.audioMarkers,
-            iqamahTimes = iqamahTimes,
-            fridayConfig = snapshot.fridayConfig,
-            isFriday = isFriday,
-            existingFilePaths = snapshot.existingFilePaths,
-            imsakSchedule = ramadhanState.imsakSchedule,
-        )
-        val hijri = profile?.let { HijriDateProvider.format(today, it.hijriOffsetDays) }
+        val audioCue = if (clockTrusted) {
+            AudioEventScheduler.resolve(
+                now = now,
+                zone = zone,
+                date = today,
+                prayerTimes = prayerTimes,
+                events = snapshot.audioEvents,
+                assets = assets,
+                priorityEvents = snapshot.audioPriorityEvents,
+                markers = snapshot.audioMarkers,
+                iqamahTimes = iqamahTimes,
+                fridayConfig = snapshot.fridayConfig,
+                isFriday = isFriday,
+                existingFilePaths = snapshot.existingFilePaths,
+                imsakSchedule = ramadhanState.imsakSchedule,
+            )
+        } else {
+            null
+        }
+        val hijri = if (clockTrusted) {
+            profile?.let { HijriDateProvider.format(today, it.hijriOffsetDays) }
+        } else {
+            null
+        }
 
         val elapsed = rotationStartedAt?.let { Duration.between(it, now).toMillis() } ?: 0L
         var frame = DisplayFrameBuilder.build(
@@ -411,6 +437,7 @@ class DisplayViewModel(
             existingFilePaths = snapshot.existingFilePaths,
             ramadhan = ramadhanState,
             countdownWording = snapshot.countdownWording,
+            clockTrusted = clockTrusted,
         )
 
         val signatureChanged = frame.planSignature != lastPlanSignature
@@ -460,9 +487,9 @@ class DisplayViewModel(
                 existingFilePaths = snapshot.existingFilePaths,
                 ramadhan = ramadhanState,
                 countdownWording = snapshot.countdownWording,
+                clockTrusted = clockTrusted,
             )
         }
-        clockMonitor.sample(clock.nowMillis(), System.nanoTime() / 1_000_000L)
         _clockState.value = DisplayClockState(
             now = frame.now,
             countdownSeconds = frame.countdownSeconds,
@@ -470,14 +497,14 @@ class DisplayViewModel(
         val currentFrame = _frame.value
         val normalizedFrame = if (!hasEmittedFrame) {
             hasEmittedFrame = true
-            frame.copy(clockWarning = clockMonitor.warning)
+            frame.copy(clockWarning = clockWarning)
         } else {
             // Preserve previous now/countdownSeconds on the structural frame so Compose
             // does not recompose the entire screen tree on every 1-second clock tick.
             frame.copy(
                 now = currentFrame.now,
                 countdownSeconds = currentFrame.countdownSeconds,
-                clockWarning = clockMonitor.warning,
+                clockWarning = clockWarning,
             )
         }
         if (normalizedFrame != currentFrame) {
@@ -564,6 +591,10 @@ class DisplayViewModel(
         val ramadhan: RamadhanData = RamadhanData(),
         val countdownWording: CountdownWordingConfig = CountdownWordingConfig.DEFAULT,
     )
+
+    private companion object {
+        const val CLOCK_JUMP_RESET_MILLIS = 5L * 60 * 1_000
+    }
 }
 
 class DisplayViewModelFactory(

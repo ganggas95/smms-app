@@ -194,7 +194,20 @@ export interface SystemStatus {
   lastBackupAt: number | null;
   lastSyncAt: number | null;
   clockWarning: boolean;
+  timeTrust?: string | null;
+  timeSource?: string | null;
+  lastTimeSyncAt?: number | null;
+  timeSyncError?: string | null;
+  deviceNow?: number | null;
   homeLauncher: boolean;
+}
+
+export interface TimeSyncResult {
+  trust: string;
+  source: string | null;
+  deviceNow: number;
+  lastSyncAt: number | null;
+  error: string | null;
 }
 
 export interface NetworkInfo {
@@ -357,6 +370,7 @@ export interface AudioEvent {
   leadMinutes: number;
   loop: boolean;
   enabled: boolean;
+  assetIds?: string[];
 }
 
 export interface AudioEvents {
@@ -410,6 +424,8 @@ export interface FridayConfig {
   azanMinutes: number;
   khutbahMinutes: number;
   shalatMinutes: number;
+  audioAssetIds?: string[];
+  mainAudioAssetIds?: string[];
 }
 
 export interface MediaSlide {
