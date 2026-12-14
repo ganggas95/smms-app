@@ -1,11 +1,11 @@
-# Pre-Production SMMS V1.4.0 — Google TV
+# Pre-Production SMMS V1.4.1 — Google TV
 
-**Tanggal:** 2026-12-11
+**Tanggal:** 2026-12-15
 
 **Target:** satu masjid, satu perangkat Google TV, local-first
 
-**Status:** siap untuk uji perangkat. Automated gate hijau (258 unit + 43 instrumented test), lint 0 error,
-release APK 1.4.0 sudah ditandatangani, dan verifikasi preview fokus di emulator TV lulus.
+**Status:** siap untuk uji perangkat. Automated gate hijau (340 unit + 45 instrumented test), lint 0 error,
+release APK 1.4.1 sudah ditandatangani, upgrade 1.4.0→1.4.1 di emulator TV lulus.
 UAT dan soak test perangkat masih harus dilakukan.
 
 Dokumen ini adalah panduan singkat untuk memasang, menguji, dan memutuskan kesiapan
@@ -20,14 +20,14 @@ rencana fitur di [SMMS_DEVELOPMENT_PLAN.md](SMMS_DEVELOPMENT_PLAN.md), dan test 
 | Aspek | Status | Bukti |
 |---|---|---|
 | Fitur inti FR-001 s.d. FR-016 | Selesai | Matriks §2 |
-| Fitur tambahan Phase 6 + tema + SMMS 1.1/1.2/1.3/1.3.1 | Selesai | Matriks §2, [PRAYER_EXTRAS.md](PRAYER_EXTRAS.md), [LOW_POWER.md](LOW_POWER.md), [RAMADHAN.md](RAMADHAN.md), [PHASE_6_REPORT.md](PHASE_6_REPORT.md), [DISPLAY_THEMES.md](DISPLAY_THEMES.md), [COUNTDOWN_WORDING.md](COUNTDOWN_WORDING.md) |
-| Unit test JVM | **258 test, 0 gagal** | `:app:testDebugUnitTest` |
-| Instrumented test | **43 test, 0 gagal** di emulator TV API 36 | `:app:connectedDebugAndroidTest` |
+| Fitur tambahan Phase 6 + tema + SMMS 1.1/1.2/1.3/1.3.1 + 1.4/1.4.1 | Selesai | Matriks §2, [PRAYER_EXTRAS.md](PRAYER_EXTRAS.md), [LOW_POWER.md](LOW_POWER.md), [RAMADHAN.md](RAMADHAN.md), [PHASE_6_REPORT.md](PHASE_6_REPORT.md), [DISPLAY_THEMES.md](DISPLAY_THEMES.md), [COUNTDOWN_WORDING.md](COUNTDOWN_WORDING.md) |
+| Unit test JVM | **340 test, 0 gagal** | `:app:testDebugUnitTest` |
+| Instrumented test | **45 test, 0 gagal** di emulator TV API 36 | `:app:connectedDebugAndroidTest` |
 | Lint | **0 error** | `:app:lintDebug` |
 | Build debug | Berhasil | `app-debug.apk` |
 | Build release + R8 | Berhasil | `app-release.apk` (signed) |
 | Dashboard typecheck + build | Berhasil | `pnpm build` (tsc + Vite) |
-| Smoke test release di emulator TV 4K | Install + health + dashboard 1.4.0 OK; preview fokus/background/audio lulus | §4, screenshot |
+| Smoke test release di emulator TV 4K | Upgrade 1.4.0→1.4.1, health versi 1.4.1, dashboard HTTP 200 | §4 |
 | Uji perangkat Google TV | **Belum** | Checklist §6 |
 | Soak 168 jam | **Belum** | §7 |
 | UAT takmir | **Belum** | §9 |
@@ -99,21 +99,21 @@ karena tampilan, audio, remote, dan jaringan hanya bisa divalidasi di perangkat.
 | Item | Nilai |
 |---|---|
 | APK build | `app/build/outputs/apk/release/app-release.apk` |
-| APK distribusi | `dist/smms-1.4.0-google-tv.apk` (salinan + `dist/release-info.txt`) |
+| APK distribusi | `dist/smms-1.4.1-google-tv.apk` (salinan + `dist/release-info.txt`) |
 | applicationId | `com.alhikmah.smms` |
-| versionName / versionCode | `1.4.0` / `15` |
-| Ukuran | 17.064.323 bytes (±16 MB) |
-| SHA-256 APK | `a9f4939f8da60e5dc6e2f87dfad48ec7968c1d7d179e1995182766a881271fc9` |
+| versionName / versionCode | `1.4.1` / `16` |
+| Ukuran | 17.133.723 bytes (±16 MB) |
+| SHA-256 APK | `ae7289914ba7a96b82e8946d2a66b782e99fbccc265142fbd4f334838fc65179` |
 | Signature | APK Signature Scheme v2, RSA 4096 |
 | Alias | `smms` |
 | Keystore | `keystore/smms-release.jks` (git-ignored) |
 | Properti signing | `keystore.properties` (git-ignored) |
 | Certificate SHA-256 | `23:CB:6D:15:9F:B4:B4:75:28:40:AB:93:9D:E9:20:9B:86:C1:EB:31:D7:69:24:ED:EF:B3:2B:3F:ED:83:33:30` |
-| Database | Room v7 / backup schema 7 |
+| Database | Room v8 / backup schema 8 |
 
-Upgrade dari 1.2.8: data lama dimigrasikan otomatis oleh Room 6→7. Tetap buat backup
-dashboard sebelum memasang APK. Backup v3–v6 masih dapat direstore; tabel Ramadhan
-dibersihkan bila tidak ada di manifest backup lama.
+Upgrade dari 1.4.0: data, jadwal, audio, tema, dan background tetap; Room memigrasikan
+database 7→8 untuk tabel playlist audio. Tetap buat backup dashboard sebelum memasang APK.
+Backup v3–v7 masih dapat direstore; playlist di-backfill dari konfigurasi satu-file lama.
 
 > **PENTING — amankan keystore.** Salin `keystore/smms-release.jks` dan password di
 > `keystore.properties` ke tempat aman (password manager + backup offline). Tanpa kunci ini,
@@ -179,6 +179,9 @@ Catatan: smoke test ini berasal dari rilis 1.2.2. Perubahan 1.2.3–1.3.0 (logo 
   `/api/v1/health` melaporkan versi 1.3.1 dan dashboard HTTP 200. Tema Sinematik, countdown
   azan/iqamah dengan wording kustom, detik + titik dua berkedip, dan perbaikan kontras kartu
   Jumat diverifikasi visual di emulator.
+- 1.4.1: automated gate hijau (340 unit test, 45 instrumented test, lint 0 error, build
+  debug/release, dashboard). Upgrade release 1.4.0→1.4.1 di emulator TV API 36 berhasil;
+  `/api/v1/health` melaporkan versi 1.4.1 dan dashboard HTTP 200, tanpa FATAL/ANR.
 
 Screenshot:
 
@@ -593,3 +596,21 @@ pnpm --dir dashboard-web run build
 - APK stable 1.4.0 / versionCode 15; tag `v1.4.0`; GitHub release stable (latest).
   Ukuran 17.064.323 bytes; SHA-256
   `a9f4939f8da60e5dc6e2f87dfad48ec7968c1d7d179e1995182766a881271fc9`.
+
+---
+
+## 14. Rilis stabil 1.4.1 — waktu TV, running text, playlist audio
+
+- **Sinkronisasi waktu TV**: NTP/HTTP dengan trusted app clock; mode aman `Waktu perangkat belum
+  benar` saat jam terbukti salah; sinkronisasi manual dari dashboard LAN.
+- **Running text**: ukuran teks diperbesar dan tulisan Arab serta sumber dibuat bold.
+- **Playlist audio**: hingga 20 file per slot untuk audio utama per shalat, audio prioritas
+  global, audio utama Jumat, dan tarhim; urutan acak, lanjut otomatis, loop sampai azan.
+- **Database**: Room 7→8 (`audio_playlist_tracks`); backup schema 8. Konfigurasi satu file lama
+  menjadi playlist satu item saat migrasi/restore.
+- **Kontrol daya sound system via ESP32** kini tersedia di stable 1.4.1.
+- Gate rilis: **340 unit test**, 45 instrumented test, lint 0 error, build debug/release,
+  dashboard typecheck/build.
+- APK stable 1.4.1 / versionCode 16; tag `v1.4.1`; GitHub release stable (latest).
+  Ukuran 17.133.723 bytes; SHA-256
+  `ae7289914ba7a96b82e8946d2a66b782e99fbccc265142fbd4f334838fc65179`.

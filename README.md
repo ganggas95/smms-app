@@ -7,18 +7,16 @@ yang disajikan langsung dari APK. Fungsi inti tetap berjalan tanpa internet.
 **Status saat ini:** Phase 0–6 selesai, ditambah SMMS 1.1.0 (audio penanda azan/iqamah,
 waktu tambahan Imsak/Terbit/Dhuha, mode Jumat tanpa iqamah, running text khusus Jumat),
 SMMS 1.2.x (mode hemat daya malam dengan slide sederhana + peredupan visual, sync
-EQuran untuk Imsak/Terbit/Dhuha, playlist audio acak untuk audio utama/prioritas/tarhim, audio utama Jumat + audio prioritas Jumat/tarhim,
-logo masjid, dan mode SMMS sebagai Home app), serta SMMS 1.3.0 (fitur Ramadhan: petugas
-Tarawih per malam, audio hitung mundur Imsak 20/10/5/tepat waktu, slide petugas Tarawih,
-dan running text bercentang Ramadhan), ditambah SMMS 1.3.1 (tema Sinematik layar penuh,
-countdown pra-azan/pra-iqamah dengan wording kustom, detik + titik dua berkedip pada jam
-header, dan perbaikan kontras kartu Jumat). Mode fokus full-screen untuk seluruh state
-priority (azan, iqamah, recovery, khutbah, dan shalat Jumat) dengan wording per state,
-serta **SMMS 1.4.0** (pratinjau audio TV/perangkat, alur fokus Jumat dengan durasi yang
-dapat diatur, nama petugas otomatis, background full-screen + opacity, dan tombol tes
-preview 10 detik). SMMS juga memverifikasi jam dari NTP/HTTP, menahan jadwal saat jam
-perangkat terbukti salah (mode aman), dan menyediakan sinkronisasi jam manual dari dashboard
-LAN. Detail: [docs/TIME_SYNC.md](docs/TIME_SYNC.md).
+EQuran untuk Imsak/Terbit/Dhuha, audio utama Jumat + audio prioritas Jumat/tarhim,
+logo masjid, dan mode SMMS sebagai Home app), SMMS 1.3.x (fitur Ramadhan, tema Sinematik,
+countdown pra-azan/pra-iqamah dengan wording kustom, dan perbaikan tampilan), serta
+**SMMS 1.4.0** (pratinjau audio TV/perangkat, alur fokus Jumat dengan durasi yang dapat
+diatur, nama petugas otomatis, background full-screen + opacity, dan tombol tes preview).
+**SMMS 1.4.1** menambahkan sinkronisasi jam TV NTP/HTTP dengan mode aman, running text
+lebih besar dengan tulisan Arab/sumber bold, playlist audio acak untuk audio utama,
+prioritas, audio utama Jumat, dan tarhim, serta kontrol daya sound system via ESP32.
+Detail: [docs/TIME_SYNC.md](docs/TIME_SYNC.md) dan
+[docs/PRAYER_EXTRAS.md](docs/PRAYER_EXTRAS.md).
 Fondasi lain tetap: data core, server/auth, sync EQuran.id, TV display, dashboard web,
 backup/restore, CSV, audio pra-shalat/prioritas, video/live termasuk YouTube Embed, 7 tema
 (termasuk template layar penuh `SINEMATIK`),
@@ -28,7 +26,7 @@ dan background TV. Release APK sudah ditandatangani dan siap diuji di Google TV.
 [docs/TV_PERFORMANCE.md](docs/TV_PERFORMANCE.md), [docs/PHASE_6_REPORT.md](docs/PHASE_6_REPORT.md), dan
 [docs/SMMS_DEVELOPMENT_PLAN.md](docs/SMMS_DEVELOPMENT_PLAN.md).
 
-Branch fitur `feat/esp32-sound-switch` menambahkan **kontrol manual daya sound system via ESP32**:
+Fitur **kontrol manual daya sound system via ESP32** tersedia di rilis 1.4.1:
 firmware di [`firmware/esp32-sound-switch`](firmware/esp32-sound-switch/README.md), halaman
 **Daya & Sound System** di dashboard, dan panduan di
 [docs/ESP32_SOUND_SWITCH.md](docs/ESP32_SOUND_SWITCH.md).
@@ -101,7 +99,7 @@ pnpm run typecheck
 Untuk uji perangkat, gunakan **release APK** yang sudah ditandatangani:
 
 ```bash
-adb install -r dist/smms-1.4.0-google-tv.apk
+adb install -r dist/smms-1.4.1-google-tv.apk
 # atau hasil build: app/build/outputs/apk/release/app-release.apk
 ```
 
