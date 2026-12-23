@@ -109,7 +109,7 @@ karena tampilan, audio, remote, dan jaringan hanya bisa divalidasi di perangkat.
 | applicationId | `com.alhikmah.smms` |
 | versionName / versionCode | `1.7.0` / `20` |
 | Ukuran | 17.220.195 bytes (±17 MB) |
-| SHA-256 APK | `9d81220725ba906cdc6ad27fe897ce4baa13fc62aaa25590030252d29227c157` |
+| SHA-256 APK | `b590116a07d99c3011e9431398b41c030519e3dd61fe991079781e8823743711` |
 | Signature | APK Signature Scheme v2, RSA 4096 |
 | Alias | `smms` |
 | Keystore | `keystore/smms-release.jks` (git-ignored) |
@@ -723,4 +723,4 @@ pnpm --dir dashboard-web run build
   (otomatisasi daya ESP32, RTC ESP32 sebagai sumber waktu, diagnostik reset/brownout, monitor suhu
   DS18B20) beserta dokumentasinya.
 - APK stable 1.7.0 / versionCode 20; ukuran 17.220.195 bytes; SHA-256
-  `9d81220725ba906cdc6ad27fe897ce4baa13fc62aaa25590030252d29227c157`.
+  `b590116a07d99c3011e9431398b41c030519e3dd61fe991079781e8823743711`.
