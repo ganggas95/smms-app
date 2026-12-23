@@ -471,6 +471,33 @@ export interface RamadhanOfficerList {
   items: RamadhanOfficer[];
 }
 
+export interface PengajianEvent {
+  id: string;
+  title: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  focusMode: boolean;
+  isEnabled: boolean;
+  hasImage: boolean;
+  imageVersion: number | null;
+  imageUrl: string | null;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface PengajianList {
+  items: PengajianEvent[];
+}
+
+export interface DisplayResolution {
+  width: number;
+  height: number;
+  detected: boolean;
+  detectedAt: number | null;
+  message: string;
+}
+
 export interface PowerStatus {
   enabled: boolean;
   configured: boolean;
@@ -482,6 +509,19 @@ export interface PowerStatus {
   ip?: string | null;
   rssiDbm?: number | null;
   uptimeSeconds?: number | null;
+  resetReason?: string | null;
+  resetReasonCode?: number | null;
+  bootCount?: number | null;
+  brownoutCount?: number | null;
+  temperatureC?: number | null;
+  temperatureValid?: boolean | null;
+  temperatureSensorReady?: boolean | null;
+  temperatureSensorCount?: number | null;
+  temperatureSensor?: string | null;
+  temperatureAgeSeconds?: number | null;
+  temperatureStatus?: string | null;
+  temperatureWarnC?: number | null;
+  temperatureCriticalC?: number | null;
   lastSeenAt?: number | null;
   lastError?: string | null;
 }
@@ -490,4 +530,10 @@ export interface PowerConfig {
   enabled: boolean;
   deviceUrl: string;
   hasToken: boolean;
+}
+
+export interface PowerAutomationConfig {
+  autoOnEnabled: boolean;
+  autoOnLeadSeconds: number;
+  autoOffEnabled: boolean;
 }

@@ -27,11 +27,13 @@ import com.alhikmah.smms.data.repository.RoomFridayRepository
 import com.alhikmah.smms.data.repository.RoomIqamahRepository
 import com.alhikmah.smms.data.repository.RoomMosqueRepository
 import com.alhikmah.smms.data.repository.RoomOfficerRepository
+import com.alhikmah.smms.data.repository.RoomPengajianRepository
 import com.alhikmah.smms.data.repository.RoomPrayerRepository
 import com.alhikmah.smms.data.repository.RoomRamadhanRepository
 import com.alhikmah.smms.data.repository.RoomSessionRepository
 import com.alhikmah.smms.data.repository.RoomSettingsRepository
 import com.alhikmah.smms.data.remote.Esp32PowerClient
+import com.alhikmah.smms.domain.power.PowerAutomationController
 import com.alhikmah.smms.domain.power.PowerDeviceClient
 import com.alhikmah.smms.domain.power.PowerSwitchService
 import com.alhikmah.smms.security.PasswordHasher
@@ -42,10 +44,13 @@ import com.alhikmah.smms.server.security.CsrfService
 import com.alhikmah.smms.server.security.IpAllowlist
 import com.alhikmah.smms.server.security.LoginRateLimiter
 import com.alhikmah.smms.platform.display.FocusPreviewControllerImpl
+import com.alhikmah.smms.platform.display.TvDisplayResolutionStore
 import com.alhikmah.smms.platform.media.TvMediaController
+import com.alhikmah.smms.platform.time.Esp32RtcTimeSource
 import com.alhikmah.smms.platform.time.HttpTimeSource
 import com.alhikmah.smms.platform.time.NetworkTimeSync
 import com.alhikmah.smms.platform.time.SntpTimeSource
+import com.alhikmah.smms.platform.time.TrustedTimeWriter
 import com.alhikmah.smms.server.security.SetupPinManager
 import com.alhikmah.smms.sync.EquranSyncService
 import com.alhikmah.smms.sync.SyncScheduler
@@ -112,6 +117,14 @@ class AppContainer(context: Context) {
     }
     val ramadhanRepository: RoomRamadhanRepository by lazy {
         RoomRamadhanRepository(database, clock, auditWriter)
+    }
+    val pengajianRepository: RoomPengajianRepository by lazy {
+        RoomPengajianRepository(
+            database = database,
+            directory = File(appContext.filesDir, "pengajian"),
+            clock = clock,
+            audit = auditWriter,
+        )
     }
     val announcementRepository: RoomAnnouncementRepository by lazy {
         RoomAnnouncementRepository(database, clock, auditWriter)
@@ -227,23 +240,6 @@ class AppContainer(context: Context) {
         )
     }
 
-    val timeSync: NetworkTimeSync by lazy {
-        NetworkTimeSync(
-            clock = clock,
-            settings = settingsRepository,
-            audit = auditRepository,
-            scope = appScope,
-            sources = listOf(
-                SntpTimeSource(monotonicMillis = monotonicMillis),
-                HttpTimeSource(monotonicMillis = monotonicMillis),
-            ),
-            log = { message -> Log.i(TAG, message) },
-        )
-    }
-
-
-    val mediaController: TvMediaController by lazy { TvMediaController(appContext) }
-
     val powerDeviceClient: PowerDeviceClient by lazy { Esp32PowerClient(httpClient) }
 
     val powerSwitchService: PowerSwitchService by lazy {
@@ -254,8 +250,44 @@ class AppContainer(context: Context) {
         )
     }
 
+    val powerAutomationController: PowerAutomationController by lazy {
+        PowerAutomationController(
+            power = powerSwitchService,
+            scope = appScope,
+            log = { message -> Log.i(TAG, message) },
+        )
+    }
+
+    val timeSync: NetworkTimeSync by lazy {
+        NetworkTimeSync(
+            clock = clock,
+            settings = settingsRepository,
+            audit = auditRepository,
+            scope = appScope,
+            sources = listOf(
+                SntpTimeSource(monotonicMillis = monotonicMillis),
+                Esp32RtcTimeSource(
+                    power = powerSwitchService,
+                    monotonicMillis = monotonicMillis,
+                ),
+                HttpTimeSource(monotonicMillis = monotonicMillis),
+            ),
+            timeWriter = TrustedTimeWriter { epochSeconds ->
+                powerSwitchService.writeDeviceTime(epochSeconds)
+            },
+            log = { message -> Log.i(TAG, message) },
+        )
+    }
+
+
+    val mediaController: TvMediaController by lazy { TvMediaController(appContext) }
+
     val focusPreviewController: FocusPreviewControllerImpl by lazy {
         FocusPreviewControllerImpl(clock = clock, scope = appScope)
+    }
+
+    val tvDisplayResolution: TvDisplayResolutionStore by lazy {
+        TvDisplayResolutionStore(settings = settingsRepository, clock = clock)
     }
 
     val smmsApi: SmmsApi by lazy {
@@ -278,6 +310,7 @@ class AppContainer(context: Context) {
             assignments = assignmentRepository,
             friday = fridayRepository,
             ramadhan = ramadhanRepository,
+            pengajian = pengajianRepository,
             announcements = announcementRepository,
             display = displayConfigRepository,
             background = displayBackgroundRepository,
@@ -295,6 +328,7 @@ class AppContainer(context: Context) {
             clock = clock,
             timeSync = timeSync,
             uptimeMillis = { monotonicMillis() - startedAtElapsedMillis },
+            tvResolution = { tvDisplayResolution.current() },
         )
     }
 

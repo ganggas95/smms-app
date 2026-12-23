@@ -69,7 +69,8 @@ Tema gelap tetap memakai aksen dan warna sorotan.
 
 ![Jam header Sinematik dengan detik kecil](assets/theme-sinematik-clock.png)
 
-**Batasan:** banner bukan kalender hari besar (mis. Maulid); label waktu tambahan tetap "Terbit"
+**Batasan:** banner bukan kalender hari besar (mis. Maulid) — untuk momen hari besar gunakan fitur
+[Pengajian](PENGAJIAN.md); label waktu tambahan tetap "Terbit"
 (bukan "Syuruq") agar konsisten dengan dashboard. Foto diperoleh dari unggahan takmir; tidak ada
 foto bawaan di APK.
 

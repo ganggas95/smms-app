@@ -5,8 +5,10 @@ import com.alhikmah.smms.domain.power.PowerConfigUpdate
 import com.alhikmah.smms.server.SmmsApi
 import com.alhikmah.smms.server.authPrincipal
 import com.alhikmah.smms.server.clientIp
+import com.alhikmah.smms.server.dto.PowerAutomationConfigDto
 import com.alhikmah.smms.server.dto.PowerConfigRequest
 import com.alhikmah.smms.server.dto.PowerSwitchRequest
+import com.alhikmah.smms.server.dto.toDomain
 import com.alhikmah.smms.server.dto.toDto
 import com.alhikmah.smms.server.receiveJson
 import com.alhikmah.smms.server.respondError
@@ -49,6 +51,32 @@ fun Route.powerRoutes(api: SmmsApi) {
                         "enabled" to outcome.value.enabled.toString(),
                         "deviceUrl" to outcome.value.deviceUrl,
                         "hasToken" to outcome.value.token.isNotBlank().toString(),
+                    ),
+                    ip = call.clientIp(),
+                )
+                call.respond(outcome.value.toDto())
+            }
+        }
+    }
+
+    get("/power/automation") {
+        call.respond(api.power.automationConfig().toDto())
+    }
+
+    put("/power/automation") {
+        val body = call.receiveJson<PowerAutomationConfigDto>() ?: return@put
+        when (val outcome = api.power.updateAutomationConfig(body.toDomain())) {
+            is Outcome.Failure -> call.respondError(outcome.error)
+            is Outcome.Success -> {
+                api.audit.record(
+                    adminId = call.authPrincipal().admin.id,
+                    action = "POWER_AUTOMATION_UPDATE",
+                    entityType = "power",
+                    entityId = "automation",
+                    summary = mapOf(
+                        "autoOnEnabled" to outcome.value.autoOnEnabled.toString(),
+                        "autoOnLeadSeconds" to outcome.value.autoOnLeadSeconds.toString(),
+                        "autoOffEnabled" to outcome.value.autoOffEnabled.toString(),
                     ),
                     ip = call.clientIp(),
                 )

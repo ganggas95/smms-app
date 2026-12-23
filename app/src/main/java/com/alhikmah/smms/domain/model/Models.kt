@@ -115,6 +115,7 @@ enum class SlideType(val id: String, val label: String) {
     TARAWIH("TARAWIH", "Petugas Tarawih"),
     ANNOUNCEMENTS("ANNOUNCEMENTS", "Pengumuman"),
     MEDIA("MEDIA", "Video / Live"),
+    PENGAJIAN("PENGAJIAN", "Banner Pengajian"),
     ;
 
     companion object {

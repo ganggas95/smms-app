@@ -1,0 +1,216 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="2000" height="1300" viewBox="0 0 2000 1300" role="img" aria-labelledby="judul">
+  <title id="judul">Skema wiring bersih kontaktor dan relay SRD-05VDC-SL-C</title>
+  <desc id="desc">Kontaktor S-N18 dengan MCB 2P di jalur utama. Terminal 1 dan 3 menerima L dan N dari MCB, terminal 2 dan 4 menuju amplifier. Relay SRD-05VDC-SL-C hanya menggerakkan koil A1/A2. Kontak NO relay ke A1, NC tidak dipakai, RC snubber paralel A1-A2.</desc>
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M 40 0 L 0 0 0 40" fill="none" stroke="#eef2f7" stroke-width="1"/></pattern>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#0f172a" flood-opacity="0.14"/></filter>
+    <style>
+      .title{font-family:Helvetica,Arial,sans-serif;font-size:34px;font-weight:700;fill:#0f172a}
+      .subtitle{font-family:Helvetica,Arial,sans-serif;font-size:17px;fill:#475569}
+      .card-title{font-family:Helvetica,Arial,sans-serif;font-size:18px;font-weight:700;fill:#0f172a}
+      .text{font-family:Helvetica,Arial,sans-serif;font-size:14px;fill:#1e293b}
+      .small{font-family:Helvetica,Arial,sans-serif;font-size:12px;fill:#475569}
+      .pin{font-family:Helvetica,Arial,sans-serif;font-size:13px;font-weight:700;fill:#0f172a}
+      .tag{font-family:Helvetica,Arial,sans-serif;font-size:11px;font-weight:700;fill:#0f172a}
+      .warn{font-family:Helvetica,Arial,sans-serif;font-size:14px;font-weight:700;fill:#991b1b}
+      .good{font-family:Helvetica,Arial,sans-serif;font-size:14px;font-weight:700;fill:#166534}
+      .wo{fill:none;stroke:#ffffff;stroke-width:15;stroke-linecap:round;stroke-linejoin:round}
+      .ws{fill:none;stroke:#0f172a;stroke-width:11;stroke-linecap:round;stroke-linejoin:round;opacity:.15}
+      .l{fill:none;stroke:#dc2626;stroke-width:8;stroke-linecap:round;stroke-linejoin:round}
+      .n{fill:none;stroke:#2563eb;stroke-width:8;stroke-linecap:round;stroke-linejoin:round}
+      .y{fill:none;stroke:#eab308;stroke-width:8;stroke-linecap:round;stroke-linejoin:round}
+      .pe{fill:none;stroke:#16a34a;stroke-width:8;stroke-linecap:round;stroke-linejoin:round}
+      .five{fill:none;stroke:#d946ef;stroke-width:7;stroke-linecap:round;stroke-linejoin:round}
+      .gnd{fill:none;stroke:#111827;stroke-width:7;stroke-linecap:round;stroke-linejoin:round}
+      .sig{fill:none;stroke:#7c3aed;stroke-width:7;stroke-linecap:round;stroke-linejoin:round}
+      .dot{stroke:#ffffff;stroke-width:2}
+    </style>
+  </defs>
+  <rect width="2000" height="1300" fill="#ffffff"/>
+  <rect width="2000" height="1300" fill="url(#grid)" opacity=".8"/>
+  <text x="50" y="55" class="title">SKEMA WIRING BERSIH — KONTAKTOR &amp; RELAY SRD-05VDC-SL-C</text>
+  <text x="50" y="88" class="subtitle">Kontrol beban amplifier via ESP32 · kontak utama kontaktor memutus L dan N · relay hanya menggerakkan koil A1/A2</text>
+
+  <!-- ===== CARDS ===== -->
+  <rect x="60" y="150" width="240" height="150" rx="14" fill="#f8fafc" stroke="#334155" stroke-width="2" filter="url(#shadow)"/>
+  <text x="78" y="180" class="card-title">SUMBER 220V</text>
+  <text x="78" y="202" class="text">L / N / PE</text>
+  <text x="78" y="224" class="small">AC 220V, 50 Hz</text>
+
+  <rect x="60" y="360" width="240" height="160" rx="14" fill="#ffffff" stroke="#334155" stroke-width="2" filter="url(#shadow)"/>
+  <text x="78" y="390" class="card-title">MCB 2P</text>
+  <text x="78" y="412" class="text">10 A</text>
+  <rect x="128" y="436" width="74" height="36" rx="6" fill="#3b82f6" stroke="#1e3a8a" stroke-width="2"/>
+  <text x="148" y="460" class="text" fill="#ffffff">ON</text>
+  <text x="78" y="504" class="small">L dan N diputus</text>
+
+  <rect x="600" y="150" width="500" height="450" rx="18" fill="#3b82f6" stroke="#1e40af" stroke-width="3" filter="url(#shadow)"/>
+  <text x="690" y="360" class="card-title" style="fill:#ffffff" font-size="24">KONTAKTOR</text>
+  <text x="690" y="386" class="small" style="fill:#dbeafe">Kontak utama: L 1–2, N 3–4</text>
+  <text x="690" y="408" class="small" style="fill:#dbeafe">5 dan 6 tidak dipakai</text>
+  <text x="690" y="470" class="small" style="fill:#dbeafe">Koil A1/A2 220VAC</text>
+  <text x="690" y="490" class="small" style="fill:#dbeafe">13/14 tidak dipakai</text>
+
+  <rect x="1500" y="170" width="350" height="170" rx="14" fill="#e2e8f0" stroke="#475569" stroke-width="2" filter="url(#shadow)"/>
+  <text x="1520" y="200" class="card-title">AMPLIFIER</text>
+  <text x="1520" y="222" class="text">Sound system</text>
+  <text x="1520" y="244" class="small">Stop kontak 16 A</text>
+  <text x="1520" y="266" class="small">L / N / PE</text>
+
+  <rect x="1220" y="360" width="430" height="220" rx="14" fill="#2563eb" stroke="#1e3a8a" stroke-width="2" filter="url(#shadow)"/>
+  <text x="1240" y="338" class="card-title">RELAY · SRD-05VDC-SL-C (5V)</text>
+  <text x="1450" y="500" class="card-title" style="fill:#ffffff" font-size="20">SONGLE</text>
+  <text x="1450" y="520" class="small" style="fill:#dbeafe">10A 250VAC · 5VDC</text>
+  <text x="1450" y="538" class="small" style="fill:#dbeafe">modul driver/optocoupler</text>
+
+  <rect x="690" y="720" width="280" height="100" rx="10" fill="#2563eb" stroke="#1e3a8a" stroke-width="2" filter="url(#shadow)"/>
+  <text x="710" y="748" class="small" style="fill:#ffffff" font-weight="700">RC SNUBBER / MOV</text>
+  <text x="710" y="770" class="small" style="fill:#dbeafe">paralel A1–A2</text>
+  <line x1="800" y1="750" x2="850" y2="750" stroke="#e2e8f0" stroke-width="4"/>
+  <line x1="800" y1="762" x2="850" y2="762" stroke="#e2e8f0" stroke-width="4"/>
+  <line x1="800" y1="774" x2="850" y2="774" stroke="#e2e8f0" stroke-width="4"/>
+
+  <rect x="1050" y="830" width="250" height="150" rx="14" fill="#ffffff" stroke="#334155" stroke-width="2" filter="url(#shadow)"/>
+  <text x="1066" y="858" class="card-title">PSU 5V</text>
+  <text x="1066" y="880" class="small">5V / 1A terpisah</text>
+  <text x="1066" y="900" class="small">F1 0,5A</text>
+  <text x="1066" y="920" class="small">untuk relay + ESP32</text>
+
+  <rect x="1420" y="830" width="300" height="150" rx="14" fill="#0f766e" stroke="#065f46" stroke-width="2" filter="url(#shadow)"/>
+  <text x="1438" y="858" class="card-title" style="fill:#ffffff">ESP32 DevKit</text>
+  <text x="1438" y="880" class="small" style="fill:#ccfbf1">GPIO27 → IN relay</text>
+  <text x="1438" y="900" class="small" style="fill:#ccfbf1">GND common</text>
+  <text x="1438" y="920" class="small" style="fill:#ccfbf1">5V dari PSU</text>
+
+  <!-- ===== WIRES: SOURCE / MCB ===== -->
+  <path d="M 160 300 L 160 360" class="wo"/><path d="M 160 300 L 160 360" class="l"/>
+  <path d="M 200 300 L 200 360" class="wo"/><path d="M 200 300 L 200 360" class="n"/>
+
+  <!-- source PE tag -->
+  <path d="M 240 300 L 240 342 L 260 342" class="wo"/><path d="M 240 300 L 240 342 L 260 342" class="pe"/>
+
+  <!-- MCB L to contactor 1 -->
+  <path d="M 160 520 L 300 520 L 300 610 L 700 610 L 700 580" class="ws"/><path d="M 160 520 L 300 520 L 300 610 L 700 610 L 700 580" class="wo"/><path d="M 160 520 L 300 520 L 300 610 L 700 610 L 700 580" class="l"/>
+  <circle cx="300" cy="520" r="5" class="dot" fill="#dc2626"/>
+  <!-- MCB N to contactor 3 -->
+  <path d="M 200 520 L 240 520 L 240 660 L 840 660 L 840 580" class="ws"/><path d="M 200 520 L 240 520 L 240 660 L 840 660 L 840 580" class="wo"/><path d="M 200 520 L 240 520 L 240 660 L 840 660 L 840 580" class="n"/>
+  <circle cx="500" cy="660" r="5" class="dot" fill="#2563eb"/>
+  <!-- N branch to A2 -->
+  <path d="M 500 660 L 500 640 L 650 640" class="wo"/><path d="M 500 660 L 500 640 L 650 640" class="n"/>
+
+  <!-- ===== WIRES: OUTPUTS ===== -->
+  <!-- 2 to amplifier L -->
+  <path d="M 700 140 L 700 110 L 1450 110 L 1450 220 L 1500 220" class="ws"/><path d="M 700 140 L 700 110 L 1450 110 L 1450 220 L 1500 220" class="wo"/><path d="M 700 140 L 700 110 L 1450 110 L 1450 220 L 1500 220" class="l"/>
+  <!-- 4 to amplifier N -->
+  <path d="M 840 140 L 840 125 L 1480 125 L 1480 260 L 1500 260" class="ws"/><path d="M 840 140 L 840 125 L 1480 125 L 1480 260 L 1500 260" class="wo"/><path d="M 840 140 L 840 125 L 1480 125 L 1480 260 L 1500 260" class="n"/>
+
+  <!-- ===== WIRES: CONTROL ===== -->
+  <!-- L_CTRL tag branch from MCB L -->
+  <path d="M 300 520 L 300 492 L 330 492" class="wo"/><path d="M 300 520 L 300 492 L 330 492" class="l"/>
+  <!-- Relay NO to A1 -->
+  <path d="M 1220 400 L 1110 400 L 1110 700 L 1050 700 L 1050 640" class="ws"/><path d="M 1220 400 L 1110 400 L 1110 700 L 1050 700 L 1050 640" class="wo"/><path d="M 1220 400 L 1110 400 L 1110 700 L 1050 700 L 1050 640" class="y"/>
+  <!-- Relay COM tag -->
+  <path d="M 1208 450 L 1220 450" class="l"/>
+  <!-- RC parallel A2/A1 -->
+  <path d="M 650 640 L 650 770 L 690 770" class="wo"/><path d="M 650 640 L 650 770 L 690 770" class="n"/>
+  <path d="M 1050 640 L 1050 770 L 970 770" class="wo"/><path d="M 1050 640 L 1050 770 L 970 770" class="y"/>
+
+  <!-- ===== WIRES: RELAY CONTROL ===== -->
+  <path d="M 1650 400 L 1690 400" class="wo"/><path d="M 1650 400 L 1690 400" class="five"/>
+  <path d="M 1650 450 L 1690 450" class="wo"/><path d="M 1650 450 L 1690 450" class="gnd"/>
+  <path d="M 1650 500 L 1690 500" class="wo"/><path d="M 1650 500 L 1690 500" class="sig"/>
+  <!-- PSU/ESP32 labels: lines to tags -->
+  <path d="M 1300 870 L 1330 870" class="five"/>
+  <path d="M 1300 910 L 1330 910" class="gnd"/>
+
+  <!-- ===== TERMINAL PADS ===== -->
+  <!-- source pins -->
+  <circle cx="160" cy="300" r="7" fill="#dc2626" stroke="#fff" stroke-width="2"/>
+  <circle cx="200" cy="300" r="7" fill="#2563eb" stroke="#fff" stroke-width="2"/>
+  <circle cx="240" cy="300" r="7" fill="#16a34a" stroke="#fff" stroke-width="2"/>
+  <!-- MCB pins -->
+  <circle cx="160" cy="360" r="7" fill="#dc2626" stroke="#fff" stroke-width="2"/>
+  <circle cx="200" cy="360" r="7" fill="#2563eb" stroke="#fff" stroke-width="2"/>
+  <circle cx="160" cy="520" r="7" fill="#dc2626" stroke="#fff" stroke-width="2"/>
+  <circle cx="200" cy="520" r="7" fill="#2563eb" stroke="#fff" stroke-width="2"/>
+
+  <!-- contactor terminals -->
+  <g font-family="Helvetica, Arial, sans-serif" font-size="22" font-weight="700" fill="#ffffff" text-anchor="middle">
+    <rect x="676" y="120" width="48" height="44" rx="6" fill="#1e3a8a" stroke="#ffffff" stroke-width="2"/><text x="700" y="151">2</text>
+    <rect x="816" y="120" width="48" height="44" rx="6" fill="#1e3a8a" stroke="#ffffff" stroke-width="2"/><text x="840" y="151">4</text>
+    <rect x="956" y="120" width="48" height="44" rx="6" fill="#1e3a8a" stroke="#ffffff" stroke-width="2"/><text x="980" y="151">6</text>
+    <rect x="676" y="560" width="48" height="44" rx="6" fill="#1e3a8a" stroke="#ffffff" stroke-width="2"/><text x="700" y="591">1</text>
+    <rect x="816" y="560" width="48" height="44" rx="6" fill="#1e3a8a" stroke="#ffffff" stroke-width="2"/><text x="840" y="591">3</text>
+    <rect x="956" y="560" width="48" height="44" rx="6" fill="#1e3a8a" stroke="#ffffff" stroke-width="2"/><text x="980" y="591">5</text>
+    <rect x="626" y="620" width="48" height="40" rx="6" fill="#64748b" stroke="#ffffff" stroke-width="2"/><text x="650" y="648" font-size="17">A2</text>
+    <rect x="1026" y="620" width="48" height="40" rx="6" fill="#64748b" stroke="#ffffff" stroke-width="2"/><text x="1050" y="648" font-size="17">A1</text>
+  </g>
+  <!-- relay output pads -->
+  <g font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">
+    <rect x="1196" y="378" width="48" height="44" rx="7" fill="#1e3a8a" stroke="#ffffff" stroke-width="2"/><text x="1220" y="405">NO</text>
+    <rect x="1196" y="428" width="48" height="44" rx="7" fill="#1e3a8a" stroke="#ffffff" stroke-width="2"/><text x="1220" y="455">COM</text>
+    <rect x="1196" y="478" width="48" height="44" rx="7" fill="#1e3a8a" stroke="#ffffff" stroke-width="2"/><text x="1220" y="505">NC</text>
+    <rect x="1626" y="378" width="48" height="44" rx="7" fill="#1e3a8a" stroke="#ffffff" stroke-width="2"/><text x="1650" y="405">VCC</text>
+    <rect x="1626" y="428" width="48" height="44" rx="7" fill="#1e3a8a" stroke="#ffffff" stroke-width="2"/><text x="1650" y="455">GND</text>
+    <rect x="1626" y="478" width="48" height="44" rx="7" fill="#1e3a8a" stroke="#ffffff" stroke-width="2"/><text x="1650" y="505">IN</text>
+  </g>
+  <!-- amplifier pads -->
+  <circle cx="1500" cy="220" r="7" fill="#dc2626" stroke="#fff" stroke-width="2"/>
+  <circle cx="1500" cy="260" r="7" fill="#2563eb" stroke="#fff" stroke-width="2"/>
+  <circle cx="1500" cy="300" r="7" fill="#16a34a" stroke="#fff" stroke-width="2"/>
+
+  <!-- ===== TAGS ===== -->
+  <rect x="330" y="480" width="110" height="24" rx="6" fill="#fee2e2" stroke="#dc2626" stroke-width="1.5"/><text x="346" y="497" class="tag">L_CTRL</text>
+  <rect x="1124" y="438" width="84" height="24" rx="6" fill="#fee2e2" stroke="#dc2626" stroke-width="1.5"/><text x="1138" y="455" class="tag">L_CTRL</text>
+  <rect x="260" y="330" width="50" height="24" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="276" y="347" class="tag">PE</text>
+  <rect x="1520" y="288" width="50" height="24" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="1536" y="305" class="tag">PE</text>
+  <rect x="1690" y="388" width="70" height="24" rx="6" fill="#fae8ff" stroke="#d946ef" stroke-width="1.5"/><text x="1704" y="405" class="tag">+5V</text>
+  <rect x="1690" y="438" width="70" height="24" rx="6" fill="#e5e7eb" stroke="#111827" stroke-width="1.5"/><text x="1704" y="455" class="tag">GND</text>
+  <rect x="1690" y="488" width="80" height="24" rx="6" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/><text x="1704" y="505" class="tag">GPIO27</text>
+  <!-- PSU tags -->
+  <rect x="1330" y="858" width="60" height="24" rx="6" fill="#fae8ff" stroke="#d946ef" stroke-width="1.5"/><text x="1344" y="875" class="tag">+5V</text>
+  <rect x="1330" y="898" width="60" height="24" rx="6" fill="#e5e7eb" stroke="#111827" stroke-width="1.5"/><text x="1344" y="915" class="tag">GND</text>
+  <!-- ESP32 tags -->
+  <rect x="1330" y="858" width="60" height="24" rx="6" fill="#fae8ff" stroke="#d946ef" stroke-width="1.5"/><text x="1344" y="875" class="tag">+5V</text>
+  <rect x="1330" y="898" width="60" height="24" rx="6" fill="#e5e7eb" stroke="#111827" stroke-width="1.5"/><text x="1344" y="915" class="tag">GND</text>
+  <!-- ESP32 tags -->
+  <path d="M 1720 872 L 1732 872" class="five"/><rect x="1732" y="860" width="60" height="24" rx="6" fill="#fae8ff" stroke="#d946ef" stroke-width="1.5"/><text x="1746" y="877" class="tag">+5V</text>
+  <path d="M 1720 912 L 1732 912" class="gnd"/><rect x="1732" y="900" width="60" height="24" rx="6" fill="#e5e7eb" stroke="#111827" stroke-width="1.5"/><text x="1746" y="917" class="tag">GND</text>
+  <path d="M 1720 952 L 1732 952" class="sig"/><rect x="1732" y="940" width="80" height="24" rx="6" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/><text x="1746" y="957" class="tag">GPIO27</text>
+
+  <!-- NC unused label -->
+  
+
+  <!-- ===== LABELS ===== -->
+  <text x="126" y="330" class="pin">L</text><text x="188" y="330" class="pin">N</text><text x="236" y="330" class="pin">PE</text>
+  <text x="146" y="555" class="pin">L</text><text x="200" y="555" class="pin">N</text>
+  <text x="690" y="130" class="pin">2</text><text x="830" y="130" class="pin">4</text><text x="970" y="130" class="pin">6</text>
+  <text x="680" y="625" class="small">1 = L masuk</text><text x="820" y="625" class="small">3 = N masuk</text>
+  <text x="690" y="682" class="small">A2 = N</text><text x="1080" y="682" class="small">A1 = dari NO relay</text>
+  <text x="1210" y="395" class="small">NO</text><text x="1205" y="445" class="small">COM</text><text x="1210" y="495" class="small">NC</text>
+  <text x="1568" y="395" class="small">VCC</text><text x="1568" y="445" class="small">GND</text><text x="1580" y="495" class="small">IN</text>
+  <text x="1450" y="340" class="small" fill="#fef3c7">kontak relay</text>
+  <text x="80" y="1030" class="small">RCD 30 mA wajib ada di panel utama (upstream).</text>
+  <text x="80" y="1052" class="small">Selector manual AUTO/OFF/MANUAL tidak ditampilkan; tambahkan bila perlu.</text>
+
+  <!-- ===== NOTES ===== -->
+  <rect x="50" y="1080" width="1900" height="175" rx="14" fill="#fff7ed" stroke="#f59e0b" stroke-width="1.5"/>
+  <text x="70" y="1108" class="warn">BAHAYA 220 V — matikan MCB, kunci panel, ukur sebelum menyentuh. Pemasangan oleh teknisi berkompeten (PUIL/SNI).</text>
+  <text x="70" y="1132" class="good">Koreksi utama: MCB di jalur utama; 1/3 dipakai untuk L/N masuk, 2/4 ke amplifier; relay NO → A1; NC tidak dipakai; RC/MOV paralel A1–A2.</text>
+  <text x="70" y="1156" class="text">Relay SRD-05VDC-SL-C 5V: gunakan modul dengan transistor/optocoupler + flyback diode. VCC 5V dari PSU terpisah, IN dari GPIO27 (3,3V), GND common.</text>
+  <text x="70" y="1180" class="small">Kontaktor: 13/14 tidak dipakai, 5/6 tidak dipakai. PE langsung dari sumber ke beban, tidak lewat kontaktor.</text>
+  <text x="70" y="1228" class="small">Label +5V / GND / GPIO27 / L_CTRL = sambungkan ke terminal senama (kabel yang sama).</text>
+  <text x="70" y="1204" class="small">RCD 30mA tidak digambar; wajib ada di panel utama bila RCD lokal dihilangkan. Jangan menghubungkan 220V ke ESP32.</text>
+
+  <!-- legend -->
+  <g transform="translate(950,1010)">
+    <rect x="0" y="0" width="960" height="52" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+    <line x1="20" y1="26" x2="70" y2="26" class="l"/><text x="82" y="31" class="small">L 220V</text>
+    <line x1="160" y1="26" x2="210" y2="26" class="n"/><text x="222" y="31" class="small">N 220V</text>
+    <line x1="310" y1="26" x2="360" y2="26" class="y"/><text x="372" y="31" class="small">NO → A1</text>
+    <line x1="470" y1="26" x2="520" y2="26" class="five"/><text x="532" y="31" class="small">+5V</text>
+    <line x1="610" y1="26" x2="660" y2="26" class="sig"/><text x="672" y="31" class="small">GPIO27</text>
+    <line x1="770" y1="26" x2="820" y2="26" class="gnd"/><text x="832" y="31" class="small">GND</text>
+  </g>
+</svg>

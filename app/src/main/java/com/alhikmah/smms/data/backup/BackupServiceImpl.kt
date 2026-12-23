@@ -72,6 +72,7 @@ class BackupServiceImpl(
     private val displayDir = File(filesDir, "display")
     private val logoDir = File(filesDir, "logo")
     private val mediaDir = File(filesDir, "media")
+    private val pengajianDir = File(filesDir, "pengajian")
     private val mutex = Mutex()
     private val json = Json { prettyPrint = true; encodeDefaults = true }
 
@@ -134,6 +135,7 @@ class BackupServiceImpl(
                 extracted.displayFiles,
                 extracted.logoFiles,
                 extracted.mediaFiles,
+                extracted.pengajianFiles,
                 extracted.databaseFile.parentFile ?: staging,
             )
             database.appSettingDao().put(
@@ -271,6 +273,11 @@ class BackupServiceImpl(
                     put("files/media/$relative", file.readBytes())
                 }
         }
+        if (pengajianDir.isDirectory) {
+            pengajianDir.listFiles { file -> file.isFile }
+                ?.filter { it.length() <= MAX_FILE_BYTES }
+                ?.forEach { file -> put("files/pengajian/${file.name}", file.readBytes()) }
+        }
     }
 
     private fun buildZip(
@@ -339,6 +346,7 @@ class BackupServiceImpl(
         val displayFiles: List<File>,
         val logoFiles: List<File>,
         val mediaFiles: List<File>,
+        val pengajianFiles: List<File>,
     )
 
     private fun extractArchive(zipBytes: ByteArray, staging: File): ExtractedBackup {
@@ -365,7 +373,8 @@ class BackupServiceImpl(
                     if (entry.name.endsWith(".db") || entry.name == "manifest.json" ||
                         entry.name.startsWith("files/display/") ||
                         entry.name.startsWith("files/logo/") ||
-                        entry.name.startsWith("files/media/")
+                        entry.name.startsWith("files/media/") ||
+                        entry.name.startsWith("files/pengajian/")
                     ) {
                         destination.parentFile?.mkdirs()
                         destination.writeBytes(bytes)
@@ -410,7 +419,10 @@ class BackupServiceImpl(
         val mediaFiles = File(root, "files/media").walkTopDown()
             .filter { it.isFile }
             .toList()
-        (displayFiles + logoFiles + mediaFiles).forEach { file ->
+        val pengajianFiles = File(root, "files/pengajian").listFiles { file -> file.isFile }
+            ?.toList()
+            .orEmpty()
+        (displayFiles + logoFiles + mediaFiles + pengajianFiles).forEach { file ->
             val relative = file.relativeTo(File(root, "files")).invariantSeparatorsPath
             val expected = checksums["files/$relative"]
                 ?: throw DomainError.Validation("file", "Checksum file tidak ditemukan.")
@@ -419,7 +431,7 @@ class BackupServiceImpl(
                 throw DomainError.Validation("file", "Checksum file ${file.name} tidak cocok.")
             }
         }
-        return ExtractedBackup(manifest, databaseFile, displayFiles, logoFiles, mediaFiles)
+        return ExtractedBackup(manifest, databaseFile, displayFiles, logoFiles, mediaFiles, pengajianFiles)
     }
 
     private fun validateDatabase(file: File) {
@@ -547,12 +559,14 @@ class BackupServiceImpl(
         displayFiles: List<File>,
         logoFiles: List<File>,
         mediaFiles: List<File>,
+        pengajianFiles: List<File>,
         stagingRoot: File,
     ): Int {
         replaceDirectory(displayDir, File(stagingRoot, "files/display"))
         replaceDirectory(logoDir, File(stagingRoot, "files/logo"))
         replaceDirectory(mediaDir, File(stagingRoot, "files/media"))
-        return displayFiles.size + logoFiles.size + mediaFiles.size
+        replaceDirectory(pengajianDir, File(stagingRoot, "files/pengajian"))
+        return displayFiles.size + logoFiles.size + mediaFiles.size + pengajianFiles.size
     }
 
     private fun replaceDirectory(target: File, stagedRoot: File) {

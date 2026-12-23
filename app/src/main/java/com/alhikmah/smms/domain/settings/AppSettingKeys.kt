@@ -50,7 +50,13 @@ object AppSettingKeys {
     const val POWER_ENABLED = "power.enabled"
     const val POWER_DEVICE_URL = "power.device_url"
     const val POWER_DEVICE_TOKEN = "power.device_token"
+    const val POWER_AUTO_ON_ENABLED = "power.auto.on_enabled"
+    const val POWER_AUTO_ON_LEAD_SECONDS = "power.auto.on_lead_seconds"
+    const val POWER_AUTO_OFF_ENABLED = "power.auto.off_enabled"
     const val DISPLAY_FOCUS_BACKGROUND_OPACITY = "display.focus_background.opacity"
     const val DISPLAY_FOCUS_BACKGROUND_IMAGE_VERSION = "display.focus_background.image_version"
     const val DISPLAY_FOCUS_BACKGROUND_PANEL_OPACITY = "display.focus_background.panel_opacity"
+    const val DISPLAY_TV_WIDTH = "display.tv.width"
+    const val DISPLAY_TV_HEIGHT = "display.tv.height"
+    const val DISPLAY_TV_DETECTED_AT = "display.tv.detected_at"
 }

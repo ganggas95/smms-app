@@ -30,6 +30,7 @@ class NetworkTimeSync(
     private val audit: AuditRepository,
     private val scope: CoroutineScope,
     private val sources: List<TimeSource>,
+    private val timeWriter: TrustedTimeWriter? = null,
     private val log: (String) -> Unit = {},
 ) : TimeSync {
     private val mutex = Mutex()
@@ -91,6 +92,9 @@ class NetworkTimeSync(
             val sample = runCatching { source.fetch() }.getOrNull() ?: continue
             if (!TimeTrustPolicy.isSane(sample.instant)) continue
             applySample(sample)
+            if (sample.source != TimeSourceKind.ESP32_RTC) {
+                publishTime(sample.instant)
+            }
             return@withLock Outcome.Success(clock.timeInfo)
         }
 
@@ -104,7 +108,7 @@ class NetworkTimeSync(
         log(message)
         Outcome.Failure(
             DomainError.ProviderUnavailable(
-                "$message. Periksa koneksi internet atau gunakan sinkronisasi manual dari dashboard.",
+                "$message. Periksa koneksi internet, RTC ESP32, atau gunakan sinkronisasi manual dari dashboard.",
             ),
         )
     }
@@ -148,6 +152,7 @@ class NetworkTimeSync(
             )
         }.onFailure { log("Gagal mencatat audit sinkronisasi waktu: ${it.message}") }
         log("Waktu disinkronkan dari dashboard")
+        publishTime(instant)
         Outcome.Success(clock.timeInfo)
     }
 
@@ -162,6 +167,18 @@ class NetworkTimeSync(
         lastTrusted = sample.instant
         persistSync(sample.instant.toEpochMilli(), sample.sourceDetail, sample.offsetMillis)
         log("Waktu tersinkron dari ${sample.sourceDetail}")
+    }
+
+    /**
+     * Menulis waktu yang baru dipercaya ke perangkat lain (RTC ESP32) tanpa menahan
+     * sinkronisasi atau mengubah hasilnya bila perangkat sedang offline.
+     */
+    private fun publishTime(instant: Instant) {
+        val writer = timeWriter ?: return
+        scope.launch {
+            runCatching { writer.write(instant.epochSecond) }
+                .onFailure { log("Gagal menulis waktu ke perangkat: ${it.message}") }
+        }
     }
 
     private suspend fun persistSync(epochMillis: Long, source: String, offsetMillis: Long) {

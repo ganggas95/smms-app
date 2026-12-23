@@ -27,6 +27,11 @@ class RunningTextPolicyTest {
     }
 
     @Test
+    fun `running text is hidden on the pengajian banner`() {
+        assertNull(RunningTextPolicy.visibleText(SlideType.PENGAJIAN, text, priorityActive = false))
+    }
+
+    @Test
     fun `missing running text stays hidden`() {
         assertNull(RunningTextPolicy.visibleText(SlideType.PRAYER, null, priorityActive = false))
     }

@@ -107,4 +107,24 @@ class RotationEngineTest {
         assertEquals(listOf(SlideType.PRAYER), withoutData.slides.map { it.type })
         assertEquals(listOf(SlideType.PRAYER, SlideType.TARAWIH), withData.slides.map { it.type })
     }
+
+    @Test
+    fun `pengajian slide is available only when a banner exists`() {
+        val pengajianConfigs = listOf(
+            SlideConfig(SlideType.PRAYER, 30, true, 0),
+            SlideConfig(SlideType.PENGAJIAN, 20, true, 1),
+        )
+
+        val withoutBanner = RotationEngine.plan(pengajianConfigs, SlideAvailability())
+        val withBanner = RotationEngine.plan(
+            pengajianConfigs,
+            SlideAvailability(hasPengajian = true),
+        )
+
+        assertEquals(listOf(SlideType.PRAYER), withoutBanner.slides.map { it.type })
+        assertEquals(
+            listOf(SlideType.PRAYER, SlideType.PENGAJIAN),
+            withBanner.slides.map { it.type },
+        )
+    }
 }

@@ -2,6 +2,8 @@ package com.alhikmah.smms.feature.display
 
 import com.alhikmah.smms.domain.display.CountdownCopy
 import com.alhikmah.smms.domain.display.CountdownWordingConfig
+import com.alhikmah.smms.domain.display.PengajianBanner
+import com.alhikmah.smms.domain.display.PengajianDisplayState
 import com.alhikmah.smms.domain.display.PriorityState
 import com.alhikmah.smms.domain.display.RamadhanDisplayState
 import com.alhikmah.smms.domain.display.RamadhanImsakDisplay
@@ -361,6 +363,111 @@ class DisplayFrameBuilderTest {
         assertEquals(SlideType.TARAWIH, withData.currentSlide)
     }
 
+    private fun pengajianBanner(
+        id: String = "p1",
+        title: String = "Maulid Nabi 1448 H",
+        startHour: Int = 19,
+        endHour: Int = 21,
+    ): PengajianBanner = PengajianBanner(
+        id = id,
+        title = title,
+        imagePath = "/data/pengajian/pengajian-$id-1.jpg",
+        imageVersion = 1L,
+        windowStart = date.atTime(startHour, 0).atZone(zone).toInstant(),
+        windowEnd = date.atTime(endHour, 0).atZone(zone).toInstant(),
+    )
+
+    @Test
+    fun `pengajian focus forces the full screen banner slide`() {
+        val frame = build(
+            now = Instant.parse("2026-12-05T11:30:00Z"), // 19:30 WITA
+            pengajian = PengajianDisplayState(banner = pengajianBanner(), focusActive = true),
+        )
+
+        assertTrue(frame.pengajian.focusActive)
+        assertEquals(SlideType.PENGAJIAN, frame.currentSlide)
+        assertEquals("Maulid Nabi 1448 H", frame.pengajian.banner?.title)
+    }
+
+    @Test
+    fun `pengajian focus beats the prayer priority state`() {
+        val frame = build(
+            now = Instant.parse("2026-12-05T10:00:00Z"), // 18:00 WITA, pre-azan Magrib
+            pengajian = PengajianDisplayState(banner = pengajianBanner(), focusActive = true),
+        )
+
+        assertTrue(frame.priority.isPriority)
+        assertEquals(SlideType.PENGAJIAN, frame.currentSlide)
+    }
+
+    @Test
+    fun `pengajian focus beats night low power`() {
+        val frame = build(
+            now = Instant.parse("2026-12-05T11:30:00Z"), // 19:30 WITA
+            lowPowerConfig = LowPowerConfig(
+                enabled = true,
+                start = LocalTime.of(19, 0),
+                durationMinutes = 240,
+            ),
+            pengajian = PengajianDisplayState(banner = pengajianBanner(), focusActive = true),
+        )
+
+        assertTrue(frame.lowPower.active)
+        assertEquals(SlideType.PENGAJIAN, frame.currentSlide)
+    }
+
+    @Test
+    fun `pengajian without focus stays a rotation slide`() {
+        val frame = build(
+            now = Instant.parse("2026-12-05T06:00:00Z"), // 14:00 WITA, outside every focus window
+            configs = listOf(
+                DisplayConfig(SlideType.PRAYER, 30, true, 0),
+                DisplayConfig(SlideType.PENGAJIAN, 20, true, 1),
+            ),
+            rotationElapsed = 30_000L,
+            pengajian = PengajianDisplayState(banner = pengajianBanner(), focusActive = false),
+        )
+
+        assertFalse(frame.pengajian.focusActive)
+        assertEquals(SlideType.PENGAJIAN, frame.currentSlide)
+    }
+
+    @Test
+    fun `pengajian slide is skipped when no banner is available`() {
+        val frame = build(
+            configs = listOf(
+                DisplayConfig(SlideType.PRAYER, 30, true, 0),
+                DisplayConfig(SlideType.PENGAJIAN, 20, true, 1),
+            ),
+            rotationElapsed = 30_000L,
+        )
+
+        assertEquals(SlideType.PRAYER, frame.currentSlide)
+        assertNull(frame.pengajian.banner)
+    }
+
+    @Test
+    fun `untrusted clock hides the pengajian banner`() {
+        val frame = build(
+            clockTrusted = false,
+            pengajian = PengajianDisplayState(banner = pengajianBanner(), focusActive = true),
+        )
+
+        assertNull(frame.pengajian.banner)
+        assertFalse(frame.pengajian.focusActive)
+        assertEquals(SlideType.PRAYER, frame.currentSlide)
+    }
+
+    @Test
+    fun `plan signature changes with the pengajian banner`() {
+        val withoutBanner = build()
+        val withBanner = build(
+            pengajian = PengajianDisplayState(banner = pengajianBanner()),
+        )
+
+        assertTrue(withoutBanner.planSignature != withBanner.planSignature)
+    }
+
     private fun build(
         now: Instant = this.now,
         profile: MosqueProfile = this.profile,
@@ -377,6 +484,7 @@ class DisplayFrameBuilderTest {
         fridayConfig: FridayConfig = FridayConfig(),
         lowPowerConfig: LowPowerConfig = LowPowerConfig(),
         ramadhan: RamadhanDisplayState = RamadhanDisplayState(),
+        pengajian: PengajianDisplayState = PengajianDisplayState(),
         countdownWording: CountdownWordingConfig = CountdownWordingConfig.DEFAULT,
         clockTrusted: Boolean = true,
     ): DisplayFrame = DisplayFrameBuilder.build(
@@ -404,6 +512,7 @@ class DisplayFrameBuilderTest {
         fridayConfig = fridayConfig,
         lowPowerConfig = lowPowerConfig,
         ramadhan = ramadhan,
+        pengajian = pengajian,
         countdownWording = countdownWording,
         clockTrusted = clockTrusted,
     )

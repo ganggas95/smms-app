@@ -1,12 +1,13 @@
-# Pre-Production SMMS V1.4.1 — Google TV
+# Pre-Production SMMS V1.7.0 — Google TV
 
-**Tanggal:** 2026-12-15
+**Tanggal:** 2026-12-23
 
 **Target:** satu masjid, satu perangkat Google TV, local-first
 
-**Status:** siap untuk uji perangkat. Automated gate hijau (340 unit + 45 instrumented test), lint 0 error,
-release APK 1.4.1 sudah ditandatangani, upgrade 1.4.0→1.4.1 di emulator TV lulus.
-UAT dan soak test perangkat masih harus dilakukan.
+**Status:** siap untuk uji perangkat. Automated gate hijau (405 unit test, lint 0 error, build
+debug/release, dashboard typecheck/build, firmware ESP32 v1.3.0 dengan DS18B20). Release APK 1.7.0
+sudah ditandatangani; instrumented test dan smoke upgrade perangkat belum dijalankan ulang untuk
+1.7.0. UAT dan soak test perangkat masih harus dilakukan.
 
 Dokumen ini adalah panduan singkat untuk memasang, menguji, dan memutuskan kesiapan
 pre-production di TV fisik. Spesifikasi lengkap ada di [SMMS_V1_1.md](SMMS_V1_1.md),
@@ -20,14 +21,14 @@ rencana fitur di [SMMS_DEVELOPMENT_PLAN.md](SMMS_DEVELOPMENT_PLAN.md), dan test 
 | Aspek | Status | Bukti |
 |---|---|---|
 | Fitur inti FR-001 s.d. FR-016 | Selesai | Matriks §2 |
-| Fitur tambahan Phase 6 + tema + SMMS 1.1/1.2/1.3/1.3.1 + 1.4/1.4.1 | Selesai | Matriks §2, [PRAYER_EXTRAS.md](PRAYER_EXTRAS.md), [LOW_POWER.md](LOW_POWER.md), [RAMADHAN.md](RAMADHAN.md), [PHASE_6_REPORT.md](PHASE_6_REPORT.md), [DISPLAY_THEMES.md](DISPLAY_THEMES.md), [COUNTDOWN_WORDING.md](COUNTDOWN_WORDING.md) |
-| Unit test JVM | **340 test, 0 gagal** | `:app:testDebugUnitTest` |
-| Instrumented test | **45 test, 0 gagal** di emulator TV API 36 | `:app:connectedDebugAndroidTest` |
+| Fitur tambahan Phase 6 + tema + SMMS 1.1/1.2/1.3/1.3.1 + 1.4/1.4.1/1.5/1.5.1/1.6/1.7 | Selesai | Matriks §2, [PRAYER_EXTRAS.md](PRAYER_EXTRAS.md), [LOW_POWER.md](LOW_POWER.md), [RAMADHAN.md](RAMADHAN.md), [PENGAJIAN.md](PENGAJIAN.md), [PHASE_6_REPORT.md](PHASE_6_REPORT.md), [DISPLAY_THEMES.md](DISPLAY_THEMES.md), [COUNTDOWN_WORDING.md](COUNTDOWN_WORDING.md), [ESP32_SOUND_SWITCH.md](ESP32_SOUND_SWITCH.md) |
+| Unit test JVM | **405 test, 0 gagal** | `:app:testDebugUnitTest` |
+| Instrumented test | **Belum dijalankan ulang untuk 1.7.0** | 9 test Pengajian + migrasi 8→9 terkompilasi; terakhir lulus di 1.4.1 |
 | Lint | **0 error** | `:app:lintDebug` |
 | Build debug | Berhasil | `app-debug.apk` |
 | Build release + R8 | Berhasil | `app-release.apk` (signed) |
 | Dashboard typecheck + build | Berhasil | `pnpm build` (tsc + Vite) |
-| Smoke test release di emulator TV 4K | Upgrade 1.4.0→1.4.1, health versi 1.4.1, dashboard HTTP 200 | §4 |
+| Smoke test release di emulator TV 4K | **Belum** untuk 1.7.0 | Upgrade 1.4.0→1.4.1 lulus di 1.4.1 |
 | Uji perangkat Google TV | **Belum** | Checklist §6 |
 | Soak 168 jam | **Belum** | §7 |
 | UAT takmir | **Belum** | §9 |
@@ -88,6 +89,11 @@ di TV fisik.
 | 1.3.1 | Tema `SINEMATIK` layar penuh: header 3 zona, chip mode, banner, gear, bar jadwal | S + M | `/display`, [DISPLAY_THEMES.md](DISPLAY_THEMES.md) |
 | 1.3.1 | Countdown pra-azan/pra-iqamah dengan wording kustom + placeholder | S + M | tab Countdown, `/display/countdown-wording`, [COUNTDOWN_WORDING.md](COUNTDOWN_WORDING.md) |
 | 1.3.1 | Jam header detik + titik dua berkedip; kontras kartu Jumat | S + M | `HeroClock.kt`, `DisplayScreen.kt`, screenshot §4 |
+| 1.7.0 | Halaman `/pengajian`: CRUD acara, unggah banner, mode focus | S + M | [PENGAJIAN.md](PENGAJIAN.md), `PengajianPage.tsx`, `/pengajian*` |
+| 1.7.0 | Slide TV `PENGAJIAN` full-screen pada tanggal acara | S + M | `PengajianResolver.kt`, `DisplayFrame.kt`, `PengajianBannerScreen.kt` |
+| 1.7.0 | Mode fokus pengajian mengalahkan rotasi, fokus shalat, audio otomatis, hemat daya, dan otomatisasi daya ESP32 | S + M | `DisplayViewModel.kt`, `PengajianResolverTest`, `DisplayFrameBuilderTest` |
+| 1.7.0 | Validasi banner = resolusi TV persis (`GET /api/v1/system/display`) | S + D | `PengajianImageProcessor.kt`, `TvDisplayResolutionStore.kt` |
+| 1.7.0 | Room v9 / backup schema 9 (migrasi 8→9, 31 tabel, tabel `pengajian_events`) | S + D | `DatabaseMigrations.kt`, `BackupTables.kt`, `MigrationTest` |
 
 Catatan: **S** berarti ada test otomatis dan build berhasil; tetap lakukan checklist manual
 karena tampilan, audio, remote, dan jaringan hanya bisa divalidasi di perangkat.
@@ -99,21 +105,25 @@ karena tampilan, audio, remote, dan jaringan hanya bisa divalidasi di perangkat.
 | Item | Nilai |
 |---|---|
 | APK build | `app/build/outputs/apk/release/app-release.apk` |
-| APK distribusi | `dist/smms-1.4.1-google-tv.apk` (salinan + `dist/release-info.txt`) |
+| APK distribusi | `dist/smms-1.7.0-google-tv.apk` (salinan + `dist/release-info.txt`) |
 | applicationId | `com.alhikmah.smms` |
-| versionName / versionCode | `1.4.1` / `16` |
-| Ukuran | 17.133.723 bytes (±16 MB) |
-| SHA-256 APK | `ae7289914ba7a96b82e8946d2a66b782e99fbccc265142fbd4f334838fc65179` |
+| versionName / versionCode | `1.7.0` / `20` |
+| Ukuran | 17.220.195 bytes (±17 MB) |
+| SHA-256 APK | `9d81220725ba906cdc6ad27fe897ce4baa13fc62aaa25590030252d29227c157` |
 | Signature | APK Signature Scheme v2, RSA 4096 |
 | Alias | `smms` |
 | Keystore | `keystore/smms-release.jks` (git-ignored) |
 | Properti signing | `keystore.properties` (git-ignored) |
 | Certificate SHA-256 | `23:CB:6D:15:9F:B4:B4:75:28:40:AB:93:9D:E9:20:9B:86:C1:EB:31:D7:69:24:ED:EF:B3:2B:3F:ED:83:33:30` |
-| Database | Room v8 / backup schema 8 |
+| Database | Room v9 / backup schema 9 |
 
-Upgrade dari 1.4.0: data, jadwal, audio, tema, dan background tetap; Room memigrasikan
-database 7→8 untuk tabel playlist audio. Tetap buat backup dashboard sebelum memasang APK.
-Backup v3–v7 masih dapat direstore; playlist di-backfill dari konfigurasi satu-file lama.
+Upgrade dari 1.6.0: data, jadwal, audio, tema, dan background tetap; database naik ke Room v9
+(migrasi 8→9 hanya menambah tabel `pengajian_events`, tanpa mengubah tabel lama) dan backup schema
+menjadi 9 (backup lama schema 3–8 tetap dapat di-restore). APK 1.7.0 kompatibel dengan firmware
+ESP32 lama; untuk monitor suhu, flash firmware ESP32 v1.3.0 dan pasang DS18B20 + pull-up 4,7 kΩ.
+Banner pengajian ikut serta dalam backup `.smmsbackup`. Tetap buat backup dashboard sebelum
+memasang APK, dan buka aplikasi SMMS di TV sekali agar resolusinya terkirim sebelum mengunggah
+banner pengajian.
 
 > **PENTING — amankan keystore.** Salin `keystore/smms-release.jks` dan password di
 > `keystore.properties` ke tempat aman (password manager + backup offline). Tanpa kunci ini,
@@ -182,6 +192,15 @@ Catatan: smoke test ini berasal dari rilis 1.2.2. Perubahan 1.2.3–1.3.0 (logo 
 - 1.4.1: automated gate hijau (340 unit test, 45 instrumented test, lint 0 error, build
   debug/release, dashboard). Upgrade release 1.4.0→1.4.1 di emulator TV API 36 berhasil;
   `/api/v1/health` melaporkan versi 1.4.1 dan dashboard HTTP 200, tanpa FATAL/ANR.
+- 1.5.0: automated gate hijau (367 unit test, lint 0 error, build debug/release, dashboard).
+  Instrumented test dan smoke upgrade perangkat **belum dijalankan ulang** untuk rilis ini;
+  perlu dilakukan sebelum dianggap production.
+- 1.5.1: automated gate hijau (369 unit test, lint 0 error, build debug/release, dashboard,
+  firmware ESP32 v1.2.0 RAM 14,0%/Flash 63,5%). Diagnostik reset/brownout ditambahkan.
+  Instrumented test dan smoke upgrade perangkat **belum dijalankan ulang** untuk 1.5.1.
+- 1.6.0: automated gate hijau (369 unit test, lint 0 error, build debug/release, dashboard,
+  firmware ESP32 v1.3.0 RAM 14,0%/Flash 64,1% dengan DS18B20). Monitor suhu box ditambahkan.
+  Instrumented test dan smoke upgrade perangkat **belum dijalankan ulang** untuk 1.6.0.
 
 Screenshot:
 
@@ -234,8 +253,8 @@ Screenshot:
    - IP TV bisa berubah; gunakan DHCP reservation bila perlu.
 6. **Waktu dan layar**
    - Aktifkan tanggal/jam otomatis (NTP), timezone `Asia/Makassar` (atau sesuai masjid).
-     SMMS juga punya sinkronisasi NTP/HTTP sendiri dan mode aman saat jam terbukti salah;
-     detail dan fallback manual ada di [TIME_SYNC.md](TIME_SYNC.md).
+     SMMS juga punya sinkronisasi NTP/HTTP/RTC ESP32 sendiri dan mode aman saat jam terbukti
+     salah; detail dan fallback manual ada di [TIME_SYNC.md](TIME_SYNC.md).
    - Matikan screensaver/energy saving, atau aktifkan **Stay awake** di Developer options.
    - Set aplikasi SMMS sebagai favorit di launcher.
 7. **Pertama kali**
@@ -601,8 +620,8 @@ pnpm --dir dashboard-web run build
 
 ## 14. Rilis stabil 1.4.1 — waktu TV, running text, playlist audio
 
-- **Sinkronisasi waktu TV**: NTP/HTTP dengan trusted app clock; mode aman `Waktu perangkat belum
-  benar` saat jam terbukti salah; sinkronisasi manual dari dashboard LAN.
+- **Sinkronisasi waktu TV**: NTP/HTTP dengan fallback RTC ESP32 dan trusted app clock; mode aman
+  `Waktu perangkat belum benar` saat jam terbukti salah; sinkronisasi manual dari dashboard LAN.
 - **Running text**: ukuran teks diperbesar dan tulisan Arab serta sumber dibuat bold.
 - **Playlist audio**: hingga 20 file per slot untuk audio utama per shalat, audio prioritas
   global, audio utama Jumat, dan tarhim; urutan acak, lanjut otomatis, loop sampai azan.
@@ -614,3 +633,94 @@ pnpm --dir dashboard-web run build
 - APK stable 1.4.1 / versionCode 16; tag `v1.4.1`; GitHub release stable (latest).
   Ukuran 17.133.723 bytes; SHA-256
   `ae7289914ba7a96b82e8946d2a66b782e99fbccc265142fbd4f334838fc65179`.
+
+---
+
+## 15. Rilis stabil 1.5.0 — otomatisasi daya dan RTC
+
+- **Otomatisasi daya amplifier ESP32**: relay nyala X detik sebelum audio pertama tiap shalat
+  (0–3600 detik, default 60) dan mati setelah jendela shalat selesai; perintah mati ditunda
+  selama audio masih diputar. Mematikan manual pada sesi yang sama tidak memicu auto-on ulang
+  sampai sesi shalat berikutnya. Tombol manual tetap tersedia.
+- **RTC ESP32**: RTC perangkat menjadi sumber/fallback waktu TV; SMMS dapat menulis balik waktu
+  terpercaya ke RTC. Memerlukan firmware ESP32 yang mendukung endpoint `/time`.
+- **Dashboard**: kartu **Otomatisasi daya** di halaman **Daya & Sound System**, endpoint
+  `GET/PUT /api/v1/power/automation`.
+- **Database**: tetap Room v8 / backup schema 8; tidak ada migrasi baru.
+- Gate rilis: **367 unit test**, lint 0 error, build debug/release, dashboard typecheck/build.
+  Instrumented test dan smoke upgrade perangkat **belum dijalankan ulang** untuk 1.5.0.
+- APK stable 1.5.0 / versionCode 17; ukuran 17.167.067 bytes; SHA-256
+  `746c14637da3b43f685b81a914d0f46500e376a0bada2fc04592b65917d0e3ef`.
+
+---
+
+## 16. Rilis stabil 1.5.1 — diagnostik reset/brownout ESP32
+
+- **Firmware ESP32 v1.2.0** mengirim `resetReason`, `resetReasonCode`, `bootCount`, dan
+  `brownoutCount` lewat `/status`. Nilai boot/brownout disimpan di NVS `smms-pwr`; NVS hanya
+  ditulis sekali per boot.
+- Serial Monitor 115200 menampilkan `[boot] reason=... bootCount=... brownoutCount=...`.
+- **Dashboard** halaman **Daya & Sound System** menampilkan kartu **Diagnostik mikrokontroler**:
+  reset terakhir, jumlah boot, jumlah brownout, dan uptime. Reset `BROWNOUT` memunculkan
+  peringatan untuk memeriksa catu 5 V/3,3 V, koil relay, dan jalur kontaktor.
+- **Kompatibel mundur**: firmware lama tetap bekerja; dashboard menampilkan keterangan agar
+  firmware diperbarui. Firmware baru tetap kompatibel dengan APK lama.
+- **Database**: tetap Room v8 / backup schema 8; tidak ada migrasi baru.
+- Gate rilis: **369 unit test**, lint 0 error, build debug/release, dashboard typecheck/build,
+  firmware ESP32 v1.2.0 build OK. Instrumented test dan smoke upgrade perangkat **belum
+  dijalankan ulang** untuk 1.5.1.
+- APK stable 1.5.1 / versionCode 18; ukuran 17.167.847 bytes; SHA-256
+  `04ac6a76c283bb18bd5998e93dd5a7c4ba1f5deb24358972d7fc5d7067dabf60`.
+
+---
+
+## 17. Rilis stabil 1.6.0 — monitor suhu DS18B20
+
+- **Firmware ESP32 v1.3.0** membaca DS18B20 secara non-blocking di GPIO4 (pull-up 4,7 kΩ ke
+  3,3 V) dan mengirim `tempSensorEnabled`, `tempSensorReady`, `tempSensorCount`,
+  `tempSensorAddress`, `tempC`, `tempValid`, `tempUpdatedSec`, `tempStatus`, `tempWarnC`,
+  `tempCriticalC` lewat `/status`.
+- **Status suhu**: `OK`, `WARN`, `CRITICAL`, `NO_SENSOR`, `DISABLED`, `STALE`, `UNKNOWN`. Nilai
+  valid terakhir tetap tampil dengan umur data bila pembacaan gagal.
+- **Dashboard** halaman **Daya & Sound System** menampilkan kartu **Suhu & sensor DS18B20**
+  dengan nilai °C, badge status, jumlah/alamat sensor, umur pembaruan, dan saran ventilasi/fan.
+- **LCD** menampilkan halaman suhu (`TEMP: 34.5C`) bergantian dengan status relay dan IP.
+- **Database**: tetap Room v8 / backup schema 8; tidak ada migrasi baru.
+- Gate rilis: **369 unit test**, lint 0 error, build debug/release, dashboard typecheck/build,
+  firmware ESP32 v1.3.0 build OK (RAM 14,0%, Flash 64,1%). Instrumented test dan smoke upgrade
+  perangkat **belum dijalankan ulang** untuk 1.6.0.
+- APK stable 1.6.0 / versionCode 19; ukuran 17.168.667 bytes; SHA-256
+  `c67d2dbf9c9c8e45e8313af4734ee6f1fb48a77f27fed96a0cf6c152b58159a2`.
+
+---
+
+## 18. Rilis stabil 1.7.0 — pengajian & banner digital
+
+- **Halaman `/pengajian`**: CRUD acara pengajian (judul, tanggal, jam mulai–selesai, mode focus,
+  aktif/nonaktif) plus unggah/hapus banner per acara; badge **Resolusi TV** menampilkan resolusi
+  TV yang dilaporkan aplikasi beserta waktu pelaporan.
+- **Slide TV `PENGAJIAN`**: banner tampil full-screen tanpa header/running text pada tanggal acara
+  dan ikut rotasi (durasi bawaan 20 detik, diatur di **Tampilan TV** → Rotasi Slide).
+- **Mode fokus pengajian**: selama rentang waktu acara dengan mode focus aktif, banner menjadi
+  fokus utama dan mengalahkan seluruh slide rotasi, layar mode fokus shalat
+  (pra-azan/azan/iqamah/recovery/Jumat), semua audio otomatis (pra-azan/Azan/Iqamah/Imsak), serta
+  mode hemat daya malam ([PENGAJIAN.md](PENGAJIAN.md)).
+- **Override otomatisasi daya**: selama fokus, TV tidak mengirim perintah ON/OFF otomatis ke
+  relay ESP32 dan relay dibiarkan pada kondisi terakhir, sehingga sound system pengajian tetap
+  dapat dipakai.
+- **Validasi resolusi banner**: banner wajib beresolusi **sama persis** dengan resolusi TV yang
+  terdeteksi (`resources.displayMetrics` → `GET /api/v1/system/display`); banner 4K ditolak pada
+  TV 1080p dan bukan diperkecil diam-diam. Bila resolusi belum terdeteksi, unggah ditolak dengan
+  pesan yang menjelaskan cara memicu pelaporan.
+- **Database**: Room 8→9 (migrasi 8→9 menambah tabel `pengajian_events` dengan indeks
+  `event_date`); backup schema 9. File banner disimpan di `filesDir/pengajian/` dan ikut
+  backup/restore `.smmsbackup`.
+- Gate rilis: **405 unit test**, lint 0 error, build debug/release, dashboard typecheck/build,
+  firmware ESP32 v1.3.0 build OK. Instrumented test (migrasi 8→9, prosesor gambar, repository
+  banner) **terkompilasi namun belum dijalankan**; smoke upgrade perangkat **belum dijalankan ulang**
+  untuk 1.7.0.
+- Rilis ini sekaligus meng-commit pekerjaan 1.5.0–1.6.0 yang sebelumnya belum masuk git
+  (otomatisasi daya ESP32, RTC ESP32 sebagai sumber waktu, diagnostik reset/brownout, monitor suhu
+  DS18B20) beserta dokumentasinya.
+- APK stable 1.7.0 / versionCode 20; ukuran 17.220.195 bytes; SHA-256
+  `9d81220725ba906cdc6ad27fe897ce4baa13fc62aaa25590030252d29227c157`.

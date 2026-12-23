@@ -46,6 +46,19 @@ private class RecordingClient(
 ) : PowerDeviceClient {
     var calls = 0
         private set
+    var timeCalls = 0
+        private set
+    var setTimeCalls = 0
+        private set
+    var lastSetEpochSeconds: Long? = null
+    var timeResult: Outcome<PowerDeviceTime> = Outcome.Success(
+        PowerDeviceTime(
+            epochSeconds = 1_766_000_000L,
+            chip = "DS3231",
+            valid = true,
+        ),
+    )
+    var setTimeResult: Outcome<Unit> = Outcome.Success(Unit)
 
     override suspend fun status(config: PowerConfig): Outcome<PowerDeviceStatus> {
         calls += 1
@@ -59,6 +72,17 @@ private class RecordingClient(
             is Outcome.Success -> Outcome.Success(current.value.copy(relayOn = on))
         }
     }
+
+    override suspend fun time(config: PowerConfig): Outcome<PowerDeviceTime> {
+        timeCalls += 1
+        return timeResult
+    }
+
+    override suspend fun setTime(config: PowerConfig, epochSeconds: Long): Outcome<Unit> {
+        setTimeCalls += 1
+        lastSetEpochSeconds = epochSeconds
+        return setTimeResult
+    }
 }
 
 class PowerSwitchServiceTest {
@@ -68,10 +92,23 @@ class PowerSwitchServiceTest {
         PowerDeviceStatus(
             relayOn = relayOn,
             deviceName = "Sound System Uji",
-            firmware = "1.0.0-test",
+            firmware = "1.2.0-test",
             ip = "192.168.1.50",
             rssiDbm = -55,
             uptimeSeconds = 120,
+            resetReason = "POWERON",
+            resetReasonCode = 1,
+            bootCount = 10,
+            brownoutCount = 0,
+            temperatureC = 34.5,
+            temperatureValid = true,
+            temperatureSensorReady = true,
+            temperatureSensorCount = 1,
+            temperatureSensor = "28:FF:00:00:00:00:00:01",
+            temperatureAgeSeconds = 3,
+            temperatureStatus = "OK",
+            temperatureWarnC = 45.0,
+            temperatureCriticalC = 60.0,
         ),
     )
 
@@ -146,6 +183,11 @@ class PowerSwitchServiceTest {
         assertEquals(false, status.online)
         assertEquals(true, status.relayOn)
         assertEquals("Perangkat mati", status.lastError)
+        assertEquals("POWERON", status.resetReason)
+        assertEquals(10L, status.bootCount)
+        assertEquals(0L, status.brownoutCount)
+        assertEquals(34.5, status.temperatureC)
+        assertEquals("OK", status.temperatureStatus)
     }
 
     @Test
@@ -238,6 +280,69 @@ class PowerSwitchServiceTest {
 
         val error = assertIs<DomainError.Validation>(assertIs<Outcome.Failure>(result).error)
         assertEquals("deviceUrl", error.field)
+    }
+
+
+    @Test
+    fun `read device time works while relay control is disabled`(): Unit = runBlocking {
+        val settings = MemorySettings(
+            mutableMapOf(
+                AppSettingKeys.POWER_ENABLED to "false",
+                AppSettingKeys.POWER_DEVICE_URL to "http://192.168.1.50",
+            ),
+        )
+        val client = RecordingClient(success())
+        val service = PowerSwitchService(settings, client, clock)
+
+        val result = service.readDeviceTime()
+
+        assertIs<Outcome.Success<PowerDeviceTime>>(result)
+        assertEquals(1, client.timeCalls)
+    }
+
+    @Test
+    fun `read device time without configuration does not call device`(): Unit = runBlocking {
+        val client = RecordingClient(success())
+        val service = PowerSwitchService(MemorySettings(), client, clock)
+
+        val result = service.readDeviceTime()
+
+        assertIs<Outcome.Failure>(result)
+        assertEquals(0, client.timeCalls)
+    }
+
+    @Test
+    fun `write device time sends sane epoch to configured device`(): Unit = runBlocking {
+        val settings = MemorySettings(
+            mutableMapOf(
+                AppSettingKeys.POWER_ENABLED to "false",
+                AppSettingKeys.POWER_DEVICE_URL to "http://192.168.1.50",
+            ),
+        )
+        val client = RecordingClient(success())
+        val service = PowerSwitchService(settings, client, clock)
+
+        val result = service.writeDeviceTime(1_797_595_200L)
+
+        assertIs<Outcome.Success<Unit>>(result)
+        assertEquals(1, client.setTimeCalls)
+        assertEquals(1_797_595_200L, client.lastSetEpochSeconds)
+    }
+
+    @Test
+    fun `write device time rejects implausible epoch`(): Unit = runBlocking {
+        val settings = MemorySettings(
+            mutableMapOf(
+                AppSettingKeys.POWER_DEVICE_URL to "http://192.168.1.50",
+            ),
+        )
+        val client = RecordingClient(success())
+        val service = PowerSwitchService(settings, client, clock)
+
+        val result = service.writeDeviceTime(1L)
+
+        assertIs<DomainError.Validation>(assertIs<Outcome.Failure>(result).error)
+        assertEquals(0, client.setTimeCalls)
     }
 
     @Test

@@ -630,3 +630,42 @@ data class RamadhanOfficerRequest(
 data class RamadhanOfficersRequest(
     val assignments: List<RamadhanOfficerRequest> = emptyList(),
 )
+
+@Serializable
+data class PengajianEventDto(
+    val id: String,
+    val title: String,
+    val date: String,
+    val startTime: String,
+    val endTime: String,
+    val focusMode: Boolean = false,
+    val isEnabled: Boolean = true,
+    val hasImage: Boolean = false,
+    val imageVersion: Long? = null,
+    val imageUrl: String? = null,
+    val createdAt: Long = 0L,
+    val updatedAt: Long = 0L,
+)
+
+@Serializable
+data class PengajianListDto(val items: List<PengajianEventDto> = emptyList())
+
+@Serializable
+data class PengajianRequest(
+    val title: String,
+    val date: String,
+    val startTime: String,
+    val endTime: String,
+    val focusMode: Boolean = false,
+    val isEnabled: Boolean = true,
+)
+
+/** Screen resolution reported by the TV; `detected=false` means banner uploads are blocked. */
+@Serializable
+data class DisplayResolutionDto(
+    val width: Int = 0,
+    val height: Int = 0,
+    val detected: Boolean = false,
+    val detectedAt: Long? = null,
+    val message: String,
+)

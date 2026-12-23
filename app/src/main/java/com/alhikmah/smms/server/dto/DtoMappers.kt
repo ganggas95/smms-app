@@ -18,6 +18,7 @@ import com.alhikmah.smms.domain.display.CountdownCopy
 import com.alhikmah.smms.domain.display.CountdownWordingConfig
 import com.alhikmah.smms.domain.model.DisplayBackground
 import com.alhikmah.smms.domain.model.DisplayConfig
+import com.alhikmah.smms.domain.model.DisplayResolution
 import com.alhikmah.smms.domain.model.FridayAssignment
 import com.alhikmah.smms.domain.model.FocusBackground
 import com.alhikmah.smms.domain.model.FridayConfig
@@ -30,6 +31,7 @@ import com.alhikmah.smms.domain.model.MosqueProfile
 import com.alhikmah.smms.domain.model.Officer
 import com.alhikmah.smms.domain.model.OfficerAssignment
 import com.alhikmah.smms.domain.model.OfficerCategory
+import com.alhikmah.smms.domain.model.PengajianEvent
 import com.alhikmah.smms.domain.model.PrayerName
 import com.alhikmah.smms.domain.model.PrayerSchedule
 import com.alhikmah.smms.domain.model.PrayerSource
@@ -520,3 +522,49 @@ fun RamadhanOfficerRequest.toPair(): Pair<Pair<LocalDate, RamadhanRole>, String>
     }
     return (parsedDate to parsedRole) to officerId
 }
+
+fun PengajianEvent.toDto(): PengajianEventDto = PengajianEventDto(
+    id = id,
+    title = title,
+    date = date.toString(),
+    startTime = startTime.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")),
+    endTime = endTime.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")),
+    focusMode = focusMode,
+    isEnabled = isEnabled,
+    hasImage = hasImage,
+    imageVersion = imageVersion,
+    imageUrl = if (hasImage) "/api/v1/pengajian/$id/image?v=$imageVersion" else null,
+    createdAt = createdAt,
+    updatedAt = updatedAt,
+)
+
+fun PengajianRequest.toDomain(id: String): PengajianEvent {
+    val parsedDate = date.trim().takeIf { it.isNotEmpty() }?.let {
+        DtoParsing.date(it) ?: throw IllegalArgumentException("Tanggal pengajian tidak valid")
+    } ?: throw IllegalArgumentException("Tanggal pengajian wajib diisi")
+    val parsedStart = DtoParsing.time(startTime.trim())
+        ?: throw IllegalArgumentException("Jam mulai pengajian tidak valid")
+    val parsedEnd = DtoParsing.time(endTime.trim())
+        ?: throw IllegalArgumentException("Jam selesai pengajian tidak valid")
+    return PengajianEvent(
+        id = id,
+        title = title,
+        date = parsedDate,
+        startTime = parsedStart,
+        endTime = parsedEnd,
+        focusMode = focusMode,
+        isEnabled = isEnabled,
+    )
+}
+
+fun DisplayResolution.toDto(): DisplayResolutionDto = DisplayResolutionDto(
+    width = width,
+    height = height,
+    detected = detected,
+    detectedAt = detectedAtMillis,
+    message = if (detected) {
+        "Banner pengajian harus beresolusi $label (resolusi TV terdeteksi)."
+    } else {
+        "Resolusi TV belum terdeteksi. Buka aplikasi SMMS di TV sekali agar resolusi terkirim."
+    },
+)

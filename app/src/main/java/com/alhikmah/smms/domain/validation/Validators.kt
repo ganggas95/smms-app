@@ -10,6 +10,7 @@ import com.alhikmah.smms.domain.model.FridayConfig
 import com.alhikmah.smms.domain.model.IqamahRule
 import com.alhikmah.smms.domain.model.MosqueProfile
 import com.alhikmah.smms.domain.model.Officer
+import com.alhikmah.smms.domain.model.PengajianEvent
 import com.alhikmah.smms.domain.model.PrayerSchedule
 import java.time.LocalTime
 import java.time.ZoneId
@@ -194,6 +195,22 @@ object Validators {
         }
         if (config.order < 0) {
             return DomainError.Validation("order", "Urutan slide tidak boleh negatif")
+        }
+        return null
+    }
+
+    fun pengajianEvent(event: PengajianEvent): DomainError? {
+        if (event.title.trim().length !in 1..PengajianEvent.MAX_TITLE_LENGTH) {
+            return DomainError.Validation(
+                "title",
+                "Judul pengajian wajib diisi (maksimal ${PengajianEvent.MAX_TITLE_LENGTH} karakter)",
+            )
+        }
+        if (!event.endTime.isAfter(event.startTime)) {
+            return DomainError.Validation(
+                "endTime",
+                "Waktu selesai harus setelah waktu mulai.",
+            )
         }
         return null
     }

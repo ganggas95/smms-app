@@ -128,6 +128,10 @@ fun DisplayScreen(
             frame.media?.presentation == com.alhikmah.smms.domain.model.MediaPresentation.TAKEOVER &&
             !frame.priority.isPriority
         val lowPowerActive = frame.lowPower.active && !frame.priority.isPriority
+        // A pengajian banner is always full-screen: either forced by its focus window or shown as
+        // the regular rotation slide on the event date.
+        val pengajianBanner = frame.pengajian.banner != null &&
+            (frame.pengajian.focusActive || frame.currentSlide == SlideType.PENGAJIAN)
         Box(modifier = modifier.fillMaxSize()) {
             if (focusPreview != null) {
                 val previewNow = frame.now.toInstant()
@@ -157,6 +161,10 @@ fun DisplayScreen(
                 )
             } else {
             when {
+                pengajianBanner -> {
+                    PengajianBannerScreen(frame = frame)
+                }
+
                 frame.priority.isPriority -> {
                     CountdownScreen(
                         frame = frame,
@@ -259,6 +267,8 @@ internal fun SlideContentView(
             player = videoPlayer,
             audioActive = audioActive,
         )
+
+        SlideType.PENGAJIAN -> PengajianBannerScreen(frame = frame)
     }
 }
 

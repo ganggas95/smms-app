@@ -38,8 +38,8 @@ android {
         applicationId = "com.alhikmah.smms"
         minSdk = 28
         targetSdk = 37
-        versionCode = 16
-        versionName = "1.4.1"
+        versionCode = 20
+        versionName = "1.7.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         buildConfigField("int", "DEFAULT_SERVER_PORT", "8080")

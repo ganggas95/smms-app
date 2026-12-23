@@ -38,6 +38,7 @@ class DatabaseSeeder(
             listOf(
                 SlideType.MEDIA to 30,
                 SlideType.TARAWIH to 15,
+                SlideType.PENGAJIAN to 20,
             ).forEach { (slide, duration) ->
                 if (display.none { it.slideType == slide.id }) {
                     database.displayConfigDao().upsertAll(
@@ -67,7 +68,7 @@ class DatabaseSeeder(
                     },
                 )
             }
-            lowPowerSettingDefaults().forEach { (key, value) ->
+            (lowPowerSettingDefaults() + powerAutomationSettingDefaults()).forEach { (key, value) ->
                 if (database.appSettingDao().get(key) == null) {
                     database.appSettingDao().put(
                         AppSettingEntity(key = key, value = value, updatedAt = now),
@@ -192,6 +193,9 @@ class DatabaseSeeder(
                 AppSettingKeys.POWER_ENABLED to "false",
                 AppSettingKeys.POWER_DEVICE_URL to "",
                 AppSettingKeys.POWER_DEVICE_TOKEN to "",
+                AppSettingKeys.POWER_AUTO_ON_ENABLED to "false",
+                AppSettingKeys.POWER_AUTO_ON_LEAD_SECONDS to "60",
+                AppSettingKeys.POWER_AUTO_OFF_ENABLED to "false",
             )
             settings.forEach { (key, value) ->
                 if (database.appSettingDao().get(key) == null) {
@@ -225,4 +229,10 @@ private fun lowPowerSettingDefaults(): Map<String, String> = mapOf(
     AppSettingKeys.DISPLAY_LOW_POWER_START to "00:00",
     AppSettingKeys.DISPLAY_LOW_POWER_DURATION_MINUTES to "360",
     AppSettingKeys.DISPLAY_LOW_POWER_DIM_PERCENT to "30",
+)
+
+private fun powerAutomationSettingDefaults(): Map<String, String> = mapOf(
+    AppSettingKeys.POWER_AUTO_ON_ENABLED to "false",
+    AppSettingKeys.POWER_AUTO_ON_LEAD_SECONDS to "60",
+    AppSettingKeys.POWER_AUTO_OFF_ENABLED to "false",
 )

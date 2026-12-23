@@ -1,5 +1,6 @@
 package com.alhikmah.smms
 
+import android.content.res.Configuration
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.WindowManager
@@ -21,6 +22,7 @@ import com.alhikmah.smms.domain.display.FocusPreview
 import com.alhikmah.smms.domain.model.FocusBackground
 import com.alhikmah.smms.feature.display.SmmsTheme
 import com.alhikmah.smms.server.WebServerService
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private var overlayVisible by mutableStateOf(false)
@@ -41,6 +43,7 @@ class MainActivity : ComponentActivity() {
         }
 
         WebServerService.start(this)
+        reportTvResolution()
 
         val container = (application as SmmsApp).container
         setContent {
@@ -84,9 +87,30 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // A TV can change its display mode (1080p vs 4K) at runtime; refresh the reported
+        // resolution so pengajian banner validation keeps matching the actual screen.
+        reportTvResolution()
+    }
+
     override fun onStop() {
         runCatching { (application as SmmsApp).container.mediaController.pauseForBackground() }
         super.onStop()
+    }
+
+    /**
+     * Publishes the current screen resolution so the dashboard can validate that a pengajian
+     * banner matches the TV exactly. Landscape is enforced by the manifest, so width is always the
+     * longer edge.
+     */
+    private fun reportTvResolution() {
+        val metrics = resources.displayMetrics
+        val width = maxOf(metrics.widthPixels, metrics.heightPixels)
+        val height = minOf(metrics.widthPixels, metrics.heightPixels)
+        if (width <= 0 || height <= 0) return
+        val container = (application as SmmsApp).container
+        container.appScope.launch { container.tvDisplayResolution.record(width, height) }
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {

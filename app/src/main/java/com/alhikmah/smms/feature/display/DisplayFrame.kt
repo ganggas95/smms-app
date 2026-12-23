@@ -6,6 +6,7 @@ import com.alhikmah.smms.domain.display.CountdownWordingConfig
 import com.alhikmah.smms.domain.display.InspirationFormatter
 import com.alhikmah.smms.domain.display.LowPowerPolicy
 import com.alhikmah.smms.domain.display.MediaSlideSelector
+import com.alhikmah.smms.domain.display.PengajianDisplayState
 import com.alhikmah.smms.domain.media.MediaDisplay
 import com.alhikmah.smms.domain.display.PrayerPriorityPolicy
 import com.alhikmah.smms.domain.display.PriorityMoment
@@ -114,6 +115,7 @@ data class DisplayFrame(
     val isFriday: Boolean = false,
     val lowPower: LowPowerState = LowPowerState(),
     val ramadhan: RamadhanDisplayState = RamadhanDisplayState(),
+    val pengajian: PengajianDisplayState = PengajianDisplayState(),
     val countdownWording: CountdownWordingConfig = CountdownWordingConfig.DEFAULT,
     val hasData: Boolean = false,
     val attribution: String? = null,
@@ -155,6 +157,7 @@ object DisplayFrameBuilder {
         lowPowerConfig: LowPowerConfig = LowPowerConfig(),
         existingFilePaths: Set<String>? = null,
         ramadhan: RamadhanDisplayState = RamadhanDisplayState(),
+        pengajian: PengajianDisplayState = PengajianDisplayState(),
         countdownWording: CountdownWordingConfig = CountdownWordingConfig.DEFAULT,
         clockTrusted: Boolean = true,
     ): DisplayFrame {
@@ -228,12 +231,16 @@ object DisplayFrameBuilder {
             hasTarawih = ramadhan.hasTarawih,
             hasAnnouncements = activeAnnouncements.isNotEmpty(),
             hasMedia = media != null,
+            hasPengajian = pengajian.banner != null,
         )
         val plan: SlidePlan = RotationEngine.plan(
             configs = planConfigs.map { SlideConfig(it.slide, it.durationSeconds, it.enabled, it.order) },
             availability = availability,
         )
         val currentSlide = when {
+            // The pengajian focus is the strongest override: it beats the prayer focus screens,
+            // night low power, media takeover, and the normal rotation.
+            pengajian.focusActive && pengajian.banner != null -> SlideType.PENGAJIAN
             priority.isPriority -> SlideType.PRAYER
             lowPower.active -> SlideType.PRAYER
             media?.presentation == MediaPresentation.TAKEOVER -> SlideType.MEDIA
@@ -318,6 +325,7 @@ object DisplayFrameBuilder {
             isFriday = clockTrusted && isFriday,
             lowPower = if (clockTrusted) lowPower else LowPowerState(),
             ramadhan = if (clockTrusted) ramadhan else RamadhanDisplayState(),
+            pengajian = if (clockTrusted) pengajian else PengajianDisplayState(),
             countdownWording = countdownWording,
             hasData = clockTrusted && todaySchedules.isNotEmpty(),
             attribution = if (clockTrusted &&
@@ -329,7 +337,8 @@ object DisplayFrameBuilder {
             },
             planSignature = plan.slides.joinToString("|") { "${it.type.id}:${it.durationSeconds}" } +
                 "|media:${media?.source ?: "-"}:${media?.durationSeconds ?: 0}" +
-                "|tarawih:${ramadhan.hasTarawih}",
+                "|tarawih:${ramadhan.hasTarawih}" +
+                "|pengajian:${pengajian.banner?.imagePath ?: "-"}:${pengajian.focusActive}",
         )
     }
 }

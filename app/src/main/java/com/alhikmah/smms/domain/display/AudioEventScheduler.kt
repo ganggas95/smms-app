@@ -47,6 +47,12 @@ data class AudioCue(
     val tracks: List<AudioTrack> = emptyList(),
 )
 
+/** Rencana mulai audio untuk satu shalat; dipakai otomatisasi daya sebelum audio berbunyi. */
+data class AudioStart(
+    val prayer: PrayerName,
+    val startAt: Instant,
+)
+
 /**
  * Resolves exactly one audio cue. Pre-prayer cues stop at azan; azan and iqamah markers fire once
  * at their exact instant; Friday audio replaces the normal Zuhur pre-prayer audio and also stops at
@@ -174,6 +180,155 @@ object AudioEventScheduler {
         ) ?: mainCues.maxWithOrNull(
             compareBy<AudioCue> { it.startAt }.thenBy { it.prayer.ordinal },
         )
+    }
+
+    /**
+     * Semua titik mulai audio yang aktif untuk [date], tanpa melihat jam sekarang. Penjadwal daya
+     * memakai ini untuk menyalakan amplifier sebelum cue pertama; logika kelayakan file, marker,
+     * Jumat, dan Imsak sengaja sama dengan [resolve].
+     */
+    fun audioStarts(
+        zone: ZoneId,
+        date: LocalDate,
+        prayerTimes: Map<PrayerName, LocalTime>,
+        events: List<AudioEvent>,
+        assets: Map<String, MediaAsset>,
+        priorityEvents: List<AudioPriorityEvent> = emptyList(),
+        markers: List<AudioMarker> = emptyList(),
+        iqamahTimes: Map<PrayerName, Instant> = emptyMap(),
+        fridayConfig: FridayConfig = FridayConfig(),
+        isFriday: Boolean = false,
+        existingFilePaths: Set<String>? = null,
+        imsakSchedule: ImsakSchedule? = null,
+    ): List<AudioStart> {
+        val fridayMode = isFriday && fridayConfig.enabled
+        val suppressZuhurAudio = fridayMode &&
+            (fridayConfig.audioEnabled || fridayConfig.mainAudioEnabled)
+        val starts = mutableListOf<AudioStart>()
+
+        markers.forEach { marker ->
+            if (!marker.enabled) return@forEach
+            val asset = marker.assetId?.let { assets[it] } ?: return@forEach
+            sourceOf(asset, existingFilePaths) ?: return@forEach
+            when (marker.slot.kind) {
+                AudioMarkerKind.AZAN -> {
+                    val prayer = marker.slot.prayer ?: return@forEach
+                    val time = prayerTimes[prayer] ?: return@forEach
+                    starts += AudioStart(
+                        prayer = prayer,
+                        startAt = date.atTime(time).atZone(zone).toInstant(),
+                    )
+                }
+
+                AudioMarkerKind.IQAMAH -> iqamahTimes
+                    .filterKeys { prayer -> !(fridayMode && prayer == PrayerName.ZUHUR) }
+                    .forEach { (prayer, start) ->
+                        starts += AudioStart(prayer = prayer, startAt = start)
+                    }
+            }
+        }
+
+        imsakSchedule?.let { schedule ->
+            listOf(
+                20 to schedule.audio20AssetId,
+                10 to schedule.audio10AssetId,
+                5 to schedule.audio5AssetId,
+                0 to schedule.audioNowAssetId,
+            ).forEach { (leadMinutes, assetId) ->
+                val asset = assetId?.takeIf { it.isNotBlank() }?.let { assets[it] }
+                    ?: return@forEach
+                sourceOf(asset, existingFilePaths) ?: return@forEach
+                starts += AudioStart(
+                    prayer = PrayerName.SUBUH,
+                    startAt = schedule.imsakAt.minusSeconds(leadMinutes * 60L),
+                )
+            }
+        }
+
+        if (fridayMode) {
+            val azan = prayerTimes[PrayerName.ZUHUR]
+                ?.let { date.atTime(it).atZone(zone).toInstant() }
+            if (azan != null) {
+                val priorityWindow = fridayPriorityWindow(
+                    config = fridayConfig,
+                    azan = azan,
+                    assets = assets,
+                    existingFilePaths = existingFilePaths,
+                )
+                val mainWindow = fridayMainWindow(
+                    config = fridayConfig,
+                    azan = azan,
+                    priorityStart = priorityWindow?.start,
+                    assets = assets,
+                    existingFilePaths = existingFilePaths,
+                )
+                priorityWindow?.let { starts += AudioStart(PrayerName.ZUHUR, it.start) }
+                mainWindow?.let { starts += AudioStart(PrayerName.ZUHUR, it.start) }
+            }
+        }
+
+        events.forEach { event ->
+            if (suppressZuhurAudio && event.prayer == PrayerName.ZUHUR) return@forEach
+            val start = editableCueStart(
+                prayer = event.prayer,
+                assetIds = event.assetIds.ifEmpty { listOfNotNull(event.assetId) },
+                leadMinutes = event.leadMinutes,
+                enabled = event.enabled,
+                date = date,
+                zone = zone,
+                prayerTimes = prayerTimes,
+                assets = assets,
+                existingFilePaths = existingFilePaths,
+                layer = AudioLayer.MAIN,
+            ) ?: return@forEach
+            starts += AudioStart(prayer = event.prayer, startAt = start)
+        }
+        priorityEvents.forEach { event ->
+            if (suppressZuhurAudio && event.prayer == PrayerName.ZUHUR) return@forEach
+            val start = editableCueStart(
+                prayer = event.prayer,
+                assetIds = event.assetIds.ifEmpty { listOfNotNull(event.assetId) },
+                leadMinutes = event.leadMinutes,
+                enabled = event.enabled,
+                date = date,
+                zone = zone,
+                prayerTimes = prayerTimes,
+                assets = assets,
+                existingFilePaths = existingFilePaths,
+                layer = AudioLayer.PRIORITY,
+            ) ?: return@forEach
+            starts += AudioStart(prayer = event.prayer, startAt = start)
+        }
+        return starts
+            .distinctBy { it.prayer to it.startAt }
+            .sortedBy { it.startAt }
+    }
+
+    private fun editableCueStart(
+        prayer: PrayerName,
+        assetIds: List<String>,
+        leadMinutes: Int,
+        enabled: Boolean,
+        date: LocalDate,
+        zone: ZoneId,
+        prayerTimes: Map<PrayerName, LocalTime>,
+        assets: Map<String, MediaAsset>,
+        existingFilePaths: Set<String>?,
+        layer: AudioLayer,
+    ): Instant? {
+        if (!enabled) return null
+        if (leadMinutes !in 1..60) return null
+        val time = prayerTimes[prayer] ?: return null
+        val azan = date.atTime(time).atZone(zone).toInstant()
+        val start = azan.minusSeconds(leadMinutes * 60L)
+        val playlist = playlistFor(
+            assetIds = assetIds,
+            assets = assets,
+            existingFilePaths = existingFilePaths,
+            seed = playlistSeed(start, prayer, layer),
+        )
+        if (playlist.tracks.isEmpty()) return null
+        return start
     }
 
     private fun resolveMarkers(

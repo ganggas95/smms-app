@@ -39,7 +39,9 @@ import com.alhikmah.smms.domain.model.IqamahRule
 import com.alhikmah.smms.domain.model.MosqueProfile
 import com.alhikmah.smms.domain.model.Officer
 import com.alhikmah.smms.domain.model.OfficerAssignment
+import com.alhikmah.smms.domain.model.PengajianEvent
 import com.alhikmah.smms.domain.model.PrayerSchedule
+import com.alhikmah.smms.domain.model.DisplayResolution
 import com.alhikmah.smms.domain.model.RamadhanConfig
 import com.alhikmah.smms.domain.model.RamadhanOfficerAssignment
 import com.alhikmah.smms.domain.model.RamadhanRole
@@ -47,6 +49,7 @@ import com.alhikmah.smms.domain.model.SlideType
 import com.alhikmah.smms.domain.power.PowerConfig
 import com.alhikmah.smms.domain.power.PowerDeviceClient
 import com.alhikmah.smms.domain.power.PowerDeviceStatus
+import com.alhikmah.smms.domain.power.PowerDeviceTime
 import com.alhikmah.smms.domain.power.PowerSwitchService
 import com.alhikmah.smms.domain.repository.AdminRepository
 import com.alhikmah.smms.domain.repository.AnnouncementRepository
@@ -61,6 +64,7 @@ import com.alhikmah.smms.domain.repository.IqamahRepository
 import com.alhikmah.smms.domain.repository.MosqueRepository
 import com.alhikmah.smms.domain.repository.OfficerRepository
 import com.alhikmah.smms.domain.repository.PrayerRepository
+import com.alhikmah.smms.domain.repository.PengajianRepository
 import com.alhikmah.smms.domain.repository.RamadhanRepository
 import com.alhikmah.smms.domain.repository.SessionRepository
 import com.alhikmah.smms.domain.repository.SettingsRepository
@@ -80,6 +84,7 @@ import com.alhikmah.smms.sync.model.SyncCandidate
 import com.alhikmah.smms.sync.model.SyncConfig
 import com.alhikmah.smms.sync.model.SyncFetchResult
 import com.alhikmah.smms.sync.model.SyncStatus
+import java.io.File
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -133,6 +138,7 @@ class FakeStore {
     }
     var fridayConfig = FridayConfig()
     var homeLauncher = false
+    var tvResolution: DisplayResolution? = DisplayResolution(1920, 1080, 1L)
     val settings = mutableMapOf<String, String>()
 
     private var sequence = 0
@@ -1116,6 +1122,15 @@ class FakePowerDeviceClient(
     ),
 ) : PowerDeviceClient {
     val calls = mutableListOf<String>()
+    var timeResult: Outcome<PowerDeviceTime> = Outcome.Success(
+        PowerDeviceTime(
+            epochSeconds = 1_797_595_200L,
+            chip = "DS3231",
+            valid = true,
+        ),
+    )
+    var setTimeResult: Outcome<Unit> = Outcome.Success(Unit)
+    var lastSetEpochSeconds: Long? = null
 
     override suspend fun status(config: PowerConfig): Outcome<PowerDeviceStatus> {
         calls += "status"
@@ -1132,6 +1147,131 @@ class FakePowerDeviceClient(
                 Outcome.Success(next)
             }
         }
+    }
+
+    override suspend fun time(config: PowerConfig): Outcome<PowerDeviceTime> {
+        calls += "time"
+        return timeResult
+    }
+
+    override suspend fun setTime(config: PowerConfig, epochSeconds: Long): Outcome<Unit> {
+        calls += "setTime"
+        lastSetEpochSeconds = epochSeconds
+        return setTimeResult
+    }
+}
+
+class FakePengajianRepository(
+    private val directory: File = File(
+        System.getProperty("java.io.tmpdir"),
+        "smms-pengajian-${UUID.randomUUID()}",
+    ),
+) : PengajianRepository {
+    private val state = kotlinx.coroutines.flow.MutableStateFlow<List<PengajianEvent>>(emptyList())
+
+    /** Set this to simulate an image-processor rejection in route tests. */
+    var rejectImage: DomainError? = null
+
+    override fun observeAll(): Flow<List<PengajianEvent>> = state
+
+    override suspend fun get(id: String): PengajianEvent? =
+        state.value.firstOrNull { it.id == id }
+
+    override suspend fun create(
+        event: PengajianEvent,
+        adminId: String?,
+        ip: String?,
+    ): Outcome<PengajianEvent> {
+        Validators.pengajianEvent(event)?.let { return Outcome.Failure(it) }
+        val saved = event.copy(
+            id = event.id.ifBlank { UUID.randomUUID().toString() },
+            title = event.title.trim(),
+            createdAt = 1L,
+            updatedAt = 1L,
+        )
+        if (state.value.any { it.id == saved.id }) {
+            return Outcome.Failure(DomainError.Duplicate("Pengajian dengan ID tersebut sudah ada"))
+        }
+        state.value = state.value + saved
+        return Outcome.Success(saved)
+    }
+
+    override suspend fun update(
+        event: PengajianEvent,
+        adminId: String?,
+        ip: String?,
+    ): Outcome<PengajianEvent> {
+        Validators.pengajianEvent(event)?.let { return Outcome.Failure(it) }
+        val existing = state.value.firstOrNull { it.id == event.id }
+            ?: return Outcome.Failure(DomainError.NotFound("Pengajian tidak ditemukan"))
+        val saved = event.copy(
+            title = event.title.trim(),
+            updatedAt = 2L,
+            imageVersion = existing.imageVersion,
+            imagePath = existing.imagePath,
+        )
+        state.value = state.value.map { if (it.id == saved.id) saved else it }
+        return Outcome.Success(saved)
+    }
+
+    override suspend fun delete(
+        id: String,
+        adminId: String?,
+        ip: String?,
+    ): Outcome<Unit> {
+        if (state.value.none { it.id == id }) {
+            return Outcome.Failure(DomainError.NotFound("Pengajian tidak ditemukan"))
+        }
+        state.value = state.value.filterNot { it.id == id }
+        deleteFiles(id)
+        return Outcome.Success(Unit)
+    }
+
+    override suspend fun saveImage(
+        id: String,
+        bytes: ByteArray,
+        target: DisplayResolution,
+        adminId: String?,
+        ip: String?,
+    ): Outcome<PengajianEvent> {
+        if (!target.detected) {
+            return Outcome.Failure(DomainError.Conflict("Resolusi TV belum terdeteksi"))
+        }
+        rejectImage?.let { return Outcome.Failure(it) }
+        if (bytes.isEmpty()) {
+            return Outcome.Failure(DomainError.Validation("file", "File gambar wajib diunggah"))
+        }
+        val existing = state.value.firstOrNull { it.id == id }
+            ?: return Outcome.Failure(DomainError.NotFound("Pengajian tidak ditemukan"))
+        directory.mkdirs()
+        val version = (existing.imageVersion ?: 0L) + 1L
+        val file = File(directory, "pengajian-$id-$version.jpg")
+        file.writeBytes(bytes)
+        val saved = existing.copy(imageVersion = version, imagePath = file.absolutePath, updatedAt = 3L)
+        state.value = state.value.map { if (it.id == saved.id) saved else it }
+        return Outcome.Success(saved)
+    }
+
+    override suspend fun deleteImage(
+        id: String,
+        adminId: String?,
+        ip: String?,
+    ): Outcome<PengajianEvent> {
+        val existing = state.value.firstOrNull { it.id == id }
+            ?: return Outcome.Failure(DomainError.NotFound("Pengajian tidak ditemukan"))
+        deleteFiles(id)
+        val saved = existing.copy(imageVersion = null, imagePath = null, updatedAt = 4L)
+        state.value = state.value.map { if (it.id == saved.id) saved else it }
+        return Outcome.Success(saved)
+    }
+
+    fun seed(event: PengajianEvent) {
+        state.value = state.value + event
+    }
+
+    private fun deleteFiles(id: String) {
+        directory.listFiles { file -> file.name.startsWith("pengajian-$id-") }
+            ?.forEach { it.delete() }
     }
 }
 
@@ -1161,6 +1301,7 @@ class TestFixture(
     val assignmentRepository = FakeAssignmentRepository(store, clock)
     val fridayRepository = FakeFridayRepository(store, clock)
     val ramadhanRepository = FakeRamadhanRepository()
+    val pengajianRepository = FakePengajianRepository()
     val announcementRepository = FakeAnnouncementRepository(store, clock)
     val displayConfigRepository = FakeDisplayConfigRepository(store)
     val sync = FakeSyncService()
@@ -1194,6 +1335,7 @@ class TestFixture(
         assignments = assignmentRepository,
         friday = fridayRepository,
         ramadhan = ramadhanRepository,
+        pengajian = pengajianRepository,
         announcements = announcementRepository,
         display = displayConfigRepository,
         background = background,
@@ -1211,6 +1353,7 @@ class TestFixture(
         clock = clock,
         timeSync = timeSync,
         uptimeMillis = { 120_000L },
+        tvResolution = { store.tvResolution },
     )
 
     suspend fun seedAdmin(

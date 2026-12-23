@@ -15,7 +15,19 @@ diatur, nama petugas otomatis, background full-screen + opacity, dan tombol tes 
 **SMMS 1.4.1** menambahkan sinkronisasi jam TV NTP/HTTP dengan mode aman, running text
 lebih besar dengan tulisan Arab/sumber bold, playlist audio acak untuk audio utama,
 prioritas, audio utama Jumat, dan tarhim, serta kontrol daya sound system via ESP32.
-Detail: [docs/TIME_SYNC.md](docs/TIME_SYNC.md) dan
+**SMMS 1.5.0** menambahkan otomatisasi daya amplifier (nyala sebelum audio dan mati setelah
+shalat tanpa memotong audio), serta RTC ESP32 sebagai sumber/fallback waktu TV.
+**SMMS 1.5.1** menambahkan diagnostik mikrokontroler: reset reason, jumlah boot, dan jumlah
+brownout ESP32 ditampilkan di halaman **Daya & Sound System** (butuh firmware ESP32 v1.2.0+).
+**SMMS 1.6.0** menambahkan monitor suhu box via sensor DS18B20 di firmware ESP32 dan kartu
+**Suhu & sensor DS18B20** di dashboard (butuh firmware ESP32 v1.3.0+).
+**SMMS 1.7.0** menambahkan fitur **Pengajian**: banner digital full-screen untuk momen hari besar
+Islam dan pengajian, dengan mode fokus yang mengalahkan rotasi slide, layar fokus shalat, audio
+otomatis, dan mode hemat daya, serta override otomatisasi daya sound system. Resolusi banner harus
+sama persis dengan resolusi TV Android.
+Detail: [docs/TIME_SYNC.md](docs/TIME_SYNC.md),
+[docs/ESP32_SOUND_SWITCH.md](docs/ESP32_SOUND_SWITCH.md),
+[docs/PENGAJIAN.md](docs/PENGAJIAN.md), dan
 [docs/PRAYER_EXTRAS.md](docs/PRAYER_EXTRAS.md).
 Fondasi lain tetap: data core, server/auth, sync EQuran.id, TV display, dashboard web,
 backup/restore, CSV, audio pra-shalat/prioritas, video/live termasuk YouTube Embed, 7 tema
@@ -26,10 +38,12 @@ dan background TV. Release APK sudah ditandatangani dan siap diuji di Google TV.
 [docs/TV_PERFORMANCE.md](docs/TV_PERFORMANCE.md), [docs/PHASE_6_REPORT.md](docs/PHASE_6_REPORT.md), dan
 [docs/SMMS_DEVELOPMENT_PLAN.md](docs/SMMS_DEVELOPMENT_PLAN.md).
 
-Fitur **kontrol manual daya sound system via ESP32** tersedia di rilis 1.4.1:
+Fitur **kontrol manual dan otomatis daya sound system via ESP32** tersedia mulai rilis 1.5.0;
+diagnostik reset/brownout ESP32 ditambahkan di rilis 1.5.1:
 firmware di [`firmware/esp32-sound-switch`](firmware/esp32-sound-switch/README.md), halaman
 **Daya & Sound System** di dashboard, dan panduan di
-[docs/ESP32_SOUND_SWITCH.md](docs/ESP32_SOUND_SWITCH.md).
+[docs/ESP32_SOUND_SWITCH.md](docs/ESP32_SOUND_SWITCH.md). Relay dapat dinyalakan sebelum audio
+shalat dan dimatikan setelah shalat selesai tanpa memotong audio yang masih berjalan.
 
 TV menampilkan jadwal harian, countdown, Hijriah, petugas, dua jadwal Jumat berikutnya, pengumuman,
 running text 3 konten acak/hari (termasuk konten khusus Jumat dan Ramadhan), rotasi slide, petugas
@@ -99,7 +113,7 @@ pnpm run typecheck
 Untuk uji perangkat, gunakan **release APK** yang sudah ditandatangani:
 
 ```bash
-adb install -r dist/smms-1.4.1-google-tv.apk
+adb install -r dist/smms-1.6.0-google-tv.apk
 # atau hasil build: app/build/outputs/apk/release/app-release.apk
 ```
 
@@ -154,11 +168,13 @@ Firmware [`firmware/esp32-sound-switch`](firmware/esp32-sound-switch/README.md) 
 daya amplifier/sound system dan menyediakan API HTTP untuk SMMS. Setelah firmware di-flash dan
 berada di LAN yang sama dengan TV, buka halaman **Daya & Sound System**, isi alamat ESP32, aktifkan
 kontrol, lalu gunakan tombol **Nyalakan** / **Matikan**. Sakelar fisik dan LCD di perangkat tetap
-bekerja.
+bekerja. Otomatisasi dapat diatur di halaman yang sama: relay nyala beberapa detik sebelum audio
+pertama suatu shalat dan mati setelah jendela shalat selesai; perintah mati ditunda selama audio
+masih diputar.
 
-Fitur ini **manual** (belum ada jadwal otomatis atau *lease* fail-safe), status relay adalah status
-perintah bukan sensor beban, dan perangkat memakai HTTP biasa di LAN. Wiring, keselamatan, uji
-bench, dan troubleshooting ada di [docs/ESP32_SOUND_SWITCH.md](docs/ESP32_SOUND_SWITCH.md).
+Belum ada *lease* fail-safe, status relay adalah status perintah bukan sensor beban, dan perangkat
+memakai HTTP biasa di LAN. Wiring, keselamatan, uji bench, dan troubleshooting ada di
+[docs/ESP32_SOUND_SWITCH.md](docs/ESP32_SOUND_SWITCH.md).
 
 ## Struktur repo
 
@@ -236,6 +252,7 @@ debug/release berhasil. Dashboard: `pnpm --dir dashboard-web run typecheck` dan
 - [Pratinjau audio di TV atau perangkat](docs/AUDIO_PREVIEW.md)
 - [Audio penanda, waktu tambahan, dan mode Jumat](docs/PRAYER_EXTRAS.md)
 - [Fitur Ramadhan: petugas Tarawih, Imsak, running text](docs/RAMADHAN.md)
+- [Fitur Pengajian: banner hari besar & mode fokus](docs/PENGAJIAN.md)
 - [Mode hemat daya malam](docs/LOW_POWER.md)
 - [Sinkronisasi waktu TV & mode aman](docs/TIME_SYNC.md)
 - [Laporan Phase 5 — Reliability, Backup, CSV](docs/PHASE_5_REPORT.md)

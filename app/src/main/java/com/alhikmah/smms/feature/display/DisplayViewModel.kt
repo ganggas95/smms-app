@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import com.alhikmah.smms.domain.display.AudioEventScheduler
 import com.alhikmah.smms.domain.display.CountdownWordingConfig
 import com.alhikmah.smms.domain.display.FridayDisplaySelector
+import com.alhikmah.smms.domain.display.PengajianDisplayState
+import com.alhikmah.smms.domain.display.PengajianResolver
 import com.alhikmah.smms.domain.display.PriorityThresholds
 import com.alhikmah.smms.domain.display.RamadhanDisplayState
 import com.alhikmah.smms.domain.display.RamadhanResolver
@@ -31,6 +33,11 @@ import com.alhikmah.smms.domain.model.MosqueProfile
 import com.alhikmah.smms.domain.model.Officer
 import com.alhikmah.smms.domain.model.OfficerAssignment
 import com.alhikmah.smms.domain.model.PrayerSchedule
+import com.alhikmah.smms.domain.model.PengajianEvent
+import com.alhikmah.smms.domain.power.PowerAutomationConfig
+import com.alhikmah.smms.domain.power.PowerAutomationController
+import com.alhikmah.smms.domain.power.PowerPrayerThresholds
+import com.alhikmah.smms.domain.power.PrayerPowerWindowPlanner
 import com.alhikmah.smms.domain.model.RamadhanConfig
 import com.alhikmah.smms.domain.model.RamadhanOfficerAssignment
 import com.alhikmah.smms.domain.repository.AnnouncementRepository
@@ -44,6 +51,7 @@ import com.alhikmah.smms.domain.repository.MediaRepository
 import com.alhikmah.smms.domain.repository.MosqueRepository
 import com.alhikmah.smms.domain.repository.OfficerRepository
 import com.alhikmah.smms.domain.repository.PrayerRepository
+import com.alhikmah.smms.domain.repository.PengajianRepository
 import com.alhikmah.smms.domain.repository.RamadhanRepository
 import com.alhikmah.smms.domain.repository.SettingsRepository
 import com.alhikmah.smms.domain.settings.AppSettingKeys
@@ -85,6 +93,7 @@ class DisplayViewModel(
     private val assignments: AssignmentRepository,
     private val friday: FridayRepository,
     private val ramadhan: RamadhanRepository,
+    private val pengajian: PengajianRepository,
     private val announcements: AnnouncementRepository,
     private val displayConfigs: DisplayConfigRepository,
     private val backgrounds: DisplayBackgroundRepository,
@@ -92,6 +101,7 @@ class DisplayViewModel(
     private val mediaRepository: MediaRepository,
     private val settings: SettingsRepository,
     private val clock: AppClock,
+    private val powerAutomation: PowerAutomationController,
 ) : ViewModel() {
     private val _frame = MutableStateFlow(DisplayFrame())
     val frame: StateFlow<DisplayFrame> = _frame.asStateFlow()
@@ -117,6 +127,7 @@ class DisplayViewModel(
 
     private val data = MutableStateFlow(DisplayData())
     private val clockTrustedState = MutableStateFlow(true)
+    private val powerAutomationConfig = MutableStateFlow(PowerAutomationConfig())
     private val recomputeMutex = Mutex()
     private var hasEmittedFrame = false
     private var thresholds = PriorityThresholds()
@@ -178,6 +189,22 @@ class DisplayViewModel(
     private val countdownWordingFlow = settings.observe(AppSettingKeys.DISPLAY_COUNTDOWN_WORDING)
         .map { CountdownWordingConfig.decode(it) }
         .distinctUntilChanged()
+    private val powerAutomationFlow = combine(
+        settings.observe(AppSettingKeys.POWER_AUTO_ON_ENABLED),
+        settings.observe(AppSettingKeys.POWER_AUTO_ON_LEAD_SECONDS),
+        settings.observe(AppSettingKeys.POWER_AUTO_OFF_ENABLED),
+    ) { autoOn, leadSeconds, autoOff ->
+        PowerAutomationConfig(
+            autoOnEnabled = autoOn?.toBooleanStrictOrNull() ?: false,
+            autoOnLeadSeconds = (leadSeconds?.toIntOrNull()
+                ?: PowerAutomationConfig.DEFAULT_AUTO_ON_LEAD_SECONDS)
+                .coerceIn(
+                    PowerAutomationConfig.MIN_AUTO_ON_LEAD_SECONDS,
+                    PowerAutomationConfig.MAX_AUTO_ON_LEAD_SECONDS,
+                ),
+            autoOffEnabled = autoOff?.toBooleanStrictOrNull() ?: false,
+        )
+    }.distinctUntilChanged()
     private val assignmentFlow = todayFlow.flatMapLatest { date ->
         assignments.observeDay(date)
     }
@@ -259,10 +286,17 @@ class DisplayViewModel(
         mediaRepository.observeAssets(),
         mediaRepository.observeMediaSlides(),
         audioContentFlow,
-    ) { allInspirations, allAssets, allSlides, audio ->
+        pengajian.observeAll(),
+    ) { allInspirations, allAssets, allSlides, audio, pengajianEvents ->
         val existingPaths = withContext(Dispatchers.IO) {
             allAssets.mapNotNull { asset ->
                 val path = asset.filePath
+                if (path != null && File(path).isFile) path else null
+            }.toSet()
+        }
+        val pengajianPaths = withContext(Dispatchers.IO) {
+            pengajianEvents.mapNotNull { event ->
+                val path = event.imagePath
                 if (path != null && File(path).isFile) path else null
             }.toSet()
         }
@@ -274,6 +308,8 @@ class DisplayViewModel(
             audioPriorityEvents = audio.priorityEvents,
             audioMarkers = audio.markers,
             existingFilePaths = existingPaths,
+            pengajianEvents = pengajianEvents,
+            pengajianPaths = pengajianPaths,
         )
     }
 
@@ -303,6 +339,8 @@ class DisplayViewModel(
             auxiliaryEnabled = auxiliary.enabled,
             lowPowerConfig = lowPower,
             ramadhan = ramadhanData,
+            pengajianEvents = content.pengajianEvents,
+            pengajianPaths = content.pengajianPaths,
         )
     }
 
@@ -314,6 +352,12 @@ class DisplayViewModel(
         viewModelScope.launch(Dispatchers.Default) {
             dataFlow.collect {
                 data.value = it
+                recompute()
+            }
+        }
+        viewModelScope.launch(Dispatchers.Default) {
+            powerAutomationFlow.collect {
+                powerAutomationConfig.value = it
                 recompute()
             }
         }
@@ -375,6 +419,19 @@ class DisplayViewModel(
         } else {
             RamadhanDisplayState()
         }
+        // A focus-mode pengajian suspends every other automation for the duration of its window.
+        val pengajianState: PengajianDisplayState = if (clockTrusted) {
+            PengajianResolver.resolve(
+                events = snapshot.pengajianEvents,
+                today = today,
+                now = now,
+                zone = zone,
+                existingPaths = snapshot.pengajianPaths,
+            )
+        } else {
+            PengajianDisplayState()
+        }
+        val pengajianFocus = pengajianState.focusActive
         val iqamahIntervals = snapshot.friday.people.core.rules.associate { it.prayer to it.intervalMinutes }
         val iqamahOverrides = snapshot.friday.people.core.overrides
             .filter { it.date == today }
@@ -384,7 +441,7 @@ class DisplayViewModel(
             prayer to today.atTime(time).atZone(zone).toInstant()
                 .plusSeconds(minutes * 60L)
         }.toMap()
-        val audioCue = if (clockTrusted) {
+        val audioCue = if (clockTrusted && !pengajianFocus) {
             AudioEventScheduler.resolve(
                 now = now,
                 zone = zone,
@@ -402,6 +459,58 @@ class DisplayViewModel(
             )
         } else {
             null
+        }
+        val automationConfig = powerAutomationConfig.value
+        // The relay is deliberately left untouched during a pengajian focus: no automatic ON/OFF
+        // command is issued, so a manually powered sound system keeps working.
+        val automationAllowed = clockTrusted && !pengajianFocus
+        if (automationAllowed && (automationConfig.autoOnEnabled || automationConfig.autoOffEnabled)) {
+            val audioStarts = if (automationConfig.autoOnEnabled) {
+                AudioEventScheduler.audioStarts(
+                    zone = zone,
+                    date = today,
+                    prayerTimes = prayerTimes,
+                    events = snapshot.audioEvents,
+                    assets = assets,
+                    priorityEvents = snapshot.audioPriorityEvents,
+                    markers = snapshot.audioMarkers,
+                    iqamahTimes = iqamahTimes,
+                    fridayConfig = snapshot.fridayConfig,
+                    isFriday = isFriday,
+                    existingFilePaths = snapshot.existingFilePaths,
+                    imsakSchedule = ramadhanState.imsakSchedule,
+                )
+            } else {
+                emptyList()
+            }
+            val powerWindows = PrayerPowerWindowPlanner.windows(
+                date = today,
+                zone = zone,
+                prayerTimes = prayerTimes,
+                iqamahTimes = iqamahTimes,
+                fridayConfig = snapshot.fridayConfig,
+                thresholds = PowerPrayerThresholds(
+                    iqamahMinutes = thresholds.iqamahMinutes,
+                    recoveryMinutes = thresholds.recoveryMinutes,
+                ),
+            )
+            powerAutomation.onTick(
+                now = now,
+                date = today,
+                config = automationConfig,
+                audioStarts = audioStarts,
+                prayerWindows = powerWindows,
+                audioActive = audioCue != null,
+            )
+        } else {
+            powerAutomation.onTick(
+                now = now,
+                date = today,
+                config = if (automationAllowed) automationConfig else PowerAutomationConfig(),
+                audioStarts = emptyList(),
+                prayerWindows = emptyList(),
+                audioActive = audioCue != null,
+            )
         }
         val hijri = if (clockTrusted) {
             profile?.let { HijriDateProvider.format(today, it.hijriOffsetDays) }
@@ -436,6 +545,7 @@ class DisplayViewModel(
             lowPowerConfig = snapshot.lowPowerConfig,
             existingFilePaths = snapshot.existingFilePaths,
             ramadhan = ramadhanState,
+            pengajian = pengajianState,
             countdownWording = snapshot.countdownWording,
             clockTrusted = clockTrusted,
         )
@@ -445,7 +555,7 @@ class DisplayViewModel(
             rotationStartedAt = now
             lastPlanSignature = frame.planSignature
         }
-        if (frame.priority.isPriority) {
+        if (frame.priority.isPriority || frame.pengajian.focusActive) {
             rotationStartedAt = null
             lastPriorityActive = true
         } else if (lastPriorityActive) {
@@ -486,6 +596,7 @@ class DisplayViewModel(
                 lowPowerConfig = snapshot.lowPowerConfig,
                 existingFilePaths = snapshot.existingFilePaths,
                 ramadhan = ramadhanState,
+                pengajian = pengajianState,
                 countdownWording = snapshot.countdownWording,
                 clockTrusted = clockTrusted,
             )
@@ -571,6 +682,8 @@ class DisplayViewModel(
         val audioPriorityEvents: List<AudioPriorityEvent> = emptyList(),
         val audioMarkers: List<AudioMarker> = emptyList(),
         val existingFilePaths: Set<String> = emptySet(),
+        val pengajianEvents: List<PengajianEvent> = emptyList(),
+        val pengajianPaths: Set<String> = emptySet(),
     )
 
     private data class DisplayData(
@@ -590,6 +703,8 @@ class DisplayViewModel(
         val lowPowerConfig: LowPowerConfig = LowPowerConfig(),
         val ramadhan: RamadhanData = RamadhanData(),
         val countdownWording: CountdownWordingConfig = CountdownWordingConfig.DEFAULT,
+        val pengajianEvents: List<PengajianEvent> = emptyList(),
+        val pengajianPaths: Set<String> = emptySet(),
     )
 
     private companion object {
@@ -611,6 +726,7 @@ class DisplayViewModelFactory(
                 assignments = container.assignmentRepository,
                 friday = container.fridayRepository,
                 ramadhan = container.ramadhanRepository,
+                pengajian = container.pengajianRepository,
                 announcements = container.announcementRepository,
                 displayConfigs = container.displayConfigRepository,
                 backgrounds = container.displayBackgroundRepository,
@@ -618,6 +734,7 @@ class DisplayViewModelFactory(
                 mediaRepository = container.mediaRepository,
                 settings = container.settingsRepository,
                 clock = container.clock,
+                powerAutomation = container.powerAutomationController,
             ) as T
         }
         throw IllegalArgumentException("Unknown ViewModel: ${modelClass.name}")

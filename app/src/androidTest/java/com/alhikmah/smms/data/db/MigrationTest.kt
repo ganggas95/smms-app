@@ -303,7 +303,43 @@ class MigrationTest {
         migrated.close()
     }
 
+    @Test
+    fun migrate8To9_createsPengajianEventsTable() {
+        helper.createDatabase(TEST_DB_8, 8).apply { close() }
+
+        val migrated = helper.runMigrationsAndValidate(
+            TEST_DB_8,
+            9,
+            true,
+            DatabaseMigrations.MIGRATION_8_9,
+        )
+
+        migrated.execSQL(
+            "INSERT INTO pengajian_events " +
+                "(id, title, event_date, start_time, end_time, focus_mode, is_enabled, " +
+                "image_version, created_at, updated_at) " +
+                "VALUES ('p1', 'Maulid Nabi', '2027-01-15', '19:00', '21:00', 1, 1, NULL, 1, 1)",
+        )
+        migrated.query(
+            "SELECT title, focus_mode, image_version FROM pengajian_events WHERE id = 'p1'",
+        ).use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals("Maulid Nabi", cursor.getString(0))
+            assertEquals(1, cursor.getInt(1))
+            assertTrue(cursor.isNull(2))
+        }
+        migrated.query(
+            "SELECT name FROM sqlite_master WHERE type = 'index' " +
+                "AND name = 'index_pengajian_events_event_date'",
+        ).use { cursor ->
+            assertTrue(cursor.moveToFirst())
+        }
+
+        migrated.close()
+    }
+
     private companion object {
+        const val TEST_DB_8 = "smms-migration-8-9-test.db"
         const val TEST_DB_7 = "smms-migration-7-8-test.db"
         const val TEST_DB_6 = "smms-migration-6-7-test.db"
         const val TEST_DB_5 = "smms-migration-5-6-test.db"

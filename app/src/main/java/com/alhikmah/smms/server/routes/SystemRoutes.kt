@@ -4,6 +4,7 @@ import com.alhikmah.smms.domain.DomainError
 import com.alhikmah.smms.domain.Outcome
 import com.alhikmah.smms.domain.time.TimeInfo
 import com.alhikmah.smms.domain.time.TimeTrust
+import com.alhikmah.smms.domain.model.DisplayResolution
 import com.alhikmah.smms.server.SmmsApi
 import com.alhikmah.smms.server.authPrincipal
 import com.alhikmah.smms.server.clientIp
@@ -65,6 +66,11 @@ fun Route.systemRoutes(api: SmmsApi) {
 
     get("/system/version") {
         call.respond(VersionDto(version = api.version))
+    }
+
+    get("/system/display") {
+        val resolution = api.tvResolution() ?: DisplayResolution.UNKNOWN
+        call.respond(resolution.toDto())
     }
 
     get("/system/qr.png") {

@@ -5,6 +5,7 @@ import com.alhikmah.smms.domain.display.NoopFocusPreviewController
 import com.alhikmah.smms.domain.display.FocusPreviewController
 import com.alhikmah.smms.domain.media.AudioPreviewPlayer
 import com.alhikmah.smms.domain.media.NoopAudioPreviewPlayer
+import com.alhikmah.smms.domain.model.DisplayResolution
 import com.alhikmah.smms.domain.power.PowerSwitchService
 import com.alhikmah.smms.domain.repository.AdminRepository
 import com.alhikmah.smms.domain.repository.AnnouncementRepository
@@ -21,6 +22,7 @@ import com.alhikmah.smms.domain.repository.IqamahRepository
 import com.alhikmah.smms.domain.repository.MosqueRepository
 import com.alhikmah.smms.domain.repository.OfficerRepository
 import com.alhikmah.smms.domain.repository.PrayerRepository
+import com.alhikmah.smms.domain.repository.PengajianRepository
 import com.alhikmah.smms.domain.repository.RamadhanRepository
 import com.alhikmah.smms.domain.repository.SettingsRepository
 import com.alhikmah.smms.domain.time.TimeSync
@@ -55,6 +57,7 @@ class SmmsApi(
     val assignments: AssignmentRepository,
     val friday: FridayRepository,
     val ramadhan: RamadhanRepository,
+    val pengajian: PengajianRepository,
     val announcements: AnnouncementRepository,
     val display: DisplayConfigRepository,
     val background: DisplayBackgroundRepository,
@@ -72,5 +75,7 @@ class SmmsApi(
     val clock: AppClock,
     val timeSync: TimeSync? = null,
     val uptimeMillis: () -> Long = { 0L },
+    /** Screen resolution reported by the Android TV, used to validate pengajian banners. */
+    val tvResolution: suspend () -> DisplayResolution? = { null },
     val sessionConfig: SessionConfig = SessionConfig(),
 )

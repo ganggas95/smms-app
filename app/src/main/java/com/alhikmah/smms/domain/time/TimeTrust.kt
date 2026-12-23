@@ -25,6 +25,7 @@ enum class TimeSourceKind {
     SYSTEM,
     NTP,
     HTTP,
+    ESP32_RTC,
     MANUAL,
 }
 

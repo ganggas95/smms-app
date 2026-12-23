@@ -19,3 +19,8 @@ interface TimeSource {
     /** Returns null when this source is unreachable, malformed, or gives an implausible time. */
     suspend fun fetch(): TimeSample?
 }
+
+/** Menulis waktu terpercaya ke perangkat lain, mis. RTC ESP32. Best-effort, tidak wajib berhasil. */
+fun interface TrustedTimeWriter {
+    suspend fun write(epochSeconds: Long)
+}

@@ -14,6 +14,7 @@ internal object RunningTextPolicy {
     ): String? = text?.takeIf {
         !priorityActive &&
             slide != SlideType.MEDIA &&
-            slide != SlideType.FRIDAY
+            slide != SlideType.FRIDAY &&
+            slide != SlideType.PENGAJIAN
     }
 }

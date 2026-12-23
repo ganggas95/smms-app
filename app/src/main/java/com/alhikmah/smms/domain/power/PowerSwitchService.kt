@@ -4,6 +4,7 @@ import com.alhikmah.smms.domain.DomainError
 import com.alhikmah.smms.domain.Outcome
 import com.alhikmah.smms.domain.repository.SettingsRepository
 import com.alhikmah.smms.domain.settings.AppSettingKeys
+import com.alhikmah.smms.domain.time.TimeTrustPolicy
 import com.alhikmah.smms.platform.AppClock
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -26,6 +27,46 @@ class PowerSwitchService(
     private var cachedAtMillis: Long = 0L
 
     suspend fun config(): PowerConfig = readConfig()
+
+    suspend fun automationConfig(): PowerAutomationConfig {
+        val rawLead = settings.get(AppSettingKeys.POWER_AUTO_ON_LEAD_SECONDS)?.toIntOrNull()
+            ?: PowerAutomationConfig.DEFAULT_AUTO_ON_LEAD_SECONDS
+        return PowerAutomationConfig(
+            autoOnEnabled = settings.get(AppSettingKeys.POWER_AUTO_ON_ENABLED)
+                ?.toBooleanStrictOrNull() ?: false,
+            autoOnLeadSeconds = rawLead.coerceIn(
+                PowerAutomationConfig.MIN_AUTO_ON_LEAD_SECONDS,
+                PowerAutomationConfig.MAX_AUTO_ON_LEAD_SECONDS,
+            ),
+            autoOffEnabled = settings.get(AppSettingKeys.POWER_AUTO_OFF_ENABLED)
+                ?.toBooleanStrictOrNull() ?: false,
+        )
+    }
+
+    suspend fun updateAutomationConfig(
+        update: PowerAutomationConfig,
+    ): Outcome<PowerAutomationConfig> = mutex.withLock {
+        if (update.autoOnLeadSeconds !in (
+                PowerAutomationConfig.MIN_AUTO_ON_LEAD_SECONDS..
+                    PowerAutomationConfig.MAX_AUTO_ON_LEAD_SECONDS
+                )
+        ) {
+            return@withLock Outcome.Failure(
+                DomainError.Validation(
+                    "autoOnLeadSeconds",
+                    "Lead time harus ${PowerAutomationConfig.MIN_AUTO_ON_LEAD_SECONDS}–" +
+                        "${PowerAutomationConfig.MAX_AUTO_ON_LEAD_SECONDS} detik",
+                ),
+            )
+        }
+        settings.put(AppSettingKeys.POWER_AUTO_ON_ENABLED, update.autoOnEnabled.toString())
+        settings.put(
+            AppSettingKeys.POWER_AUTO_ON_LEAD_SECONDS,
+            update.autoOnLeadSeconds.toString(),
+        )
+        settings.put(AppSettingKeys.POWER_AUTO_OFF_ENABLED, update.autoOffEnabled.toString())
+        Outcome.Success(update)
+    }
 
     suspend fun updateConfig(update: PowerConfigUpdate): Outcome<PowerConfig> = mutex.withLock {
         val rawUrl = update.deviceUrl.trim()
@@ -118,6 +159,19 @@ class PowerSwitchService(
                 ip = cached?.ip,
                 rssiDbm = cached?.rssiDbm,
                 uptimeSeconds = cached?.uptimeSeconds,
+                resetReason = cached?.resetReason,
+                resetReasonCode = cached?.resetReasonCode,
+                bootCount = cached?.bootCount,
+                brownoutCount = cached?.brownoutCount,
+                temperatureC = cached?.temperatureC,
+                temperatureValid = cached?.temperatureValid,
+                temperatureSensorReady = cached?.temperatureSensorReady,
+                temperatureSensorCount = cached?.temperatureSensorCount,
+                temperatureSensor = cached?.temperatureSensor,
+                temperatureAgeSeconds = cached?.temperatureAgeSeconds,
+                temperatureStatus = cached?.temperatureStatus,
+                temperatureWarnC = cached?.temperatureWarnC,
+                temperatureCriticalC = cached?.temperatureCriticalC,
                 lastSeenAt = cached?.lastSeenAt,
                 lastError = outcome.error.message,
             )
@@ -149,6 +203,41 @@ class PowerSwitchService(
         }
     }
 
+    /**
+     * Membaca RTC perangkat untuk sumber waktu SMMS. Sengaja tidak bergantung pada
+     * `power.enabled`: flag itu hanya mengatur kontrol relay. Alamat yang terisi sudah cukup.
+     */
+    suspend fun readDeviceTime(): Outcome<PowerDeviceTime> {
+        val config = readConfig()
+        if (!config.configured) {
+            return Outcome.Failure(
+                DomainError.ProviderUnavailable("Alamat perangkat belum dikonfigurasi"),
+            )
+        }
+        return client.time(config)
+    }
+
+    /**
+     * Menulis waktu UTC yang sudah terpercaya ke RTC perangkat. Tidak memakai cache status.
+     * Kegagalan tidak boleh membatalkan sinkronisasi waktu SMMS.
+     */
+    suspend fun writeDeviceTime(epochSeconds: Long): Outcome<Unit> {
+        if (epochSeconds < TimeTrustPolicy.MIN_SANE_INSTANT.epochSecond ||
+            epochSeconds > TimeTrustPolicy.MAX_SANE_INSTANT.epochSecond
+        ) {
+            return Outcome.Failure(
+                DomainError.Validation("epochSeconds", "Waktu RTC perangkat tidak valid"),
+            )
+        }
+        val config = readConfig()
+        if (!config.configured) {
+            return Outcome.Failure(
+                DomainError.ProviderUnavailable("Alamat perangkat belum dikonfigurasi"),
+            )
+        }
+        return client.setTime(config, epochSeconds)
+    }
+
     private suspend fun readConfig(): PowerConfig = PowerConfig(
         enabled = settings.get(AppSettingKeys.POWER_ENABLED)?.toBooleanStrictOrNull() ?: false,
         deviceUrl = settings.get(AppSettingKeys.POWER_DEVICE_URL).orEmpty(),
@@ -166,6 +255,19 @@ class PowerSwitchService(
         ip = ip,
         rssiDbm = rssiDbm,
         uptimeSeconds = uptimeSeconds,
+        resetReason = resetReason,
+        resetReasonCode = resetReasonCode,
+        bootCount = bootCount,
+        brownoutCount = brownoutCount,
+        temperatureC = temperatureC,
+        temperatureValid = temperatureValid,
+        temperatureSensorReady = temperatureSensorReady,
+        temperatureSensorCount = temperatureSensorCount,
+        temperatureSensor = temperatureSensor,
+        temperatureAgeSeconds = temperatureAgeSeconds,
+        temperatureStatus = temperatureStatus,
+        temperatureWarnC = temperatureWarnC,
+        temperatureCriticalC = temperatureCriticalC,
         lastSeenAt = seenAt,
         lastError = null,
     )

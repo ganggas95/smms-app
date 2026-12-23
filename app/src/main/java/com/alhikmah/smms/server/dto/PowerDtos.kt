@@ -1,5 +1,6 @@
 package com.alhikmah.smms.server.dto
 
+import com.alhikmah.smms.domain.power.PowerAutomationConfig
 import com.alhikmah.smms.domain.power.PowerConfig
 import com.alhikmah.smms.domain.power.PowerStatus
 import kotlinx.serialization.Serializable
@@ -16,6 +17,19 @@ data class PowerStatusDto(
     val ip: String? = null,
     val rssiDbm: Int? = null,
     val uptimeSeconds: Long? = null,
+    val resetReason: String? = null,
+    val resetReasonCode: Int? = null,
+    val bootCount: Long? = null,
+    val brownoutCount: Long? = null,
+    val temperatureC: Double? = null,
+    val temperatureValid: Boolean? = null,
+    val temperatureSensorReady: Boolean? = null,
+    val temperatureSensorCount: Int? = null,
+    val temperatureSensor: String? = null,
+    val temperatureAgeSeconds: Long? = null,
+    val temperatureStatus: String? = null,
+    val temperatureWarnC: Double? = null,
+    val temperatureCriticalC: Double? = null,
     val lastSeenAt: Long? = null,
     val lastError: String? = null,
 )
@@ -36,7 +50,26 @@ data class PowerConfigRequest(
 )
 
 @Serializable
+data class PowerAutomationConfigDto(
+    val autoOnEnabled: Boolean = false,
+    val autoOnLeadSeconds: Int = PowerAutomationConfig.DEFAULT_AUTO_ON_LEAD_SECONDS,
+    val autoOffEnabled: Boolean = false,
+)
+
+@Serializable
 data class PowerSwitchRequest(val on: Boolean)
+
+fun PowerAutomationConfig.toDto(): PowerAutomationConfigDto = PowerAutomationConfigDto(
+    autoOnEnabled = autoOnEnabled,
+    autoOnLeadSeconds = autoOnLeadSeconds,
+    autoOffEnabled = autoOffEnabled,
+)
+
+fun PowerAutomationConfigDto.toDomain(): PowerAutomationConfig = PowerAutomationConfig(
+    autoOnEnabled = autoOnEnabled,
+    autoOnLeadSeconds = autoOnLeadSeconds,
+    autoOffEnabled = autoOffEnabled,
+)
 
 fun PowerStatus.toDto(): PowerStatusDto = PowerStatusDto(
     enabled = enabled,
@@ -49,6 +82,19 @@ fun PowerStatus.toDto(): PowerStatusDto = PowerStatusDto(
     ip = ip,
     rssiDbm = rssiDbm,
     uptimeSeconds = uptimeSeconds,
+    resetReason = resetReason,
+    resetReasonCode = resetReasonCode,
+    bootCount = bootCount,
+    brownoutCount = brownoutCount,
+    temperatureC = temperatureC,
+    temperatureValid = temperatureValid,
+    temperatureSensorReady = temperatureSensorReady,
+    temperatureSensorCount = temperatureSensorCount,
+    temperatureSensor = temperatureSensor,
+    temperatureAgeSeconds = temperatureAgeSeconds,
+    temperatureStatus = temperatureStatus,
+    temperatureWarnC = temperatureWarnC,
+    temperatureCriticalC = temperatureCriticalC,
     lastSeenAt = lastSeenAt,
     lastError = lastError,
 )

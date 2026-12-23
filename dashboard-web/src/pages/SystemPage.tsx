@@ -123,13 +123,13 @@ export function SystemPage() {
 
       <Card
         title="Sinkronisasi waktu"
-        description="SMMS memakai jam aplikasi sendiri yang diverifikasi lewat NTP/HTTP. Jam sistem Android tidak diubah."
+        description="SMMS memakai jam aplikasi sendiri yang diverifikasi lewat NTP/HTTP, dengan fallback RTC ESP32 di LAN. Jam sistem Android tidak diubah."
         actions={<Badge tone={trustTone(timeTrust)}>{trustLabel(timeTrust)}</Badge>}
       >
         {data.status.clockWarning ? (
           <InlineNotice kind="warning">
             Jam perangkat terbukti tidak sesuai. Jadwal shalat dan audio ditahan sampai jam benar.
-            Sambungkan internet agar sinkronisasi otomatis berjalan, atau gunakan tombol di bawah.
+            Sambungkan internet, pastikan RTC ESP32 aktif, atau gunakan tombol di bawah.
           </InlineNotice>
         ) : null}
         <dl className="kv">
@@ -149,9 +149,9 @@ export function SystemPage() {
           </Button>
         </div>
         <p className="muted small">
-          Tombol terakhir berguna jika TV tidak punya internet; pastikan jam HP/PC ini benar.
+          Tombol terakhir berguna jika TV tidak punya internet dan RTC ESP32 belum tersedia; pastikan jam HP/PC ini benar.
           Untuk sinkronisasi EQuran lewat HTTPS, jam sistem TV tetap harus diatur otomatis.
-          Sinkronisasi otomatis hanya mengirim permintaan waktu NTP/HTTP, tanpa data pribadi.
+          Sinkronisasi otomatis hanya mengirim permintaan waktu NTP/HTTP atau membaca RTC perangkat ESP32 di LAN, tanpa data pribadi.
         </p>
       </Card>
 

@@ -2,6 +2,7 @@ package com.alhikmah.smms.server
 
 import com.alhikmah.smms.domain.DomainError
 import com.alhikmah.smms.domain.Outcome
+import com.alhikmah.smms.domain.power.PowerDeviceStatus
 import com.alhikmah.smms.server.dto.AuthResponse
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.cookies.AcceptAllCookiesStorage
@@ -36,6 +37,7 @@ class PowerRoutesTest {
 
         assertEquals(HttpStatusCode.Unauthorized, anonymous.get("/api/v1/power/status").status)
         assertEquals(HttpStatusCode.Unauthorized, anonymous.get("/api/v1/power/config").status)
+        assertEquals(HttpStatusCode.Unauthorized, anonymous.get("/api/v1/power/automation").status)
 
         val client = cookieClient()
         login(client)
@@ -54,6 +56,85 @@ class PowerRoutesTest {
 
         val status = client.get("/api/v1/power/status")
         assertEquals(HttpStatusCode.OK, status.status)
+    }
+
+    @Test
+    fun `automation config updates with validation and audit`(): Unit = testApplication {
+        val fixture = TestFixture()
+        runBlocking { fixture.seedAdmin() }
+        application { smmsApiModule(fixture.api) }
+        val client = cookieClient()
+        val csrf = login(client)
+
+        val defaults = client.get("/api/v1/power/automation")
+        assertEquals(HttpStatusCode.OK, defaults.status)
+        assertTrue(defaults.bodyAsText().contains("\"autoOnEnabled\":false"))
+        assertTrue(defaults.bodyAsText().contains("\"autoOnLeadSeconds\":60"))
+        assertTrue(defaults.bodyAsText().contains("\"autoOffEnabled\":false"))
+
+        val withoutCsrf = client.put("/api/v1/power/automation") {
+            contentType(ContentType.Application.Json)
+            setBody("""{"autoOnEnabled":true,"autoOnLeadSeconds":30,"autoOffEnabled":true}""")
+        }
+        assertEquals(HttpStatusCode.Forbidden, withoutCsrf.status)
+
+        val updated = client.put("/api/v1/power/automation") {
+            header("X-CSRF-Token", csrf)
+            contentType(ContentType.Application.Json)
+            setBody("""{"autoOnEnabled":true,"autoOnLeadSeconds":30,"autoOffEnabled":true}""")
+        }
+        assertEquals(HttpStatusCode.OK, updated.status)
+        assertTrue(updated.bodyAsText().contains("\"autoOnLeadSeconds\":30"))
+        assertTrue(fixture.store.audit.any { it.action == "POWER_AUTOMATION_UPDATE" })
+
+        val invalid = client.put("/api/v1/power/automation") {
+            header("X-CSRF-Token", csrf)
+            contentType(ContentType.Application.Json)
+            setBody("""{"autoOnEnabled":true,"autoOnLeadSeconds":3601,"autoOffEnabled":true}""")
+        }
+        assertEquals(HttpStatusCode.BadRequest, invalid.status)
+        assertTrue(invalid.bodyAsText().contains("\"autoOnLeadSeconds\""))
+    }
+
+    @Test
+    fun `status exposes esp32 reset telemetry`(): Unit = testApplication {
+        val fixture = TestFixture()
+        runBlocking { fixture.seedAdmin() }
+        application { smmsApiModule(fixture.api) }
+        val client = cookieClient()
+        val csrf = login(client)
+        configure(client, csrf)
+        fixture.powerClient.statusResult = Outcome.Success(
+            PowerDeviceStatus(
+                relayOn = false,
+                deviceName = "Sound System Uji",
+                firmware = "1.3.0",
+                resetReason = "BROWNOUT",
+                resetReasonCode = 9,
+                bootCount = 42,
+                brownoutCount = 3,
+                temperatureC = 34.5,
+                temperatureValid = true,
+                temperatureSensorReady = true,
+                temperatureSensorCount = 1,
+                temperatureSensor = "28:FF:00:00:00:00:00:01",
+                temperatureAgeSeconds = 3,
+                temperatureStatus = "OK",
+                temperatureWarnC = 45.0,
+                temperatureCriticalC = 60.0,
+            ),
+        )
+
+        val status = client.get("/api/v1/power/status?refresh=1")
+
+        assertEquals(HttpStatusCode.OK, status.status)
+        val body = status.bodyAsText()
+        assertTrue(body.contains("\"resetReason\":\"BROWNOUT\""))
+        assertTrue(body.contains("\"bootCount\":42"))
+        assertTrue(body.contains("\"brownoutCount\":3"))
+        assertTrue(body.contains("\"temperatureC\":34.5"))
+        assertTrue(body.contains("\"temperatureStatus\":\"OK\""))
+        assertTrue(body.contains("\"temperatureSensorReady\":true"))
     }
 
     @Test

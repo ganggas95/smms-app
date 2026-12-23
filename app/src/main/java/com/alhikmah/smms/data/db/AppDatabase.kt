@@ -25,6 +25,7 @@ import com.alhikmah.smms.data.db.dao.MediaSlideDao
 import com.alhikmah.smms.data.db.dao.MosqueDao
 import com.alhikmah.smms.data.db.dao.OfficerDao
 import com.alhikmah.smms.data.db.dao.PrayerScheduleDao
+import com.alhikmah.smms.data.db.dao.PengajianDao
 import com.alhikmah.smms.data.db.dao.RamadhanDao
 import com.alhikmah.smms.data.db.dao.RamadhanInspirationFlagDao
 import com.alhikmah.smms.data.db.dao.SessionDao
@@ -52,6 +53,7 @@ import com.alhikmah.smms.data.db.entity.IqamahRuleEntity
 import com.alhikmah.smms.data.db.entity.MosqueEntity
 import com.alhikmah.smms.data.db.entity.OfficerAssignmentEntity
 import com.alhikmah.smms.data.db.entity.OfficerEntity
+import com.alhikmah.smms.data.db.entity.PengajianEventEntity
 import com.alhikmah.smms.data.db.entity.PrayerScheduleEntity
 import com.alhikmah.smms.data.db.entity.RamadhanConfigEntity
 import com.alhikmah.smms.data.db.entity.RamadhanInspirationFlagEntity
@@ -92,8 +94,9 @@ import com.alhikmah.smms.data.db.entity.SyncMonthCacheEntity
         RamadhanConfigEntity::class,
         RamadhanOfficerEntity::class,
         RamadhanInspirationFlagEntity::class,
+        PengajianEventEntity::class,
     ],
-    version = 8,
+    version = 9,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -121,6 +124,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun mediaSlideDao(): MediaSlideDao
     abstract fun ramadhanDao(): RamadhanDao
     abstract fun ramadhanInspirationFlagDao(): RamadhanInspirationFlagDao
+    abstract fun pengajianDao(): PengajianDao
 
     companion object {
         const val NAME = "smms.db"

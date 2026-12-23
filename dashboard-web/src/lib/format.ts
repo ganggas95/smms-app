@@ -1,7 +1,7 @@
 export const PRAYERS = ["SUBUH", "ZUHUR", "ASAR", "MAGRIB", "ISYA"] as const;
 export const FRIDAY_ROLES = ["KHATIB", "IMAM", "MUAZIN", "BILAL"] as const;
 export const OFFICER_CATEGORIES = ["IMAM", "MUAZIN", "KHATIB", "BILAL"] as const;
-export const DISPLAY_SLIDES = ["PRAYER", "OFFICERS", "FRIDAY", "TARAWIH", "ANNOUNCEMENTS", "MEDIA"] as const;
+export const DISPLAY_SLIDES = ["PRAYER", "OFFICERS", "FRIDAY", "TARAWIH", "ANNOUNCEMENTS", "MEDIA", "PENGAJIAN"] as const;
 export const AUXILIARY_TIMES = ["IMSAK", "TERBIT", "DHUHA"] as const;
 export const MEDIA_CATEGORIES = ["QURAN", "TILAWAH", "TARHIM", "SHOLAWAT", "ADZAN", "IQAMAH", "IMSAK"] as const;
 export const RAMADHAN_ROLES = ["IMAM", "BILAL", "DOA", "KULTUM"] as const;
@@ -58,6 +58,7 @@ export const SLIDE_LABEL: Record<string, string> = {
   TARAWIH: "Petugas Tarawih",
   ANNOUNCEMENTS: "Pengumuman",
   MEDIA: "Video / Live",
+  PENGAJIAN: "Banner Pengajian",
 };
 
 export const SOURCE_LABEL: Record<string, string> = {
@@ -170,4 +171,25 @@ export function formatClock(value: Date, timeZone?: string): string {
     minute: "2-digit",
     second: "2-digit",
   }).format(value);
+}
+
+export interface PengajianStatus {
+  label: string;
+  tone: string;
+}
+
+export function formatTimeRange(startTime: string, endTime: string): string {
+  return `${startTime} – ${endTime}`;
+}
+
+export function pengajianStatus(
+  event: { date: string; startTime: string; endTime: string; isEnabled: boolean },
+  now: { date: string; time: string } = { date: todayIso(), time: currentTimeInZone() },
+): PengajianStatus {
+  if (!event.isEnabled) return { label: "Nonaktif", tone: "neutral" };
+  if (event.date > now.date) return { label: "Akan datang", tone: "blue" };
+  if (event.date < now.date) return { label: "Selesai", tone: "neutral" };
+  if (now.time < event.startTime) return { label: "Hari ini", tone: "amber" };
+  if (now.time < event.endTime) return { label: "Sedang berlangsung", tone: "teal" };
+  return { label: "Selesai", tone: "neutral" };
 }

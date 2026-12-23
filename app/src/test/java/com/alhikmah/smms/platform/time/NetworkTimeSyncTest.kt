@@ -14,11 +14,14 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class NetworkTimeSyncTest {
     private val zone = ZoneId.of("Asia/Makassar")
     private val trusted = Instant.parse("2026-12-13T12:00:00Z")
@@ -131,25 +134,116 @@ class NetworkTimeSyncTest {
         assertEquals(2, source.calls)
     }
 
+    @Test
+    fun `esp32 rtc is used when earlier sources fail and is not written back`() = runTest {
+        val rtc = sample(
+            trusted,
+            monotonicMillis,
+            source = TimeSourceKind.ESP32_RTC,
+            detail = "ESP32 RTC (DS3231) @ 192.168.1.50",
+        )
+        val writes = mutableListOf<Long>()
+        val sync = sync(
+            scope = this,
+            sources = listOf(FakeTimeSource(null), FakeTimeSource(rtc)),
+            timeWriter = TrustedTimeWriter { writes += it },
+        )
+        sync.initialize()
+
+        val result = sync.syncNow(force = true)
+        advanceUntilIdle()
+
+        assertIs<Outcome.Success<*>>(result)
+        assertEquals(TimeTrust.TRUSTED, clock.timeInfo.trust)
+        assertEquals(TimeSourceKind.ESP32_RTC, clock.timeInfo.source)
+        assertEquals("ESP32 RTC (DS3231) @ 192.168.1.50", clock.timeInfo.sourceDetail)
+        assertTrue(writes.isEmpty())
+    }
+
+    @Test
+    fun `ntp wins over rtc and trusted time is written back`() = runTest {
+        val ntp = sample(trusted, monotonicMillis)
+        val rtc = sample(
+            trusted.plusSeconds(60),
+            monotonicMillis,
+            source = TimeSourceKind.ESP32_RTC,
+            detail = "ESP32 RTC (DS3231)",
+        )
+        val writes = mutableListOf<Long>()
+        val sync = sync(
+            scope = this,
+            sources = listOf(FakeTimeSource(ntp), FakeTimeSource(rtc)),
+            timeWriter = TrustedTimeWriter { writes += it },
+        )
+        sync.initialize()
+
+        val result = sync.syncNow(force = true)
+        advanceUntilIdle()
+
+        assertIs<Outcome.Success<*>>(result)
+        assertEquals(TimeSourceKind.NTP, clock.timeInfo.source)
+        assertEquals(listOf(trusted.epochSecond), writes)
+    }
+
+    @Test
+    fun `manual time is written back to the device`() = runTest {
+        val writes = mutableListOf<Long>()
+        val sync = sync(
+            scope = this,
+            sources = emptyList(),
+            timeWriter = TrustedTimeWriter { writes += it },
+        )
+
+        val result = sync.applyManualTime(
+            epochMillis = trusted.toEpochMilli(),
+            adminId = "admin-1",
+            ip = "192.168.1.10",
+        )
+        advanceUntilIdle()
+
+        assertIs<Outcome.Success<*>>(result)
+        assertEquals(listOf(trusted.epochSecond), writes)
+    }
+
+    @Test
+    fun `write back failure does not fail the sync`() = runTest {
+        val sync = sync(
+            scope = this,
+            sources = listOf(FakeTimeSource(sample(trusted, monotonicMillis))),
+            timeWriter = TrustedTimeWriter { throw IllegalStateException("offline") },
+        )
+        sync.initialize()
+
+        val result = sync.syncNow(force = true)
+        advanceUntilIdle()
+
+        assertIs<Outcome.Success<*>>(result)
+        assertEquals(TimeTrust.TRUSTED, clock.timeInfo.trust)
+    }
+
     private fun sync(
         scope: TestScope,
         sources: List<TimeSource>,
+        timeWriter: TrustedTimeWriter? = null,
     ): NetworkTimeSync = NetworkTimeSync(
         clock = clock,
         settings = settings,
         audit = audit,
         scope = scope,
         sources = sources,
+        timeWriter = timeWriter,
     )
 
     private fun sample(
         instant: Instant,
         monotonic: Long,
+        source: TimeSourceKind = TimeSourceKind.NTP,
+        detail: String = "NTP:time.test",
     ): TimeSample = TimeSample(
         instant = instant,
         monotonicMillis = monotonic,
-        source = TimeSourceKind.NTP,
-        sourceDetail = "NTP:time.test",
+        source = source,
+        sourceDetail = detail,
         offsetMillis = instant.toEpochMilli() - wallMillis,
     )
 

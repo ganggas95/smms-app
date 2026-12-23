@@ -17,6 +17,7 @@ import com.alhikmah.smms.domain.model.IqamahRule
 import com.alhikmah.smms.domain.model.MosqueProfile
 import com.alhikmah.smms.domain.model.Officer
 import com.alhikmah.smms.domain.model.OfficerAssignment
+import com.alhikmah.smms.domain.model.PengajianEvent
 import com.alhikmah.smms.domain.model.PrayerName
 import com.alhikmah.smms.domain.model.PrayerSchedule
 import com.alhikmah.smms.domain.model.RamadhanConfig
@@ -155,6 +156,38 @@ interface RamadhanRepository {
         adminId: String? = null,
         ip: String? = null,
     ): Outcome<List<RamadhanOfficerAssignment>>
+}
+
+interface PengajianRepository {
+    fun observeAll(): Flow<List<PengajianEvent>>
+    suspend fun get(id: String): PengajianEvent?
+    suspend fun create(
+        event: PengajianEvent,
+        adminId: String? = null,
+        ip: String? = null,
+    ): Outcome<PengajianEvent>
+    suspend fun update(
+        event: PengajianEvent,
+        adminId: String? = null,
+        ip: String? = null,
+    ): Outcome<PengajianEvent>
+    suspend fun delete(
+        id: String,
+        adminId: String? = null,
+        ip: String? = null,
+    ): Outcome<Unit>
+    suspend fun saveImage(
+        id: String,
+        bytes: ByteArray,
+        target: com.alhikmah.smms.domain.model.DisplayResolution,
+        adminId: String? = null,
+        ip: String? = null,
+    ): Outcome<PengajianEvent>
+    suspend fun deleteImage(
+        id: String,
+        adminId: String? = null,
+        ip: String? = null,
+    ): Outcome<PengajianEvent>
 }
 
 interface FridayRepository {

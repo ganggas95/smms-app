@@ -1,0 +1,329 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1200" viewBox="0 0 1600 1200" role="img" aria-labelledby="judul">
+  <title id="judul">Wiring benar relay ke kontaktor S-N18</title>
+  <desc id="desc">Diagram wiring: sumber 220V melalui RCD dan MCB, kontaktor S-N18 memutus L dan N ke beban, koil A1/A2 dikendalikan selector AUTO/OFF/MANUAL dan kontak relay, catu 5V terpisah, ESP32, umpan balik kontak bantu.</desc>
+
+  <style>
+    .judul { font-family: Helvetica, Arial, sans-serif; font-size: 28px; font-weight: 700; fill: #0f172a; }
+    .subjudul { font-family: Helvetica, Arial, sans-serif; font-size: 14px; fill: #475569; }
+    .zona { fill: none; stroke: #94a3b8; stroke-width: 1.4; stroke-dasharray: 8 7; }
+    .zona-label { font-family: Helvetica, Arial, sans-serif; font-size: 14px; font-weight: 700; fill: #334155; }
+    .kotak { fill: #f8fafc; stroke: #334155; stroke-width: 2; }
+    .kotak-putih { fill: #ffffff; stroke: #475569; stroke-width: 1.6; }
+    .judul-kotak { font-family: Helvetica, Arial, sans-serif; font-size: 15px; font-weight: 700; fill: #0f172a; }
+    .teks { font-family: Helvetica, Arial, sans-serif; font-size: 12.5px; fill: #1e293b; }
+    .teks-kecil { font-family: Helvetica, Arial, sans-serif; font-size: 11px; fill: #475569; }
+    .pin { font-family: Helvetica, Arial, sans-serif; font-size: 11.5px; font-weight: 700; fill: #0f172a; }
+    .kabel-l { stroke: #dc2626; stroke-width: 2.8; fill: none; }
+    .kabel-n { stroke: #2563eb; stroke-width: 2.8; fill: none; }
+    .kabel-pe { stroke: #16a34a; stroke-width: 2.8; fill: none; }
+    .kabel-5v { stroke: #f59e0b; stroke-width: 2.6; fill: none; }
+    .kabel-3v3 { stroke: #7c3aed; stroke-width: 2.4; fill: none; }
+    .kabel-sinyal { stroke: #0891b2; stroke-width: 2.4; fill: none; }
+    .kabel-gnd { stroke: #475569; stroke-width: 2.4; fill: none; }
+    .kabel-aux { stroke: #0f766e; stroke-width: 2.2; fill: none; }
+    .dashed { stroke-dasharray: 5 4; }
+    .titik { fill: #0f172a; }
+    .tag { fill: #e2e8f0; stroke: #64748b; stroke-width: 1.2; }
+    .tag-text { font-family: Helvetica, Arial, sans-serif; font-size: 10.5px; font-weight: 700; fill: #0f172a; }
+    .peringatan { font-family: Helvetica, Arial, sans-serif; font-size: 13px; font-weight: 700; fill: #991b1b; }
+    .benar { font-family: Helvetica, Arial, sans-serif; font-size: 12px; font-weight: 700; fill: #166534; }
+  </style>
+
+  <rect x="0" y="0" width="1600" height="1200" fill="#ffffff"/>
+
+  <text x="40" y="42" class="judul">WIRING KONTROL DAYA SOUND SYSTEM — VERSI BENAR</text>
+  <text x="40" y="68" class="subjudul">Relay CH1 → koil kontaktor S-N18 (A1/A2) · kontaktor memutus L+N ke beban · selector manual AUTO/OFF/MANUAL</text>
+
+  <!-- ================= ZONA A ================= -->
+  <rect x="40" y="100" width="1520" height="300" rx="10" class="zona"/>
+  <text x="58" y="124" class="zona-label">ZONA A · JALUR DAYA 220 V (L + N + PE)</text>
+
+  <!-- X1 -->
+  <rect x="60" y="155" width="120" height="130" rx="8" class="kotak"/>
+  <text x="76" y="178" class="judul-kotak">X1</text>
+  <text x="76" y="196" class="teks-kecil">SUMBER</text>
+  <text x="76" y="212" class="teks-kecil">220 V AC</text>
+  <text x="146" y="200" class="pin">L</text>
+  <text x="146" y="240" class="pin">N</text>
+  <text x="140" y="280" class="pin">PE</text>
+  <circle cx="180" cy="195" r="4" class="titik"/>
+  <circle cx="180" cy="235" r="4" class="titik"/>
+  <circle cx="180" cy="275" r="4" class="titik"/>
+
+  <!-- Q1 RCD -->
+  <rect x="220" y="155" width="130" height="110" rx="8" class="kotak"/>
+  <text x="236" y="178" class="judul-kotak">Q1</text>
+  <text x="236" y="198" class="teks">RCD 2P</text>
+  <text x="236" y="216" class="teks">30 mA</text>
+  <text x="236" y="242" class="teks-kecil">proteksi arus sisa</text>
+  <circle cx="220" cy="195" r="4" class="titik"/>
+  <circle cx="220" cy="235" r="4" class="titik"/>
+  <circle cx="350" cy="195" r="4" class="titik"/>
+  <circle cx="350" cy="235" r="4" class="titik"/>
+
+  <!-- Q2 MCB -->
+  <rect x="400" y="155" width="130" height="110" rx="8" class="kotak"/>
+  <text x="416" y="178" class="judul-kotak">Q2</text>
+  <text x="416" y="198" class="teks">MCB 2P</text>
+  <text x="416" y="216" class="teks">10 A</text>
+  <text x="416" y="242" class="teks-kecil">khusus sound system</text>
+  <circle cx="400" cy="195" r="4" class="titik"/>
+  <circle cx="400" cy="235" r="4" class="titik"/>
+  <circle cx="530" cy="195" r="4" class="titik"/>
+  <circle cx="530" cy="235" r="4" class="titik"/>
+
+  <!-- KM1 S-N18 -->
+  <rect x="600" y="135" width="360" height="170" rx="8" class="kotak"/>
+  <text x="616" y="158" class="judul-kotak">KM1 · S-N18</text>
+  <text x="616" y="176" class="teks">Kontaktor 2 kutub terpakai</text>
+  <text x="616" y="194" class="teks-kecil">1/L1–2/T1 = L · 3/L2–4/T2 = N</text>
+  <text x="616" y="212" class="teks-kecil">5/L3 dan 6/T3 tidak dipakai</text>
+  <text x="616" y="234" class="teks">Koil A1/A2 di Zona B</text>
+  <text x="616" y="252" class="teks-kecil">Aux 13–14 → GPIO34 (opsional)</text>
+  <circle cx="600" cy="195" r="4" class="titik"/>
+  <circle cx="600" cy="235" r="4" class="titik"/>
+  <circle cx="960" cy="195" r="4" class="titik"/>
+  <circle cx="960" cy="235" r="4" class="titik"/>
+  <text x="790" y="200" class="pin">1/L1 → 2/T1</text>
+  <text x="790" y="240" class="pin">3/L2 → 4/T2</text>
+
+  <!-- T1 -->
+  <rect x="1080" y="155" width="200" height="150" rx="8" class="kotak"/>
+  <text x="1096" y="178" class="judul-kotak">T1</text>
+  <text x="1096" y="196" class="teks">Stop kontak 16 A</text>
+  <text x="1096" y="214" class="teks">atau terminal beban</text>
+  <text x="1096" y="238" class="teks-kecil">Mixer + amplifier</text>
+  <text x="1096" y="260" class="teks-kecil">L / N / PE</text>
+  <circle cx="1080" cy="195" r="4" class="titik"/>
+  <circle cx="1080" cy="235" r="4" class="titik"/>
+  <circle cx="1080" cy="275" r="4" class="titik"/>
+
+  <!-- kabel utama -->
+  <line x1="180" y1="195" x2="220" y2="195" class="kabel-l"/>
+  <line x1="350" y1="195" x2="400" y2="195" class="kabel-l"/>
+  <line x1="530" y1="195" x2="600" y2="195" class="kabel-l"/>
+  <line x1="960" y1="195" x2="1080" y2="195" class="kabel-l"/>
+  <line x1="180" y1="235" x2="220" y2="235" class="kabel-n"/>
+  <line x1="350" y1="235" x2="400" y2="235" class="kabel-n"/>
+  <line x1="530" y1="235" x2="600" y2="235" class="kabel-n"/>
+  <line x1="960" y1="235" x2="1080" y2="235" class="kabel-n"/>
+
+  <!-- PE -->
+  <path d="M 180 275 L 180 360 L 1030 360 L 1030 275 L 1080 275" class="kabel-pe"/>
+  <text x="300" y="353" class="teks-kecil">PE kuning-hijau ke beban (tidak diputus)</text>
+  <line x1="700" y1="360" x2="700" y2="377" class="kabel-pe"/>
+  <line x1="686" y1="377" x2="714" y2="377" class="kabel-pe"/>
+  <line x1="692" y1="385" x2="708" y2="385" class="kabel-pe"/>
+  <line x1="697" y1="393" x2="703" y2="393" class="kabel-pe"/>
+
+  <text x="60" y="386" class="teks-kecil">Q2 memutus L dan N sekaligus. PE tidak diputus. Koil A1/A2 memakai 220 V AC sesuai rating koil S-N18.</text>
+  <text x="800" y="386" class="teks-kecil">L_CTRL = Q2-L (setelah MCB) · N_CTRL = Q2-N</text>
+
+  <!-- ================= ZONA B ================= -->
+  <rect x="40" y="430" width="1520" height="300" rx="10" class="zona"/>
+  <text x="58" y="454" class="zona-label">ZONA B · KONTROL KOIL 220 V — SELECTOR S1 + KONTAK RELAY KA1</text>
+
+  <!-- S1 -->
+  <rect x="80" y="490" width="220" height="180" rx="8" class="kotak"/>
+  <text x="96" y="514" class="judul-kotak" font-size="13">S1</text>
+  <text x="96" y="530" class="teks-kecil">3 posisi maintained, 2 NO</text>
+  <circle cx="80" cy="570" r="4" class="titik"/>
+  <text x="108" y="592" class="pin">P</text>
+  <line x1="104" y1="570" x2="130" y2="570" stroke="#334155" stroke-width="2"/>
+  <line x1="130" y1="570" x2="292" y2="555" stroke="#334155" stroke-width="2"/>
+  <line x1="130" y1="570" x2="292" y2="585" stroke="#94a3b8" stroke-width="1.6" stroke-dasharray="4 4"/>
+  <line x1="130" y1="570" x2="292" y2="615" stroke="#94a3b8" stroke-width="1.6" stroke-dasharray="4 4"/>
+  <circle cx="300" cy="555" r="4" class="titik"/>
+  <circle cx="300" cy="585" r="4" class="titik"/>
+  <circle cx="300" cy="615" r="4" class="titik"/>
+  <text x="308" y="548" class="teks-kecil">AUTO</text>
+  <text x="308" y="580" class="teks-kecil">OFF</text>
+  <text x="308" y="608" class="teks-kecil">MANUAL</text>
+  <rect x="36" y="560" width="44" height="20" rx="4" class="tag"/>
+  <text x="40" y="574" class="tag-text">L_CTRL</text>
+  <line x1="92" y1="570" x2="80" y2="570" class="kabel-l"/>
+
+  <!-- KA1 contact -->
+  <rect x="380" y="515" width="150" height="80" rx="6" class="kotak-putih"/>
+  <text x="380" y="507" class="teks-kecil">KA1 · kontak relay</text>
+  <text x="392" y="582" class="teks-kecil">NC1 tidak dipakai</text>
+  <circle cx="380" cy="555" r="4" class="titik"/>
+  <circle cx="530" cy="555" r="4" class="titik"/>
+  <line x1="380" y1="555" x2="450" y2="540" stroke="#334155" stroke-width="2"/>
+  <circle cx="463" cy="555" r="3" fill="#334155"/>
+  <line x1="300" y1="555" x2="380" y2="555" class="kabel-l"/>
+
+  <!-- coil -->
+  <rect x="650" y="480" width="140" height="130" rx="8" class="kotak-putih"/>
+  <text x="702" y="550" class="judul-kotak" font-size="13">KM1</text>
+  <text x="688" y="568" class="teks-kecil">koil 220 V</text>
+  <circle cx="720" cy="480" r="4" class="titik"/>
+  <circle cx="720" cy="610" r="4" class="titik"/>
+  <text x="730" y="477" class="teks-kecil">A1</text>
+  <text x="730" y="626" class="teks-kecil">A2</text>
+
+  <!-- wiring selector/relay/coil -->
+  <line x1="530" y1="555" x2="600" y2="555" class="kabel-l"/>
+  <line x1="600" y1="555" x2="600" y2="480" class="kabel-l"/>
+  <line x1="600" y1="480" x2="720" y2="480" class="kabel-l"/>
+  <line x1="300" y1="615" x2="600" y2="615" class="kabel-l"/>
+  <line x1="600" y1="615" x2="600" y2="480" class="kabel-l"/>
+  <circle cx="600" cy="555" r="4" class="titik"/>
+  <circle cx="600" cy="480" r="4" class="titik"/>
+  <circle cx="720" cy="480" r="4" class="titik"/>
+
+  <!-- MOV RC -->
+  <line x1="720" y1="480" x2="900" y2="480" class="kabel-l"/>
+  <line x1="720" y1="610" x2="900" y2="610" class="kabel-l"/>
+  <line x1="820" y1="480" x2="820" y2="610" class="kabel-l"/>
+  <line x1="880" y1="480" x2="880" y2="610" class="kabel-l"/>
+  <circle cx="820" cy="480" r="4" class="titik"/>
+  <circle cx="880" cy="480" r="4" class="titik"/>
+  <circle cx="820" cy="610" r="4" class="titik"/>
+  <circle cx="880" cy="610" r="4" class="titik"/>
+  <rect x="800" y="510" width="40" height="40" rx="4" fill="#fff7ed" stroke="#ea580c" stroke-width="1.6"/>
+  <text x="810" y="535" class="teks-kecil">MOV</text>
+  <rect x="860" y="510" width="40" height="40" rx="4" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.6"/>
+  <text x="873" y="535" class="teks-kecil">RC</text>
+  <text x="790" y="645" class="teks-kecil">MOV 275 V + RC snubber</text>
+
+  <!-- N_CTRL coil -->
+  <line x1="720" y1="610" x2="720" y2="640" class="kabel-n"/>
+  <line x1="720" y1="640" x2="670" y2="640" class="kabel-n"/>
+  <rect x="600" y="630" width="70" height="20" rx="4" class="tag"/>
+  <text x="608" y="644" class="tag-text">N_CTRL</text>
+
+  <!-- PSU + fuse -->
+  <rect x="950" y="520" width="70" height="20" rx="4" class="tag"/>
+  <text x="958" y="534" class="tag-text">L_CTRL</text>
+  <line x1="1020" y1="530" x2="1040" y2="530" class="kabel-l"/>
+  <rect x="1040" y="510" width="60" height="40" rx="4" class="kotak-putih"/>
+  <text x="1056" y="527" class="teks-kecil">F1</text>
+  <text x="1046" y="543" class="teks-kecil">0,5 A</text>
+  <line x1="1100" y1="530" x2="1140" y2="530" class="kabel-l"/>
+  <rect x="1140" y="470" width="200" height="120" rx="8" class="kotak"/>
+  <text x="1156" y="494" class="judul-kotak">PS1</text>
+  <text x="1156" y="512" class="teks">HLK-5M05</text>
+  <text x="1156" y="530" class="teks">5 V / 1 A</text>
+  <text x="1156" y="548" class="teks-kecil">input 220 VAC</text>
+  <circle cx="1140" cy="530" r="4" class="titik"/>
+  <circle cx="1140" cy="575" r="4" class="titik"/>
+  <circle cx="1340" cy="500" r="4" class="titik"/>
+  <circle cx="1340" cy="540" r="4" class="titik"/>
+  <text x="1172" y="534" class="pin">L</text>
+  <text x="1172" y="579" class="pin">N</text>
+  <text x="1350" y="504" class="pin">+5V</text>
+  <text x="1350" y="544" class="pin">GND</text>
+  <rect x="1020" y="600" width="70" height="20" rx="4" class="tag"/>
+  <text x="1028" y="614" class="tag-text">N_CTRL</text>
+  <line x1="1090" y1="610" x2="1120" y2="610" class="kabel-n"/>
+  <line x1="1120" y1="610" x2="1120" y2="575" class="kabel-n"/>
+  <line x1="1120" y1="575" x2="1140" y2="575" class="kabel-n"/>
+  <line x1="1340" y1="500" x2="1390" y2="500" class="kabel-5v"/>
+  <line x1="1340" y1="540" x2="1390" y2="540" class="kabel-gnd"/>
+  <rect x="1390" y="490" width="60" height="20" rx="4" class="tag"/>
+  <text x="1398" y="504" class="tag-text">+5V</text>
+  <rect x="1390" y="530" width="60" height="20" rx="4" class="tag"/>
+  <text x="1398" y="544" class="tag-text">GND</text>
+
+  <text x="80" y="700" class="teks-kecil">AUTO: L_CTRL → S1-P → S1-AUTO → KA1-COM1 → KA1-NO1 → KM1-A1. MANUAL: L_CTRL → S1-P → S1-MANUAL → KM1-A1.</text>
+  <text x="80" y="718" class="teks-kecil">OFF: tidak tersambung. KM1-A2 → N_CTRL. Selector harus memutus COM relay — jangan sambung L langsung ke COM relay.</text>
+
+  <!-- ================= ZONA C ================= -->
+  <rect x="40" y="760" width="1520" height="310" rx="10" class="zona"/>
+  <text x="58" y="784" class="zona-label">ZONA C · SISI 5 V / 3,3 V — ESP32, MODUL RELAY, PSU (ISOLASI)</text>
+
+  <line x1="100" y1="815" x2="1450" y2="815" class="kabel-5v"/>
+  <rect x="40" y="805" width="60" height="20" rx="4" class="tag"/>
+  <text x="48" y="819" class="tag-text">+5V</text>
+  <text x="800" y="804" class="teks-kecil">rel 5 V dari PS1 (lihat Zona B) · GND common ESP32–relay–PSU</text>
+  <circle cx="700" cy="815" r="4" class="titik"/>
+  <circle cx="1250" cy="815" r="4" class="titik"/>
+
+  <!-- aux inset -->
+  <rect x="80" y="830" width="400" height="190" rx="8" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.6"/>
+  <text x="96" y="854" class="judul-kotak" font-size="13">Umpan balik beban (opsional)</text>
+  <text x="96" y="872" class="teks-kecil">Kontak bantu 13–14 (kering)</text>
+  <rect x="96" y="890" width="46" height="20" rx="4" class="tag"/>
+  <text x="102" y="904" class="tag-text">3V3</text>
+  <line x1="142" y1="900" x2="180" y2="900" class="kabel-3v3"/>
+  <rect x="180" y="885" width="50" height="30" rx="4" fill="#ffffff" stroke="#7c3aed" stroke-width="1.6"/>
+  <text x="190" y="905" class="teks-kecil">10k</text>
+  <line x1="230" y1="900" x2="350" y2="900" class="kabel-3v3"/>
+  <circle cx="280" cy="900" r="4" fill="#7c3aed"/>
+  <rect x="350" y="890" width="70" height="20" rx="4" class="tag"/>
+  <text x="358" y="904" class="tag-text">GPIO34</text>
+  <line x1="280" y1="900" x2="280" y2="940" class="kabel-aux"/>
+  <rect x="96" y="930" width="70" height="20" rx="4" class="tag"/>
+  <text x="104" y="944" class="tag-text">AUX_13</text>
+  <line x1="166" y1="940" x2="280" y2="940" class="kabel-aux"/>
+  <rect x="96" y="975" width="70" height="20" rx="4" class="tag"/>
+  <text x="104" y="989" class="tag-text">AUX_14</text>
+  <line x1="166" y1="985" x2="330" y2="985" class="kabel-gnd"/>
+  <rect x="330" y="975" width="60" height="20" rx="4" class="tag"/>
+  <text x="338" y="989" class="tag-text">GND</text>
+  <text x="96" y="1017" class="teks-kecil">Connect KM1 13–14 ke AUX_13; AUX_14 ke GND; pull-up 10kΩ.</text>
+
+  <!-- KA1 -->
+  <rect x="600" y="830" width="380" height="200" rx="8" class="kotak"/>
+  <text x="616" y="854" class="judul-kotak">KA1 · modul relay 2 kanal</text>
+  <text x="616" y="874" class="teks">Optocoupler · IN aktif LOW</text>
+  <text x="616" y="892" class="teks">VCC = 3,3 V (logika)</text>
+  <text x="616" y="910" class="teks">JD-VCC = 5 V (koil relay)</text>
+  <text x="616" y="930" class="teks-kecil">COM1/NO1 → S1_AUTO &amp; COIL_A1 (Zona B)</text>
+  <text x="616" y="948" class="teks-kecil">NC1 tidak dipakai · jumper JD-VCC dilepas</text>
+  <text x="616" y="966" class="teks-kecil">Jangan beri 5 V ke GPIO ESP32</text>
+  <text x="616" y="990" class="teks-kecil">Catu koil relay dari PS1, bukan dari pin 5V ESP32</text>
+
+  <circle cx="980" cy="860" r="4" class="titik"/>
+  <circle cx="980" cy="890" r="4" class="titik"/>
+  <circle cx="980" cy="920" r="4" class="titik"/>
+  <circle cx="980" cy="950" r="4" class="titik"/>
+  <circle cx="700" cy="830" r="4" class="titik"/>
+  <line x1="700" y1="815" x2="700" y2="830" class="kabel-5v"/>
+
+  <!-- ESP32 -->
+  <rect x="1150" y="830" width="340" height="200" rx="8" class="kotak"/>
+  <text x="1166" y="854" class="judul-kotak">ESP32 DevKit</text>
+  <text x="1166" y="874" class="teks">GPIO26 → IN1 · GPIO27 → IN2</text>
+  <text x="1166" y="892" class="teks">GPIO34 ← AUX_13</text>
+  <text x="1166" y="910" class="teks">GND common dengan relay/PSU</text>
+  <text x="1166" y="928" class="teks">5 V dari PS1</text>
+  <text x="1166" y="946" class="teks-kecil">Wi-Fi 2,4 GHz · firmware SMMS</text>
+  <text x="1166" y="964" class="teks-kecil">Relay hanya menggerakkan koil</text>
+  <text x="1166" y="982" class="teks-kecil">Aux hanya jika firmware membaca GPIO34</text>
+  <circle cx="1150" cy="860" r="4" class="titik"/>
+  <circle cx="1150" cy="890" r="4" class="titik"/>
+  <circle cx="1150" cy="920" r="4" class="titik"/>
+  <circle cx="1150" cy="950" r="4" class="titik"/>
+  <circle cx="1250" cy="830" r="4" class="titik"/>
+  <circle cx="1250" cy="1030" r="4" class="titik"/>
+  <line x1="1250" y1="815" x2="1250" y2="830" class="kabel-5v"/>
+  <line x1="1250" y1="1030" x2="1250" y2="1055" class="kabel-gnd"/>
+  <rect x="1200" y="1055" width="100" height="20" rx="4" class="tag"/>
+  <text x="1208" y="1069" class="tag-text">GND</text>
+
+  <!-- wires KA1-ESP32 -->
+  <line x1="980" y1="860" x2="1150" y2="860" class="kabel-3v3"/>
+  <line x1="980" y1="890" x2="1150" y2="890" class="kabel-gnd"/>
+  <line x1="980" y1="920" x2="1150" y2="920" class="kabel-sinyal"/>
+  <line x1="980" y1="950" x2="1150" y2="950" class="kabel-sinyal"/>
+  <text x="1000" y="855" class="teks-kecil" fill="#7c3aed">3V3</text>
+  <text x="1000" y="885" class="teks-kecil">GND</text>
+  <text x="1000" y="915" class="teks-kecil" fill="#0891b2">GPIO26</text>
+  <text x="1000" y="945" class="teks-kecil" fill="#0891b2">GPIO27</text>
+
+  <!-- AUX to ESP32 -->
+  <circle cx="1490" cy="890" r="4" class="titik"/>
+  <line x1="1490" y1="890" x2="1520" y2="890" class="kabel-aux"/>
+  <rect x="1520" y="880" width="60" height="20" rx="4" class="tag"/>
+  <text x="1528" y="894" class="tag-text">AUX_13</text>
+
+  <!-- Notes -->
+  <rect x="40" y="1085" width="1520" height="100" rx="10" fill="#fff7ed" stroke="#f59e0b" stroke-width="1.6"/>
+  <text x="58" y="1108" class="peringatan">BAHAYA 220 V — matikan Q1/Q2, kunci panel, ukur sebelum menyentuh. Pemasangan oleh teknisi berkompeten (PUIL/SNI).</text>
+  <text x="58" y="1128" class="benar">Koreksi utama: (1) tambahkan selector S1 AUTO/OFF/MANUAL — L ke COM relay melalui S1-AUTO, bukan langsung; (2) catu koil relay dari PS1 5 V, bukan pin 5V ESP32.</text>
+  <text x="58" y="1148" class="teks-kecil">Gambar upload sudah benar pada 1/L1–2/T1 (L), 3/L2–4/T2 (N), A1/A2 koil, dan 5/L3–6/T3 tidak dipakai. Lengkapi RCD, fuse, RC/MOV, PE, aux 13–14, dan PSU terpisah.</text>
+  <text x="58" y="1168" class="teks-kecil">SMMS · docs/ESP32_SOUND_SWITCH.md · relay CH1 → komponen kontaktor; beban tetap melewati kontaktor.</text>
+</svg>
