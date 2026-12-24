@@ -24,8 +24,25 @@ import {
 
 const ACCEPTED_BANNER_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const MAX_BANNER_BYTES = 8 * 1024 * 1024;
-const BANNER_DISABLED_MESSAGE =
-  "Unggah banner dinonaktifkan sampai aplikasi SMMS di TV melaporkan resolusinya.";
+// Mirrors PengajianBannerPolicy on the server: any resolution, 16:9 ratio only.
+const SIXTEEN_NINE_RATIO = 16 / 9;
+const RATIO_TOLERANCE = 0.02;
+const MIN_BANNER_WIDTH = 320;
+const MIN_BANNER_HEIGHT = 180;
+
+function formatRatio(ratio: number): string {
+  return `${ratio.toFixed(2).replace(".", ",")}:1`;
+}
+
+function bannerRatioError(size: ImageSize): string | null {
+  if (size.width < MIN_BANNER_WIDTH || size.height < MIN_BANNER_HEIGHT) {
+    return `Gambar terlalu kecil (${size.width}×${size.height}). Minimal ${MIN_BANNER_WIDTH}×${MIN_BANNER_HEIGHT} dengan rasio 16:9.`;
+  }
+  if (Math.abs(size.width / size.height - SIXTEEN_NINE_RATIO) > RATIO_TOLERANCE) {
+    return `Rasio gambar ${size.width}×${size.height} (${formatRatio(size.width / size.height)}) tidak didukung. TV masjid 16:9 — unggah banner rasio 16:9 (mis. 1920×1080, 1280×720, 3840×2160).`;
+  }
+  return null;
+}
 
 interface Editor {
   item: PengajianEvent | null;
@@ -96,13 +113,13 @@ export function PengajianPage() {
   }, []);
   const [editor, setEditor] = useState<Editor>(newEditor);
   const [bannerFile, setBannerFile] = useState<File | null>(null);
+  const [bannerSize, setBannerSize] = useState<ImageSize | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const formFileInput = useRef<HTMLInputElement>(null);
   const listFileInput = useRef<HTMLInputElement>(null);
   const listFileTarget = useRef<PengajianEvent | null>(null);
 
   const resolution = data?.resolution ?? null;
-  const canUploadBanner = resolution?.detected === true;
   const events = useMemo(
     () =>
       [...(data?.events ?? [])].sort(
@@ -115,6 +132,7 @@ export function PengajianPage() {
   function resetEditor() {
     setEditor(newEditor());
     setBannerFile(null);
+    setBannerSize(null);
     if (formFileInput.current) formFileInput.current.value = "";
   }
 
@@ -129,6 +147,7 @@ export function PengajianPage() {
       isEnabled: item.isEnabled,
     });
     setBannerFile(null);
+    setBannerSize(null);
     if (formFileInput.current) formFileInput.current.value = "";
   }
 
@@ -144,17 +163,13 @@ export function PengajianPage() {
     if (file.size > MAX_BANNER_BYTES) {
       return "Ukuran banner maksimal 8 MB.";
     }
-    if (!canUploadBanner || !resolution) return null;
     let size: ImageSize;
     try {
       size = await readImageSize(file);
     } catch {
       return "Dimensi gambar tidak dapat dibaca. Pastikan file gambar valid.";
     }
-    if (size.width !== resolution.width || size.height !== resolution.height) {
-      return `Ukuran banner ${size.width}×${size.height} px harus sama dengan resolusi TV ${resolution.width}×${resolution.height} px.`;
-    }
-    return null;
+    return bannerRatioError(size);
   }
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -177,10 +192,6 @@ export function PengajianPage() {
       return;
     }
     if (bannerFile) {
-      if (!canUploadBanner) {
-        show("error", BANNER_DISABLED_MESSAGE);
-        return;
-      }
       const problem = await validateBanner(bannerFile);
       if (problem) {
         show("error", problem);
@@ -223,10 +234,6 @@ export function PengajianPage() {
   }
 
   async function uploadBannerFor(item: PengajianEvent, file: File) {
-    if (!canUploadBanner) {
-      show("error", BANNER_DISABLED_MESSAGE);
-      return;
-    }
     const problem = await validateBanner(file);
     if (problem) {
       show("error", problem);
@@ -287,7 +294,7 @@ export function PengajianPage() {
     <div className="page-stack">
       <PageHeader
         title="Pengajian & Banner Digital"
-        description="Atur jadwal pengajian dan banner full-screen yang tampil di TV pada rentang waktunya."
+        description="Atur jadwal pengajian dan banner full-screen rasio 16:9 yang tampil di TV pada rentang waktunya."
         actions={
           <div className="inline-group">
             <Badge tone={resolution?.detected ? "teal" : "amber"}>{resolutionBadge}</Badge>
@@ -299,21 +306,22 @@ export function PengajianPage() {
 
       {!resolution ? (
         <InlineNotice kind="warning">
-          Resolusi TV belum dapat dibaca dari server, sehingga unggah banner dinonaktifkan
-          sementara. Muat ulang halaman atau periksa koneksi ke server SMMS.
+          Resolusi TV belum dapat dibaca dari server. Unggah banner tetap dapat dilakukan; rasio
+          gambar tetap divalidasi 16:9. Muat ulang halaman atau periksa koneksi ke server SMMS.
         </InlineNotice>
       ) : null}
       {resolution && !resolution.detected ? (
-        <InlineNotice kind="warning">
-          Resolusi TV belum terdeteksi. Banner pengajian belum dapat diunggah sampai aplikasi SMMS
-          di TV melaporkan resolusinya.
-          {resolution.message ? ` Pesan server: ${resolution.message}` : ""}
+        <InlineNotice kind="info">
+          Resolusi TV belum dilaporkan — tidak menghalangi unggah banner. Buka aplikasi SMMS di TV
+          sekali agar badge menampilkan resolusi layar
+          {resolution.message ? ` (${resolution.message})` : "."}
         </InlineNotice>
       ) : null}
       {resolution?.detected ? (
         <p className="muted small">
-          Banner harus berukuran {resolution.width}×{resolution.height} px agar tampil penuh.
-          Terakhir dilaporkan {formatDateTime(resolution.detectedAt)}.
+          TV masjid 16:9 dengan resolusi {resolution.width}×{resolution.height} px. Banner boleh
+          resolusi apa pun asalkan rasionya 16:9; gambar yang lebih besar dikecilkan otomatis ke
+          resolusi TV. Terakhir dilaporkan {formatDateTime(resolution.detectedAt)}.
         </p>
       ) : null}
 
@@ -387,20 +395,32 @@ export function PengajianPage() {
           </div>
           <Field
             label="Banner"
-            hint={
-              resolution?.detected
-                ? `JPEG, PNG, atau WebP maksimal 8 MB. Ukuran wajib ${resolution.width}×${resolution.height} px; server tetap memvalidasi.`
-                : "JPEG, PNG, atau WebP maksimal 8 MB. Unggah dinonaktifkan sampai resolusi TV terdeteksi."
-            }
+            hint="JPEG, PNG, atau WebP maksimal 8 MB, rasio 16:9 (mis. 1920×1080, 1280×720, 3840×2160). Resolusi lain yang rasionya 16:9 tetap diterima; server memvalidasi rasio."
           >
             <input
               ref={formFileInput}
               className="input file-input"
               type="file"
               accept="image/jpeg,image/png,image/webp"
-              disabled={busy !== null || !canUploadBanner}
-              onChange={(event) => setBannerFile(event.target.files?.[0] ?? null)}
+              disabled={busy !== null}
+              onChange={(event) => {
+                const file = event.target.files?.[0] ?? null;
+                setBannerFile(file);
+                setBannerSize(null);
+                if (file) {
+                  void readImageSize(file).then(setBannerSize).catch(() => setBannerSize(null));
+                }
+              }}
             />
+            {bannerFile && bannerSize ? (
+              <span className="field-hint">
+                Ukuran terpilih: {bannerSize.width}×{bannerSize.height} px (
+                {bannerRatioError(bannerSize) === null
+                  ? "rasio 16:9 ✓"
+                  : "rasio belum 16:9 — unggahan akan ditolak"}
+                )
+              </span>
+            ) : null}
           </Field>
           <div className="form-actions">
             <Button type="submit" disabled={busy !== null}>
@@ -452,7 +472,7 @@ export function PengajianPage() {
                         variant="secondary"
                         size="small"
                         onClick={() => pickBanner(item)}
-                        disabled={busy !== null || !canUploadBanner}
+                        disabled={busy !== null}
                       >
                         {item.hasImage ? "Ganti banner" : "Unggah banner"}
                       </Button>

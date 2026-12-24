@@ -1,13 +1,14 @@
-# Pre-Production SMMS V1.7.0 — Google TV
+# Pre-Production SMMS V1.7.1 — Google TV
 
-**Tanggal:** 2026-12-23
+**Tanggal:** 2026-12-24
 
 **Target:** satu masjid, satu perangkat Google TV, local-first
 
-**Status:** siap untuk uji perangkat. Automated gate hijau (405 unit test, lint 0 error, build
-debug/release, dashboard typecheck/build, firmware ESP32 v1.3.0 dengan DS18B20). Release APK 1.7.0
-sudah ditandatangani; instrumented test dan smoke upgrade perangkat belum dijalankan ulang untuk
-1.7.0. UAT dan soak test perangkat masih harus dilakukan.
+**Status:** siap untuk uji perangkat. Automated gate hijau (412 unit test, lint 0 error, build
+debug/release, dashboard typecheck/build, firmware ESP32 v1.3.0 dengan DS18B20). Aturan gambar
+Pengajian berubah di 1.7.1: resolusi banner bebas, syaratnya rasio 16:9. Release APK 1.7.1 sudah
+ditandatangani dan disalin ke `dist/`; instrumented test dan smoke upgrade perangkat belum
+dijalankan ulang untuk 1.7.1. UAT dan soak test perangkat masih harus dilakukan.
 
 Dokumen ini adalah panduan singkat untuk memasang, menguji, dan memutuskan kesiapan
 pre-production di TV fisik. Spesifikasi lengkap ada di [SMMS_V1_1.md](SMMS_V1_1.md),
@@ -21,9 +22,9 @@ rencana fitur di [SMMS_DEVELOPMENT_PLAN.md](SMMS_DEVELOPMENT_PLAN.md), dan test 
 | Aspek | Status | Bukti |
 |---|---|---|
 | Fitur inti FR-001 s.d. FR-016 | Selesai | Matriks §2 |
-| Fitur tambahan Phase 6 + tema + SMMS 1.1/1.2/1.3/1.3.1 + 1.4/1.4.1/1.5/1.5.1/1.6/1.7 | Selesai | Matriks §2, [PRAYER_EXTRAS.md](PRAYER_EXTRAS.md), [LOW_POWER.md](LOW_POWER.md), [RAMADHAN.md](RAMADHAN.md), [PENGAJIAN.md](PENGAJIAN.md), [PHASE_6_REPORT.md](PHASE_6_REPORT.md), [DISPLAY_THEMES.md](DISPLAY_THEMES.md), [COUNTDOWN_WORDING.md](COUNTDOWN_WORDING.md), [ESP32_SOUND_SWITCH.md](ESP32_SOUND_SWITCH.md) |
-| Unit test JVM | **405 test, 0 gagal** | `:app:testDebugUnitTest` |
-| Instrumented test | **Belum dijalankan ulang untuk 1.7.0** | 9 test Pengajian + migrasi 8→9 terkompilasi; terakhir lulus di 1.4.1 |
+| Fitur tambahan Phase 6 + tema + SMMS 1.1/1.2/1.3/1.3.1 + 1.4/1.4.1/1.5/1.5.1/1.6/1.7/1.7.1 | Selesai | Matriks §2, [PRAYER_EXTRAS.md](PRAYER_EXTRAS.md), [LOW_POWER.md](LOW_POWER.md), [RAMADHAN.md](RAMADHAN.md), [PENGAJIAN.md](PENGAJIAN.md), [PHASE_6_REPORT.md](PHASE_6_REPORT.md), [DISPLAY_THEMES.md](DISPLAY_THEMES.md), [COUNTDOWN_WORDING.md](COUNTDOWN_WORDING.md), [ESP32_SOUND_SWITCH.md](ESP32_SOUND_SWITCH.md) |
+| Unit test JVM | **412 test, 0 gagal** | `:app:testDebugUnitTest` |
+| Instrumented test | **Belum dijalankan ulang untuk 1.7.1** | 10 test Pengajian + migrasi 8→9 terkompilasi; terakhir lulus di 1.4.1 |
 | Lint | **0 error** | `:app:lintDebug` |
 | Build debug | Berhasil | `app-debug.apk` |
 | Build release + R8 | Berhasil | `app-release.apk` (signed) |
@@ -94,6 +95,8 @@ di TV fisik.
 | 1.7.0 | Mode fokus pengajian mengalahkan rotasi, fokus shalat, audio otomatis, hemat daya, dan otomatisasi daya ESP32 | S + M | `DisplayViewModel.kt`, `PengajianResolverTest`, `DisplayFrameBuilderTest` |
 | 1.7.0 | Validasi banner = resolusi TV persis (`GET /api/v1/system/display`) | S + D | `PengajianImageProcessor.kt`, `TvDisplayResolutionStore.kt` |
 | 1.7.0 | Room v9 / backup schema 9 (migrasi 8→9, 31 tabel, tabel `pengajian_events`) | S + D | `DatabaseMigrations.kt`, `BackupTables.kt`, `MigrationTest` |
+| 1.7.1 | Aturan gambar banner: resolusi bebas, wajib rasio 16:9 (±2%, min 320×180) | S + M | `PengajianBannerPolicy.kt`, `PengajianImageProcessor.kt`, `PengajianBannerPolicyTest` |
+| 1.7.1 | Unggah tidak lagi diblokir saat resolusi TV belum dilaporkan; resolusi TV hanya info + batas pengecilan | S + M | `PengajianRoutes.kt`, `DtoMappers.kt`, `PengajianPage.tsx` |
 
 Catatan: **S** berarti ada test otomatis dan build berhasil; tetap lakukan checklist manual
 karena tampilan, audio, remote, dan jaringan hanya bisa divalidasi di perangkat.
@@ -105,11 +108,11 @@ karena tampilan, audio, remote, dan jaringan hanya bisa divalidasi di perangkat.
 | Item | Nilai |
 |---|---|
 | APK build | `app/build/outputs/apk/release/app-release.apk` |
-| APK distribusi | `dist/smms-1.7.0-google-tv.apk` (salinan + `dist/release-info.txt`) |
+| APK distribusi | `dist/smms-1.7.1-google-tv.apk` (salinan + `dist/release-info.txt`) |
 | applicationId | `com.alhikmah.smms` |
-| versionName / versionCode | `1.7.0` / `20` |
-| Ukuran | 17.220.195 bytes (±17 MB) |
-| SHA-256 APK | `b590116a07d99c3011e9431398b41c030519e3dd61fe991079781e8823743711` |
+| versionName / versionCode | `1.7.1` / `21` |
+| Ukuran | 17.220.427 bytes (±17 MB) |
+| SHA-256 APK | `36724f5fbaefa7fe06c0bb172d85ebce7bb9f2b1dd2e969ef0218f9966843d42` |
 | Signature | APK Signature Scheme v2, RSA 4096 |
 | Alias | `smms` |
 | Keystore | `keystore/smms-release.jks` (git-ignored) |
@@ -117,13 +120,13 @@ karena tampilan, audio, remote, dan jaringan hanya bisa divalidasi di perangkat.
 | Certificate SHA-256 | `23:CB:6D:15:9F:B4:B4:75:28:40:AB:93:9D:E9:20:9B:86:C1:EB:31:D7:69:24:ED:EF:B3:2B:3F:ED:83:33:30` |
 | Database | Room v9 / backup schema 9 |
 
-Upgrade dari 1.6.0: data, jadwal, audio, tema, dan background tetap; database naik ke Room v9
-(migrasi 8→9 hanya menambah tabel `pengajian_events`, tanpa mengubah tabel lama) dan backup schema
-menjadi 9 (backup lama schema 3–8 tetap dapat di-restore). APK 1.7.0 kompatibel dengan firmware
-ESP32 lama; untuk monitor suhu, flash firmware ESP32 v1.3.0 dan pasang DS18B20 + pull-up 4,7 kΩ.
-Banner pengajian ikut serta dalam backup `.smmsbackup`. Tetap buat backup dashboard sebelum
-memasang APK, dan buka aplikasi SMMS di TV sekali agar resolusinya terkirim sebelum mengunggah
-banner pengajian.
+Upgrade dari 1.7.0: data, jadwal, audio, pengajian, tema, dan background tetap; database tetap
+Room v9 / backup schema 9 tanpa migrasi baru. Upgrade dari 1.6.0 atau lebih lama: database naik ke
+Room v9 (migrasi 8→9 hanya menambah tabel `pengajian_events`, tanpa mengubah tabel lama) dan backup
+schema menjadi 9 (backup lama schema 3–8 tetap dapat di-restore). APK 1.7.1 kompatibel dengan
+firmware ESP32 lama; untuk monitor suhu, flash firmware ESP32 v1.3.0 dan pasang DS18B20 + pull-up
+4,7 kΩ. Banner pengajian (rasio 16:9) ikut serta dalam backup `.smmsbackup`, dan banner 16:9 yang
+sudah tersimpan tetap tampil tanpa unggah ulang. Tetap buat backup dashboard sebelum memasang APK.
 
 > **PENTING — amankan keystore.** Salin `keystore/smms-release.jks` dan password di
 > `keystore.properties` ke tempat aman (password manager + backup offline). Tanpa kunci ini,
@@ -711,7 +714,7 @@ pnpm --dir dashboard-web run build
 - **Validasi resolusi banner**: banner wajib beresolusi **sama persis** dengan resolusi TV yang
   terdeteksi (`resources.displayMetrics` → `GET /api/v1/system/display`); banner 4K ditolak pada
   TV 1080p dan bukan diperkecil diam-diam. Bila resolusi belum terdeteksi, unggah ditolak dengan
-  pesan yang menjelaskan cara memicu pelaporan.
+  pesan yang menjelaskan cara memicu pelaporan. **(Digantikan di 1.7.1 — lihat §19.)**
 - **Database**: Room 8→9 (migrasi 8→9 menambah tabel `pengajian_events` dengan indeks
   `event_date`); backup schema 9. File banner disimpan di `filesDir/pengajian/` dan ikut
   backup/restore `.smmsbackup`.
@@ -724,3 +727,33 @@ pnpm --dir dashboard-web run build
   DS18B20) beserta dokumentasinya.
 - APK stable 1.7.0 / versionCode 20; ukuran 17.220.195 bytes; SHA-256
   `b590116a07d99c3011e9431398b41c030519e3dd61fe991079781e8823743711`.
+
+---
+
+## 19. Rilis stabil 1.7.1 — banner rasio 16:9, resolusi bebas
+
+- **Aturan gambar baru**: resolusi banner **tidak lagi dikunci**. Semua resolusi diterima selama
+  rasionya **16:9** (±2%, minimum 320×180), karena 16:9 adalah bentuk layar TV dan itu yang
+  membuat banner tampil penuh. Contoh diterima: 1280×720, 1600×900, 1920×1080, 2560×1440,
+  3840×2160. Contoh ditolak: 1920×1200 (16:10), 1440×1080 (4:3), 1080×1920 (9:16), 2560×1080
+  (ultrawide), 200×112 (terlalu kecil).
+- **Pengecilan otomatis**: gambar 16:9 yang lebih besar daripada layar TV dikecilkan ke resolusi
+  TV (mis. 3840×2160 di TV 1080p → tersimpan 1920×1080). Tanpa resolusi TV, gambar dibatasi 3840
+  piksel sisi terpanjang. Gambar yang lebih kecil tidak diperbesar. Tidak ada crop.
+- **Validasi klien + server**: dashboard menampilkan ukuran terpilih dan status rasio sebelum
+  menyimpan (umpan balik instan, tanpa membaca resolusi TV); server tetap otoritatif dan menolak
+  dengan pesan `Rasio gambar W×H (1,60:1) tidak didukung. TV masjid 16:9 — unggah banner rasio
+  16:9 (mis. 1920×1080, 1280×720, 3840×2160).`
+- **Resolusi TV jadi informasi**: badge **Resolusi TV** dan `GET /api/v1/system/display` tetap
+  ada, tetapi tidak lagi memblokir unggah saat TV belum pernah melaporkan resolusinya; nilainya
+  dipakai sebagai batas pengecilan gambar.
+- **Kebijakan murni & teruji**: `PengajianBannerPolicy` (`domain/display`) menjadi satu sumber
+  aturan rasio, dipakai prosesor gambar dan diuji di JVM.
+- **Database**: tetap Room v9 / backup schema 9; tidak ada migrasi baru. Banner lama (16:9) tetap
+  valid tanpa unggah ulang.
+- Gate rilis: **412 unit test**, lint 0 error, build debug/release, dashboard typecheck/build,
+  firmware ESP32 v1.3.0. Instrumented test (rasio/downscale/EXIF pada prosesor gambar, repository
+  banner, migrasi 8→9) **terkompilasi namun belum dijalankan**.
+- **APK 1.7.1 sudah dibangun dan ditandatangani** (APK Signature Scheme v2): `dist/smms-1.7.1-google-tv.apk`,
+  17.220.427 bytes, SHA-256 `36724f5fbaefa7fe06c0bb172d85ebce7bb9f2b1dd2e969ef0218f9966843d42`,
+  dengan `dist/release-info-1.7.1.txt` dan `dist/release-notes-1.7.1.md` (§3).

@@ -563,8 +563,11 @@ fun DisplayResolution.toDto(): DisplayResolutionDto = DisplayResolutionDto(
     detected = detected,
     detectedAt = detectedAtMillis,
     message = if (detected) {
-        "Banner pengajian harus beresolusi $label (resolusi TV terdeteksi)."
+        "TV masjid 16:9 dengan resolusi $label. Banner boleh resolusi apa pun asalkan " +
+            "rasionya 16:9 (mis. 1280×720, 1920×1080, 3840×2160); gambar yang lebih besar " +
+            "daripada layar dikecilkan otomatis."
     } else {
-        "Resolusi TV belum terdeteksi. Buka aplikasi SMMS di TV sekali agar resolusi terkirim."
+        "Resolusi TV belum dilaporkan (tidak menghalangi unggah). Banner dinilai dari rasio " +
+            "16:9."
     },
 )

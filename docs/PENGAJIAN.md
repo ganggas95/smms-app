@@ -1,10 +1,11 @@
 # Fitur Pengajian
 
-**Status:** Selesai (SMMS 1.7.0)  
+**Status:** Selesai (SMMS 1.7.0; aturan gambar rasio 16:9 sejak 1.7.1)  
 **Database:** Room v9 (31 tabel)  
 **Halaman dashboard:** `/pengajian` — **Pengajian & Banner Digital**  
 **Endpoint:** `/api/v1/pengajian*`, `/api/v1/system/display`  
 **TV:** slide full-screen `PENGAJIAN`, mode fokus pengajian, override audio/fokus shalat/daya
+**Banner:** JPEG/PNG/WebP maks 8 MB, rasio **16:9**, resolusi bebas (lihat §4)
 
 ## 1. Konsep
 
@@ -34,13 +35,14 @@ Satu acara terdiri dari:
 | Waktu selesai | akhir rentang acara dan fokus, `HH:mm` |
 | Mode fokus | bila dicentang, banner menjadi fokus utama pada rentang waktu acara |
 | Aktifkan | acara nonaktif disimpan tanpa ditayangkan |
-| Banner | satu gambar banner per acara (JPEG/PNG/WebP, maksimal 8 MB) |
+| Banner | satu gambar banner per acara (JPEG/PNG/WebP, maksimal 8 MB, **rasio 16:9**) |
 
 Aturan:
 
 - **Waktu selesai harus setelah waktu mulai**; rentang yang sama atau terbalik ditolak saat
   disimpan (pesan `Waktu selesai harus setelah waktu mulai.`).
 - Satu acara hanya punya **satu gambar banner**; mengunggah gambar baru menimpa banner lama.
+- **Resolusi banner bebas**: syaratnya hanya rasio **16:9** (lihat §4). Resolusi TV tidak dikunci.
 - Slide `PENGAJIAN` tampil dengan gambar banner acara; acara tanpa banner belum dapat ditampilkan
   (TV hanya memakai acara yang file bannernya masih ada).
 - Beberapa acara dapat disimpan sekaligus. Bila beberapa acara jatuh pada tanggal yang sama, TV
@@ -87,60 +89,62 @@ di rotasi.
   ulang bila sesi shalat masih berjalan pada saat itu. Relay tidak dikembalikan ke kondisi
   sebelum fokus.
 
-## 4. Resolusi banner
+## 4. Aturan gambar & rasio
 
-Banner harus **beresolusi sama persis** dengan resolusi TV Android yang terdeteksi. Kelipatan
-resolusi maupun sekadar rasio 16:9 tidak diterima; banner 4K ditolak pada TV 1080p, bukan
-diperkecil diam-diam.
+Resolusi banner **tidak dikunci**: resolusi apa pun diterima selama rasionya **16:9**, karena
+16:9 adalah bentuk layar TV masjid dan itu yang membuat banner tampil penuh tanpa bar hitam.
+Gambar berasio lain ditolak dengan pesan yang menyebut rasio terdeteksi.
 
-| Aturan | Contoh |
+| Kondisi | Contoh |
 |---|---|
-| Cocok persis | TV 1920×1080 → banner 1920×1080 diterima |
-| Kelipatan tidak diterima | TV 1920×1080 → banner 3840×2160 ditolak |
-| Rasio 16:9 saja tidak cukup | TV 1920×1080 → banner 1600×900 atau 2560×1440 ditolak |
-
-Daftar resolusi umum:
-
-| Resolusi | Sebutan |
-|---|---|
-| 1280×720 | HD |
-| 1920×1080 | Full HD |
-| 3840×2160 | 4K UHD |
+| Rasio 16:9 (diterima) | 1280×720, 1600×900, 1920×1080, 2560×1440, 3840×2160 |
+| Toleransi ±2% (diterima) | 1918×1078, 3200×1800 |
+| Resolusi kecil (diterima, TV memperbesar) | 960×540, 640×360 |
+| Bukan 16:9 (ditolak) | 1920×1200 (16:10), 1440×1080 (4:3), 1080×1920 (9:16), 2560×1080 (ultrawide) |
+| Terlalu kecil (ditolak) | 200×112 (minimum 320×180) |
 
 Batas dan pemrosesan gambar:
 
-- Format: JPEG, PNG, WebP; ukuran unggah maksimal **8 MB**.
-- Resolusi sumber maksimal **32 MP**; resolusi TV di atas 3840 piksel sisi terpanjang belum
-  didukung untuk banner.
-- Orientasi EXIF diperbaiki sebelum pencocokan ukuran, sehingga foto yang diputar tidak salah
-  dihitung.
-- Hasil disimpan sebagai JPEG kualitas 90; tidak ada pengubahan ukuran (crop/downscale) banner.
+- Format: JPEG, PNG, WebP; ukuran unggah maksimal **8 MB**; resolusi sumber maksimal **32 MP**.
+- Orientasi EXIF diperbaiki **sebelum** pengecekan rasio, sehingga foto yang diputar tetap
+  dihitung pada orientasi tampilnya.
+- Gambar 16:9 yang lebih besar daripada layar TV dikecilkan otomatis ke resolusi TV (mis.
+  3840×2160 di TV 1080p → tersimpan 1920×1080). Tanpa resolusi TV, gambar dibatasi maksimal 3840
+  piksel sisi terpanjang.
+- Gambar yang lebih kecil **tidak diperbesar**; TV yang memperbesar saat menampilkan (kualitas
+  sedikit lebih lembut, bukan error).
+- Tidak ada crop; hasil disimpan sebagai JPEG kualitas 90. Perhatikan bahwa transparansi PNG/WebP
+  tidak dipertahankan (menjadi hitam, sama seperti latar TV).
+- Validasi dijalankan dua kali: dashboard memberi umpan balik instan (termasuk ukuran terpilih),
+  server tetap yang menentukan.
 
-Cara TV melaporkan resolusi:
+Resolusi TV sebagai informasi:
 
 - Saat aplikasi berjalan, TV membaca `resources.displayMetrics` dan menyimpan lebar × tinggi ke
   `app_settings`.
-- Dashboard membacanya lewat `GET /api/v1/system/display` dan memakainya untuk memvalidasi
-  unggahan banner; halaman Pengajian menampilkan badge **Resolusi TV** dan waktu pelaporan
-  terakhir.
-- Bila resolusi **belum terdeteksi**, unggah banner dinonaktifkan dan server menolak dengan pesan
-  `Resolusi TV belum terdeteksi.`; buka aplikasi SMMS di TV sekali agar resolusi terkirim, lalu
-  muat ulang halaman dan ulangi unggah.
-- Bila resolusi sudah terdeteksi, unggahan dengan ukuran berbeda ditolak dengan pesan
-  `Resolusi gambar W×H tidak sesuai dengan resolusi TV X×Y. Unggah banner X×Y piksel.`
+- Dashboard membacanya lewat `GET /api/v1/system/display`, menampilkan badge **Resolusi TV**
+  beserta waktu pelaporan terakhir, dan memakainya untuk mengecilkan banner yang lebih besar
+  daripada layar.
+- Bila resolusi **belum dilaporkan**, unggah banner tetap berjalan (tidak ada penolakan); buka
+  aplikasi SMMS di TV sekali agar badge menampilkan resolusi layar.
+- Pesan penolakan rasio: `Rasio gambar W×H (1,60:1) tidak didukung. TV masjid 16:9 — unggah
+  banner rasio 16:9 (mis. 1920×1080, 1280×720, 3840×2160).`
 
 ## 5. Alur admin
 
-1. Buka aplikasi SMMS di TV sekali (bila baru dipasang) agar resolusi layar terdeteksi.
+1. Buka aplikasi SMMS di TV sekali (bila baru dipasang) agar badge resolusi TV terisi — ini
+   opsional, tidak menghalangi unggah.
 2. Buka halaman **Pengajian** di dashboard (grup **Konten**).
 3. Isi **Judul acara**, **Tanggal**, **Waktu mulai**, dan **Waktu selesai** pada kartu
    **Tambah acara pengajian**.
 4. Centang **Mode focus** bila banner harus menjadi fokus utama selama acara; biarkan kosong bila
    banner cukup tampil di rotasi.
 5. Pastikan **Aktifkan** dicentang.
-6. Siapkan gambar banner dengan resolusi **sama persis** dengan resolusi TV (lihat §4).
-7. Pilih file banner (JPEG/PNG/WebP, maksimal 8 MB), lalu tekan **Tambah acara**. Unggahan
-   ditolak bila resolusi tidak cocok atau belum terdeteksi.
+6. Siapkan gambar banner dengan **rasio 16:9** (resolusi bebas; §4). Contoh aman: 1920×1080,
+   1280×720, 3840×2160.
+7. Pilih file banner (JPEG/PNG/WebP, maksimal 8 MB) — dashboard langsung menampilkan ukuran
+   terpilih dan status rasio, lalu tekan **Tambah acara**. Unggahan ditolak bila rasionya bukan
+   16:9 (atau gambar lebih kecil dari 320×180).
 8. Untuk acara yang sudah ada, gunakan **Unggah banner**/**Ganti banner**, **Hapus banner**,
    **Edit**, dan **Hapus acara** pada daftar acara.
 9. Buka **Tampilan TV** → tab **Rotasi Slide**, pastikan slide **Banner Pengajian** aktif, lalu
@@ -163,7 +167,7 @@ Semua endpoint mengikuti sesi admin, CSRF, dan IP allowlist yang sudah ada.
 | POST | `/api/v1/pengajian/{id}/image` | unggah banner acara (satu file, `file`) |
 | DELETE | `/api/v1/pengajian/{id}/image` | hapus banner acara |
 | GET | `/api/v1/pengajian/{id}/image` | ambil gambar banner acara |
-| GET | `/api/v1/system/display` | resolusi TV yang terdeteksi |
+| GET | `/api/v1/system/display` | resolusi TV (informasi; tidak memblokir unggah) |
 
 Body acara memakai field `title`, `date`, `startTime`, `endTime`, `focusMode`, dan `isEnabled`.
 Gambar diambil lewat `GET /api/v1/pengajian/{id}/image?v=<imageVersion>`.
@@ -187,8 +191,9 @@ Gambar diambil lewat `GET /api/v1/pengajian/{id}/image?v=<imageVersion>`.
   gambar banner yang diunggah.
 - Satu banner per acara; bila beberapa acara berbagi tanggal, hanya satu banner dipilih TV.
 - Waktu selesai harus setelah waktu mulai; rentang yang sama atau terbalik ditolak.
-- Resolusi banner wajib sama persis dengan resolusi TV; gambar dengan rasio 16:9 saja tidak
-  diterima, dan TV harus pernah melaporkan resolusinya.
+- Resolusi banner **bebas**; syaratnya rasio **16:9** (±2%). Gambar non-16:9 dan gambar lebih
+  kecil dari 320×180 ditolak. Resolusi TV yang dilaporkan hanya dipakai sebagai batas pengecilan
+  gambar, bukan pengunci.
 - Banner ikut backup/restore `.smmsbackup`.
 - Fokus pengajian hanya berlaku pada tanggal acara dan di dalam rentang waktu yang diisi; di luar
   itu TV kembali ke rotasi normal.

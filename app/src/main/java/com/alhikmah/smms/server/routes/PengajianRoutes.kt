@@ -2,6 +2,7 @@ package com.alhikmah.smms.server.routes
 
 import com.alhikmah.smms.domain.DomainError
 import com.alhikmah.smms.domain.Outcome
+import com.alhikmah.smms.domain.model.DisplayResolution
 import com.alhikmah.smms.server.SmmsApi
 import com.alhikmah.smms.server.authPrincipal
 import com.alhikmah.smms.server.clientIp
@@ -112,16 +113,9 @@ fun Route.pengajianRoutes(api: SmmsApi) {
             call.respondError(DomainError.PayloadTooLarge("Ukuran upload maksimal 8 MB."))
             return@post
         }
-        val target = api.tvResolution()
-        if (target == null || !target.detected) {
-            call.respondError(
-                DomainError.Conflict(
-                    "Resolusi TV belum terdeteksi. Buka aplikasi SMMS di TV sekali agar " +
-                        "resolusinya terkirim, lalu unggah banner lagi.",
-                ),
-            )
-            return@post
-        }
+        // The upload is validated by aspect ratio (16:9); the TV resolution is optional and only
+        // used to downscale a banner that is larger than the panel.
+        val target = api.tvResolution() ?: DisplayResolution.UNKNOWN
 
         val multipart = try {
             call.receiveMultipart()

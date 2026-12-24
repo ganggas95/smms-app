@@ -1234,9 +1234,6 @@ class FakePengajianRepository(
         adminId: String?,
         ip: String?,
     ): Outcome<PengajianEvent> {
-        if (!target.detected) {
-            return Outcome.Failure(DomainError.Conflict("Resolusi TV belum terdeteksi"))
-        }
         rejectImage?.let { return Outcome.Failure(it) }
         if (bytes.isEmpty()) {
             return Outcome.Failure(DomainError.Validation("file", "File gambar wajib diunggah"))

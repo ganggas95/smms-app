@@ -179,7 +179,9 @@ interface PengajianRepository {
     suspend fun saveImage(
         id: String,
         bytes: ByteArray,
-        target: com.alhikmah.smms.domain.model.DisplayResolution,
+        // Optional: only used to downscale a banner that is larger than the TV panel.
+        target: com.alhikmah.smms.domain.model.DisplayResolution =
+            com.alhikmah.smms.domain.model.DisplayResolution.UNKNOWN,
         adminId: String? = null,
         ip: String? = null,
     ): Outcome<PengajianEvent>

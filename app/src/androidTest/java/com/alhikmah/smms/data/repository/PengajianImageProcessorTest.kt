@@ -22,11 +22,20 @@ class PengajianImageProcessorTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
 
     @Test
-    fun exactResolutionIsAcceptedAsJpeg() = runBlocking {
-        val result = processor.process(jpegBytes(1920, 1080), 1920, 1080)
+    fun sixteenByNineAt720pIsAcceptedAndNotUpscaled() = runBlocking {
+        val result = processor.process(jpegBytes(1280, 720), targetMaxEdge = 1920)
+
+        assertEquals(1280, result.width)
+        assertEquals(720, result.height)
+    }
+
+    @Test
+    fun sixteenByNineAt1080pIsAccepted() = runBlocking {
+        val result = processor.process(jpegBytes(1920, 1080), targetMaxEdge = 1920)
 
         assertEquals(1920, result.width)
         assertEquals(1080, result.height)
+        assertTrue(result.bytes.isNotEmpty())
         val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(result.bytes, 0, result.bytes.size, options)
         assertEquals(1920, options.outWidth)
@@ -34,26 +43,50 @@ class PengajianImageProcessorTest {
     }
 
     @Test
-    fun lowerResolutionIsRejectedWithBothSizes() = runBlocking {
-        val error = assertFailsWith<PengajianImageException> {
-            processor.process(jpegBytes(1280, 720), 1920, 1080)
-        }
+    fun sixteenByNineIsAcceptedWhenTheTvResolutionIsUnknown() = runBlocking {
+        val result = processor.process(jpegBytes(1920, 1080), targetMaxEdge = null)
 
-        assertTrue(error.message!!.contains("1280×720"))
-        assertTrue(error.message!!.contains("1920×1080"))
+        assertEquals(1920, result.width)
+        assertEquals(1080, result.height)
     }
 
     @Test
-    fun fourKImageIsNotSilentlyDownscaledOnA1080pTv() = runBlocking {
+    fun nonSixteenNineIsRejectedWithAClearMessage() = runBlocking {
         val error = assertFailsWith<PengajianImageException> {
-            processor.process(jpegBytes(3840, 2160), 1920, 1080)
+            processor.process(jpegBytes(1920, 1200), targetMaxEdge = 1920)
         }
 
-        assertTrue(error.message!!.contains("3840×2160"))
+        assertTrue(error.message!!.contains("1920×1200"))
+        assertTrue(error.message!!.contains("16:9"))
     }
 
     @Test
-    fun exifRotationIsAppliedBeforeTheResolutionCheck() = runBlocking {
+    fun portraitPhotoIsRejected() = runBlocking {
+        val error = assertFailsWith<PengajianImageException> {
+            processor.process(jpegBytes(1080, 1920), targetMaxEdge = 1920)
+        }
+
+        assertTrue(error.message!!.contains("16:9"))
+    }
+
+    @Test
+    fun imageLargerThanTheTvIsDownscaledToTheTvEdge() = runBlocking {
+        val result = processor.process(jpegBytes(3840, 2160), targetMaxEdge = 1920)
+
+        assertEquals(1920, result.width)
+        assertEquals(1080, result.height)
+    }
+
+    @Test
+    fun imageWithoutTvResolutionIsCappedAtTheStorageEdge() = runBlocking {
+        val result = processor.process(jpegBytes(4000, 2250), targetMaxEdge = null)
+
+        assertEquals(PengajianImageProcessor.MAX_STORED_EDGE, result.width)
+        assertEquals(2160, result.height)
+    }
+
+    @Test
+    fun exifRotationIsAppliedBeforeTheRatioCheck() = runBlocking {
         // A portrait 1080×1920 file carrying EXIF orientation 6 is 1920×1080 once rotated.
         val file = File(context.cacheDir, "pengajian-exif-${System.nanoTime()}.jpg")
         FileOutputStream(file).use { it.write(jpegBytes(1080, 1920)) }
@@ -62,7 +95,8 @@ class PengajianImageProcessorTest {
         exif.saveAttributes()
 
         try {
-            val result = processor.process(file.readBytes(), 1920, 1080)
+            val result = processor.process(file.readBytes(), targetMaxEdge = 1920)
+
             assertEquals(1920, result.width)
             assertEquals(1080, result.height)
         } finally {
@@ -71,16 +105,18 @@ class PengajianImageProcessorTest {
     }
 
     @Test
-    fun nonImageBytesAreRejected() = runBlocking {
-        assertFailsWith<PengajianImageException> {
-            processor.process(byteArrayOf(1, 2, 3, 4), 1920, 1080)
+    fun tooSmallImagesAreRejected() = runBlocking {
+        val error = assertFailsWith<PengajianImageException> {
+            processor.process(jpegBytes(200, 112), targetMaxEdge = 1920)
         }
+
+        assertTrue(error.message!!.contains("terlalu kecil"))
     }
 
     @Test
-    fun undetectedTargetIsRejected() = runBlocking {
+    fun nonImageBytesAreRejected() = runBlocking {
         assertFailsWith<PengajianImageException> {
-            processor.process(jpegBytes(1920, 1080), 0, 0)
+            processor.process(byteArrayOf(1, 2, 3, 4), targetMaxEdge = 1920)
         }
     }
 
@@ -89,8 +125,7 @@ class PengajianImageProcessorTest {
         assertFailsWith<PengajianImageException> {
             processor.process(
                 ByteArray(PengajianImageProcessor.MAX_IMAGE_BYTES + 1) { 0 },
-                1920,
-                1080,
+                targetMaxEdge = 1920,
             )
         }
     }

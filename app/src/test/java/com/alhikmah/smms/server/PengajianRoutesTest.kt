@@ -142,7 +142,7 @@ class PengajianRoutesTest {
     }
 
     @Test
-    fun `banner upload requires a detected tv resolution`() = testApplication {
+    fun `banner upload works without a detected tv resolution`() = testApplication {
         val fixture = TestFixture()
         runBlocking { fixture.seedAdmin() }
         fixture.store.tvResolution = null
@@ -156,8 +156,8 @@ class PengajianRoutesTest {
             header("X-CSRF-Token", csrf)
             setBody(bannerForm(byteArrayOf(1, 2, 3, 4)))
         }
-        assertEquals(HttpStatusCode.Conflict, upload.status)
-        assertTrue(upload.bodyAsText().contains("Resolusi TV belum terdeteksi"))
+        assertEquals(HttpStatusCode.OK, upload.status)
+        assertTrue(upload.bodyAsText().contains("\"hasImage\":true"))
     }
 
     @Test
@@ -166,7 +166,8 @@ class PengajianRoutesTest {
         runBlocking { fixture.seedAdmin() }
         fixture.pengajianRepository.rejectImage = DomainError.Validation(
             "file",
-            "Resolusi gambar 1280×720 tidak sesuai dengan resolusi TV 1920×1080.",
+            "Rasio gambar 1920×1200 (1,60:1) tidak didukung. TV masjid 16:9 — unggah banner " +
+                "rasio 16:9 (mis. 1920×1080, 1280×720, 3840×2160).",
         )
         application { smmsApiModule(fixture.api) }
         val client = cookieClient()
@@ -179,7 +180,7 @@ class PengajianRoutesTest {
             setBody(bannerForm(byteArrayOf(1, 2, 3, 4)))
         }
         assertEquals(HttpStatusCode.BadRequest, upload.status)
-        assertTrue(upload.bodyAsText().contains("tidak sesuai"))
+        assertTrue(upload.bodyAsText().contains("16:9"))
     }
 
     @Test

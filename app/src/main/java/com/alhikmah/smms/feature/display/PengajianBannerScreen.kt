@@ -28,9 +28,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Full-screen pengajian banner. The file is stored at the exact TV resolution, so it is drawn
- * without cropping; a plain fallback keeps the mosque name on screen if the file cannot be
- * decoded.
+ * Full-screen pengajian banner. The uploaded file is validated to a 16:9 aspect ratio (any
+ * resolution), so it fills the TV without cropping; a plain fallback keeps the mosque name on
+ * screen if the file cannot be decoded.
  */
 @Composable
 internal fun PengajianBannerScreen(frame: DisplayFrame) {
@@ -83,8 +83,8 @@ internal fun PengajianBannerScreen(frame: DisplayFrame) {
 }
 
 /**
- * The banner is validated to match the TV resolution, so decoding at full size is safe. The bound
- * only protects against legacy or restored files that are larger than a 4K panel.
+ * The banner is validated to 16:9 and stored at most at the TV edge, so decoding at full size is
+ * safe. The bound only protects against legacy or restored files that are larger than a 4K panel.
  */
 private fun decodeBannerSampled(path: String): ImageBitmap? = runCatching {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }

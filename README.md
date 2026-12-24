@@ -23,8 +23,9 @@ brownout ESP32 ditampilkan di halaman **Daya & Sound System** (butuh firmware ES
 **Suhu & sensor DS18B20** di dashboard (butuh firmware ESP32 v1.3.0+).
 **SMMS 1.7.0** menambahkan fitur **Pengajian**: banner digital full-screen untuk momen hari besar
 Islam dan pengajian, dengan mode fokus yang mengalahkan rotasi slide, layar fokus shalat, audio
-otomatis, dan mode hemat daya, serta override otomatisasi daya sound system. Resolusi banner harus
-sama persis dengan resolusi TV Android.
+otomatis, dan mode hemat daya, serta override otomatisasi daya sound system.
+**SMMS 1.7.1** membebaskan resolusi banner: yang diwajibkan hanya rasio **16:9** (resolusi apa pun
+diterima dan dipaskan ke layar TV; gambar yang lebih besar dari layar dikecilkan otomatis).
 Detail: [docs/TIME_SYNC.md](docs/TIME_SYNC.md),
 [docs/ESP32_SOUND_SWITCH.md](docs/ESP32_SOUND_SWITCH.md),
 [docs/PENGAJIAN.md](docs/PENGAJIAN.md), dan
@@ -113,7 +114,7 @@ pnpm run typecheck
 Untuk uji perangkat, gunakan **release APK** yang sudah ditandatangani:
 
 ```bash
-adb install -r dist/smms-1.6.0-google-tv.apk
+adb install -r dist/smms-1.7.1-google-tv.apk
 # atau hasil build: app/build/outputs/apk/release/app-release.apk
 ```
 

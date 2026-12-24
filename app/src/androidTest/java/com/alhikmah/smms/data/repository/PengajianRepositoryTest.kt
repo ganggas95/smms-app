@@ -96,12 +96,13 @@ class PengajianRepositoryTest {
     }
 
     @Test
-    fun bannerUploadStoresTheExactResolutionAndBumpsTheVersion() = runBlocking {
+    fun bannerUploadKeepsTheUploadedResolutionAndBumpsTheVersion() = runBlocking {
         val created = repository.create(event())
         assertIs<Outcome.Success<PengajianEvent>>(created)
         val id = created.value.id
 
-        val first = repository.saveImage(id, jpegBytes(1920, 1080), tv1080())
+        // 720p stays 720p on a 1080p TV: the banner is never upscaled.
+        val first = repository.saveImage(id, jpegBytes(1280, 720), tv1080())
         assertIs<Outcome.Success<PengajianEvent>>(first)
         val stored = repository.get(id)
         assertTrue(stored?.hasImage == true)
@@ -110,31 +111,46 @@ class PengajianRepositoryTest {
 
         val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(stored.imagePath, options)
-        assertEquals(1920, options.outWidth)
-        assertEquals(1080, options.outHeight)
+        assertEquals(1280, options.outWidth)
+        assertEquals(720, options.outHeight)
 
-        val second = repository.saveImage(id, jpegBytes(1920, 1080), tv1080())
+        val second = repository.saveImage(id, jpegBytes(1280, 720), tv1080())
         assertIs<Outcome.Success<PengajianEvent>>(second)
         assertEquals(2L, repository.get(id)?.imageVersion)
         assertEquals(1, directory.listFiles()?.size)
     }
 
     @Test
-    fun mismatchedBannerIsRejectedWithAClearMessage() = runBlocking {
+    fun bannerLargerThanTheTvIsDownscaledToTheTvResolution() = runBlocking {
         val created = repository.create(event())
         assertIs<Outcome.Success<PengajianEvent>>(created)
         val id = created.value.id
 
-        val result = repository.saveImage(id, jpegBytes(1280, 720), tv1080())
+        val result = repository.saveImage(id, jpegBytes(3840, 2160), tv1080())
+        assertIs<Outcome.Success<PengajianEvent>>(result)
+
+        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(repository.get(id)!!.imagePath, options)
+        assertEquals(1920, options.outWidth)
+        assertEquals(1080, options.outHeight)
+    }
+
+    @Test
+    fun nonSixteenNineBannerIsRejectedWithAClearMessage() = runBlocking {
+        val created = repository.create(event())
+        assertIs<Outcome.Success<PengajianEvent>>(created)
+        val id = created.value.id
+
+        val result = repository.saveImage(id, jpegBytes(1920, 1200), tv1080())
 
         assertIs<Outcome.Failure>(result)
-        assertTrue(result.error.message.contains("1280×720"))
-        assertTrue(result.error.message.contains("1920×1080"))
+        assertTrue(result.error.message.contains("1920×1200"))
+        assertTrue(result.error.message.contains("16:9"))
         assertNull(repository.get(id)?.imagePath)
     }
 
     @Test
-    fun undetectedResolutionIsRejected() = runBlocking {
+    fun uploadWorksWhenTheTvResolutionIsUnknown() = runBlocking {
         val created = repository.create(event())
         assertIs<Outcome.Success<PengajianEvent>>(created)
         val id = created.value.id
@@ -145,8 +161,13 @@ class PengajianRepositoryTest {
             DisplayResolution.UNKNOWN,
         )
 
-        assertIs<Outcome.Failure>(result)
-        assertTrue(result.error.message.contains("Resolusi TV belum terdeteksi"))
+        assertIs<Outcome.Success<PengajianEvent>>(result)
+        val stored = repository.get(id)
+        assertTrue(stored?.hasImage == true)
+        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(stored.imagePath, options)
+        assertEquals(1920, options.outWidth)
+        assertEquals(1080, options.outHeight)
     }
 
     @Test

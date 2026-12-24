@@ -143,14 +143,6 @@ class RoomPengajianRepository(
         adminId: String?,
         ip: String?,
     ): Outcome<PengajianEvent> = mutex.withLock {
-        if (!target.detected) {
-            return@withLock Outcome.Failure(
-                DomainError.Conflict(
-                    "Resolusi TV belum terdeteksi. Buka aplikasi SMMS di TV sekali agar " +
-                        "resolusinya terkirim, lalu unggah banner lagi.",
-                ),
-            )
-        }
         if (bytes.size > PengajianImageProcessor.MAX_IMAGE_BYTES) {
             return@withLock Outcome.Failure(
                 DomainError.PayloadTooLarge("Ukuran gambar maksimal 8 MB."),
@@ -159,8 +151,11 @@ class RoomPengajianRepository(
         val existing = dao.getById(id)
             ?: return@withLock Outcome.Failure(DomainError.NotFound("Pengajian tidak ditemukan"))
 
+        // The banner resolution is free (16:9 ratio only); the TV resolution is just an upper
+        // bound so a 4K banner is stored at 1080p on a 1080p panel.
+        val targetMaxEdge = if (target.detected) max(target.width, target.height) else null
         val processed = try {
-            processor.process(bytes, target.width, target.height)
+            processor.process(bytes, targetMaxEdge)
         } catch (error: CancellationException) {
             throw error
         } catch (error: OutOfMemoryError) {
@@ -201,6 +196,7 @@ class RoomPengajianRepository(
                             "width" to processed.width.toString(),
                             "height" to processed.height.toString(),
                             "bytes" to processed.bytes.size.toString(),
+                            "tvResolution" to if (target.detected) target.label else "-",
                         ),
                         ip = ip,
                     )
